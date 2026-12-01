@@ -113,8 +113,8 @@
   },
   "dependencies": {
     "@dagrejs/dagre": "^3.0.0",
-    "@moenarch/editor-core": "git+https://github.com/moritzbrantner/editor-core.git#1b463c4f25e68ec7e98ddfa64c0fd39ee7ac1edb",
-    "@moritzbrantner/ui": "git+https://github.com/moritzbrantner/ui.git#1276e0aaa90d0de4d44e22b2192b379e618bf117",
+    "@moenarch/editor-core": "git+https://github.com/moritzbrantner/editor-core.git#e5caeb72dce9ef74960f63602f94ee81781c64fe",
+    "@moritzbrantner/ui": "git+https://github.com/moritzbrantner/ui.git#ddfad69b1b851cae1f4a0e23473df93602f793ca",
     "lucide-react": "^1.21.0"
   },
   "devDependencies": {
@@ -142,7 +142,7 @@
     "react-dom": "^19.0.0"
   },
   "overrides": {
-    "@moritzbrantner/ui": "git+https://github.com/moritzbrantner/ui.git#1276e0aaa90d0de4d44e22b2192b379e618bf117"
+    "@moritzbrantner/ui": "git+https://github.com/moritzbrantner/ui.git#ddfad69b1b851cae1f4a0e23473df93602f793ca"
   },
   "trustedDependencies": [
     "@moenarch/editor-core",
