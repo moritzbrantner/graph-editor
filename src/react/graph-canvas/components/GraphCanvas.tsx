@@ -1389,6 +1389,12 @@ export function GraphCanvas({
       if (readOnly || (event.button !== 0 && event.button !== undefined)) {
         return;
       }
+      // Touch and pen implicitly capture the pointer on the output. Release it so the input
+      // under the pointer receives the drop just like it does for a mouse.
+      const target = event.target;
+      if (target instanceof Element && target.hasPointerCapture?.(event.pointerId)) {
+        target.releasePointerCapture(event.pointerId);
+      }
       const pointerPoint = getGraphCanvasPointerPoint(event, viewportRef.current, currentZoom);
       const nextConnection = { sourceNodeId: nodeId, sourcePortId: portId };
       setPendingConnection(null);
