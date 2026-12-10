@@ -62,7 +62,13 @@ export const GraphCanvasNode = React.memo(function GraphCanvasNode({
       data-hidden={hidden ? "true" : undefined}
       data-status={node.status}
       aria-hidden={hidden ? true : undefined}
-      className={cn("absolute", className)}
+      className={cn(
+        "absolute",
+        !readOnly &&
+          onOutputPointerDown &&
+          "[&_[data-slot=workflow-node-port][data-port-direction=output]]:touch-none",
+        className,
+      )}
       style={{
         left: node.x,
         pointerEvents: hidden ? "none" : undefined,

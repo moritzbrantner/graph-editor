@@ -214,6 +214,40 @@ test("direct canvas rejects cycle-forming connections through core validation", 
   await expect(edgeCount).toHaveText("2");
 });
 
+test("connects output and input ports with a touch drag", async ({ page, context }, testInfo) => {
+  test.skip(!isMobileProject(testInfo.project.name), "Requires a touchscreen context");
+  // The validation fixture uses fixed graph positions; show all three nodes while retaining touch input.
+  await page.setViewportSize({ width: 1200, height: 720 });
+  await page.goto("/?fixture=canvas-connection-validation");
+
+  const edgeCount = page.getByLabel("Edge count");
+  await expect(edgeCount).toHaveText("1");
+  const output = page.getByRole("button", { name: "Start B Out" });
+  const input = page.getByRole("button", { name: "Connect to C In" });
+  await expect(input).toBeDisabled();
+  await output.tap();
+  await expect(input).toBeEnabled();
+  await page.keyboard.press("Escape");
+  await expect(input).toBeDisabled();
+
+  const source = await output.boundingBox();
+  const target = await input.boundingBox();
+  if (!source || !target) {
+    throw new Error("Both ports must be visible to use the touchscreen");
+  }
+  const from = { x: source.x + source.width / 2, y: source.y + source.height / 2 };
+  const to = { x: target.x + target.width / 2, y: target.y + target.height / 2 };
+  const touch = await context.newCDPSession(page);
+  await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [from] });
+  await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [to] });
+  await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await expect(edgeCount).toHaveText("2");
+  await testInfo.attach("touch connection", {
+    body: await page.screenshot(),
+    contentType: "image/png",
+  });
+});
+
 test("supports keyboard duplicate and group commands", async ({ page }) => {
   await page.goto("/");
 
