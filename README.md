@@ -16,6 +16,21 @@ development-only React Flow reference side by side; see
 [docs/react-flow-comparison.md](docs/react-flow-comparison.md) for the gesture journey, the
 classified divergences and timings.
 
+The playground dogfoods the same commit-pinned shared settings and input-bindings packages
+as its sibling editors. Its header's **Preferences** panel stores a **Read-only canvas**
+preference through a `@moritzbrantner/settings-browser` session (user scope). The preference
+feeds `GraphWorkbench`'s `readOnly` prop, and the workflow toolbar's **Read only** button
+toggles the same preference. The panel also rebinds three playground shortcuts with the
+`@moritzbrantner/input-bindings-react` editor: **Show workflow example** (`F8`), **Show
+diagram examples** (`F9`) and **Toggle read-only canvas** (`F10`). The
+`@moritzbrantner/input-bindings-web` runtime dispatches them while the panel is closed and
+pauses while it is open. It listens on `window` and skips any key the canvas or workbench
+already handled, so a shortcut remapped onto a canvas key such as `Delete` never fires
+together with the canvas command. Bindings persist in the portable input-bindings format
+with an explicit registry version, and corrupt stored preferences fall back to defaults.
+`GraphCanvas` keeps selection, dragging, marquee, panning, zooming, rewiring and its own
+shortcuts. Fixtures such as `?fixture=large-graph` run without the shell.
+
 Validation builds and checks the playground artifact (`bun run verify:pages`) on
 every pull request and `main` push. After `main` validation succeeds, the shared
 GitHub Pages workflow deploys that same artifact without rebuilding it. The generic graph
