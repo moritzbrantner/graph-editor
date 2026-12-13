@@ -258,7 +258,7 @@ export function GraphNode({
                 className="block w-full min-w-0 rounded-md text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
                 onClick={(event) => {
                   event.stopPropagation();
-                  onNodeSelect?.(resolvedNode);
+                  onNodeSelect?.(resolvedNode, event);
                 }}
               >
                 <div className="truncate text-sm font-semibold text-card-foreground">

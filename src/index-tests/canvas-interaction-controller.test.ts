@@ -192,6 +192,98 @@ describe("GraphCanvas interaction controller", () => {
     expect(counts.viewport + counts.selection + counts.connection + counts.surfaceGesture).toBe(0);
   });
 
+  test("one press has one input owner: mouse events after a pointer event are refused", () => {
+    const controller = createGraphCanvasInteractionController();
+    // Without pointer events, mouse events are the input.
+    expect(controller.acceptsInput("mousedown")).toBe(true);
+    expect(controller.acceptsInput("pointerdown")).toBe(true);
+    for (const type of ["mousedown", "mousemove", "mouseup", "mouseleave"]) {
+      expect(controller.acceptsInput(type)).toBe(false);
+    }
+    expect(controller.acceptsInput("pointerup")).toBe(true);
+  });
+
+  test("a node drag that never moves ends as a click and commits its click selection", () => {
+    const onSelectionCommit = vi.fn();
+    const controller = createGraphCanvasInteractionController(
+      { defaultSelection: { nodeIds: ["a", "b"], edgeIds: [] } },
+      { onSelectionCommit, frameScheduler: null },
+    );
+    const drag = {
+      nodeId: "a",
+      nodeIds: ["a", "b"],
+      startX: 100,
+      startY: 100,
+      originalX: 0,
+      originalY: 0,
+      originalPositions: { a: { x: 0, y: 0 }, b: { x: 300, y: 0 } },
+      clickSelection: { nodeIds: ["a"], edgeIds: [] },
+    };
+
+    // Jitter within the click tolerance, then a release: a click.
+    controller.beginNodeDrag(drag);
+    expect(controller.trackNodeDragPointer({ x: 102, y: 101 })).toBe(false);
+    controller.endNodeDrag(nodes, true);
+    expect(controller.getSelection().nodeIds).toEqual(["a"]);
+
+    // A drag that left the tolerance keeps the selection, even back at its start.
+    controller.commitSelection({ nodeIds: ["a", "b"], edgeIds: [] });
+    onSelectionCommit.mockClear();
+    controller.beginNodeDrag(drag);
+    expect(controller.trackNodeDragPointer({ x: 120, y: 100 })).toBe(true);
+    expect(controller.trackNodeDragPointer({ x: 100, y: 100 })).toBe(true);
+    controller.endNodeDrag(nodes, true);
+    expect(controller.getSelection().nodeIds).toEqual(["a", "b"]);
+
+    // A drag ended by leave or cancel is never a click.
+    controller.beginNodeDrag(drag);
+    controller.endNodeDrag(nodes);
+    expect(controller.getSelection().nodeIds).toEqual(["a", "b"]);
+    expect(onSelectionCommit).not.toHaveBeenCalled();
+  });
+
+  test("an empty-surface press released without moving clears the selection", () => {
+    const onSelectionCommit = vi.fn();
+    const controller = createGraphCanvasInteractionController(
+      { defaultSelection: { nodeIds: ["a"], edgeIds: [] } },
+      { onSelectionCommit },
+    );
+
+    // A pan that moved keeps the selection, even when released at its start.
+    controller.beginPan({ x: 10, y: 10 });
+    controller.updatePan({ x: 60, y: 10 });
+    controller.endSurfaceGesture({ x: 10, y: 10 });
+    expect(controller.getSelection().nodeIds).toEqual(["a"]);
+
+    // A pan ended without a release (leave, cancel) keeps it.
+    controller.beginPan({ x: 10, y: 10 });
+    controller.endSurfaceGesture();
+    expect(controller.getSelection().nodeIds).toEqual(["a"]);
+
+    // A marquee owns its own outcome.
+    controller.beginMarquee({
+      startPoint: { x: 0, y: 0 },
+      pointerPoint: { x: 0, y: 0 },
+      selectionBefore: controller.getSelection(),
+      mode: "extend",
+    });
+    expect(controller.endSurfaceGesture({ x: 10, y: 10 })).not.toBeNull();
+    expect(controller.getSelection().nodeIds).toEqual(["a"]);
+    expect(onSelectionCommit).not.toHaveBeenCalled();
+
+    // A click: a pan press (or a gesture-free press) released within the tolerance.
+    controller.beginPan({ x: 10, y: 10 });
+    controller.updatePan({ x: 12, y: 11 });
+    controller.endSurfaceGesture({ x: 12, y: 11 });
+    expect(controller.getSelection()).toEqual({ nodeIds: [], edgeIds: [] });
+    expect(onSelectionCommit).toHaveBeenCalledTimes(1);
+
+    // Clicking an already empty selection commits nothing.
+    controller.beginSurfacePress({ x: 10, y: 10 });
+    controller.endSurfaceGesture({ x: 10, y: 10 });
+    expect(onSelectionCommit).toHaveBeenCalledTimes(1);
+  });
+
   test("tracks connection drags and reports the threshold start once", () => {
     const onStarted = vi.fn();
     const controller = createGraphCanvasInteractionController();

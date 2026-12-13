@@ -139,6 +139,16 @@ const graphCanvasInteractionDomains: readonly GraphCanvasInteractionDomain[] = [
 
 const emptySelection: GraphEditorSelectionState = { nodeIds: [], edgeIds: [] };
 const graphCanvasConnectionDragThreshold = 4;
+/** A press that stays within this many screen pixels of where it started is a click. */
+const graphCanvasClickTolerance = 4;
+
+const isBeyondClickTolerance = (from: GraphCanvasPoint, to: GraphCanvasPoint) =>
+  Math.hypot(to.x - from.x, to.y - from.y) >= graphCanvasClickTolerance;
+
+const isEmptySelection = (selection: GraphEditorSelectionState) =>
+  selection.nodeIds.length === 0 &&
+  selection.edgeIds.length === 0 &&
+  (selection.groupIds?.length ?? 0) === 0;
 
 function defaultFrameScheduler(): GraphCanvasInteractionFrameScheduler | null {
   if (typeof window === "undefined" || typeof window.requestAnimationFrame !== "function") {
@@ -183,6 +193,13 @@ export function createGraphCanvasInteractionController(
     value: GraphCanvasViewport;
   } | null = null;
   let pendingDragNodes: GraphCanvasNodeData[] | null = null;
+  // Gesture bookkeeping that never renders, so it stays out of the notifying slices.
+  /** Set by the first pointer event: from then on mouse events are compatibility duplicates. */
+  let pointerInputSeen = false;
+  /** Whether the active node drag has left the click tolerance. */
+  let nodeDragMoved = false;
+  /** A press on the empty surface (screen pixels); a release that never moved is a click. */
+  let surfacePress: { start: GraphCanvasPoint; moved: boolean } | null = null;
   let dragFrame: { handle: unknown; scheduler: GraphCanvasInteractionFrameScheduler } | null = null;
 
   const getScheduler = () =>
@@ -240,6 +257,23 @@ export function createGraphCanvasInteractionController(
     },
     getStats: (): GraphCanvasInteractionStats => ({ notifications: { ...notifications } }),
 
+    // Input ------------------------------------------------------------------------------------
+
+    /**
+     * Gates every press, move, and release handler so each physical gesture has one owner.
+     * Browsers follow pointer events with compatibility mouse events for the same press; handling
+     * both ran every press twice, so a toggle undid itself (#176). The first pointer event marks
+     * the canvas pointer-driven and later mouse events are refused. Without pointer events, mouse
+     * events stay the input.
+     */
+    acceptsInput(eventType: string) {
+      if (eventType.startsWith("pointer")) {
+        pointerInputSeen = true;
+        return true;
+      }
+      return !pointerInputSeen;
+    },
+
     // Viewport ---------------------------------------------------------------------------------
 
     /** Controlled viewport, else the internal one with a controlled zoom applied. Stable identity. */
@@ -296,7 +330,15 @@ export function createGraphCanvasInteractionController(
 
     // Surface gestures -------------------------------------------------------------------------
 
+    /**
+     * Records a press on the empty surface that starts no pan or marquee (a read-only canvas), so
+     * its release can still be a click that clears the selection.
+     */
+    beginSurfacePress(pointer: GraphCanvasPoint) {
+      surfacePress = { start: pointer, moved: false };
+    },
     beginPan(pointer: GraphCanvasPoint) {
+      surfacePress = { start: pointer, moved: false };
       update({
         surfaceGesture: {
           marquee: null,
@@ -310,6 +352,9 @@ export function createGraphCanvasInteractionController(
       if (!pan) {
         return false;
       }
+      if (surfacePress && !surfacePress.moved) {
+        surfacePress.moved = isBeyondClickTolerance(surfacePress.start, pointer);
+      }
       controller.commitViewport({
         ...pan.viewport,
         x: Math.round(pan.viewport.x + pointer.x - pan.startX),
@@ -318,6 +363,7 @@ export function createGraphCanvasInteractionController(
       return true;
     },
     beginMarquee(marquee: NonNullable<MarqueeState>) {
+      surfacePress = null;
       update({ surfaceGesture: { marquee, pan: null } });
     },
     /** Moves an active marquee; returns false when no marquee is active. */
@@ -333,11 +379,27 @@ export function createGraphCanvasInteractionController(
       }
       return true;
     },
-    /** Ends any surface gesture and returns the marquee that was active, if any. */
-    endSurfaceGesture(): MarqueeState {
+    /**
+     * Ends any surface gesture and returns the marquee that was active, if any. `release` is the
+     * pointer (screen pixels) of a release on the surface: a press that never left the click
+     * tolerance is an empty-canvas click and clears the selection (#177). A pan that moved, a
+     * marquee, and a gesture that ends without a release (leave, cancel) keep it.
+     */
+    endSurfaceGesture(release?: GraphCanvasPoint): MarqueeState {
       const { marquee, pan } = state.surfaceGesture;
+      const press = surfacePress;
+      surfacePress = null;
       if (marquee || pan) {
         update({ surfaceGesture: { marquee: null, pan: null } });
+      }
+      if (
+        release &&
+        press &&
+        !press.moved &&
+        !isBeyondClickTolerance(press.start, release) &&
+        !isEmptySelection(controller.getSelection())
+      ) {
+        controller.commitSelection(emptySelection);
       }
       return marquee;
     },
@@ -359,7 +421,19 @@ export function createGraphCanvasInteractionController(
     // Node drag --------------------------------------------------------------------------------
 
     beginNodeDrag(drag: NonNullable<DragState>) {
+      nodeDragMoved = false;
       update({ nodeDrag: drag });
+    },
+    /**
+     * Records the pointer (screen pixels) of an active node drag and returns whether the drag has
+     * left the click tolerance. A drag that never does ends as a click.
+     */
+    trackNodeDragPointer(pointer: GraphCanvasPoint) {
+      const drag = state.nodeDrag;
+      if (drag && !nodeDragMoved) {
+        nodeDragMoved = isBeyondClickTolerance({ x: drag.startX, y: drag.startY }, pointer);
+      }
+      return nodeDragMoved;
     },
     /** Reports dragged positions, coalesced to one `onNodesChange` per frame unless `immediate`. */
     scheduleNodesChange(nextNodes: GraphCanvasNodeData[], immediate = false) {
@@ -386,15 +460,24 @@ export function createGraphCanvasInteractionController(
         }),
       };
     },
-    /** Ends an active drag, reporting the latest dragged nodes (or `fallbackNodes`). */
-    endNodeDrag(fallbackNodes: GraphCanvasNodeData[]) {
-      if (!state.nodeDrag) {
+    /**
+     * Ends an active drag, reporting the latest dragged nodes (or `fallbackNodes`). A drag that
+     * ends in a `released` pointer without leaving the click tolerance was a click and commits the
+     * drag's `clickSelection`; a drag ended by leave or cancel never does.
+     */
+    endNodeDrag(fallbackNodes: GraphCanvasNodeData[], released = false) {
+      const drag = state.nodeDrag;
+      if (!drag) {
         return false;
       }
       const nextNodes = pendingDragNodes ?? fallbackNodes;
       pendingDragNodes = null;
       options.onNodesChangeEnd?.(nextNodes);
       update({ nodeDrag: null });
+      if (released && drag.clickSelection && !nodeDragMoved) {
+        controller.commitSelection(drag.clickSelection);
+      }
+      nodeDragMoved = false;
       return true;
     },
 
@@ -531,6 +614,7 @@ export function createGraphCanvasInteractionController(
     },
     /** Starts a tie stroke; it replaces any surface gesture, so only one gesture owns the press. */
     beginWireTieStroke(point: GraphCanvasPoint) {
+      surfacePress = null;
       update({
         surfaceGesture:
           state.surfaceGesture.marquee || state.surfaceGesture.pan
@@ -561,6 +645,7 @@ export function createGraphCanvasInteractionController(
 
     /** Escape: drops every transient gesture and the keyboard target. */
     cancelGestures() {
+      surfacePress = null;
       update({
         connection:
           state.connection.pending || state.connection.drag
