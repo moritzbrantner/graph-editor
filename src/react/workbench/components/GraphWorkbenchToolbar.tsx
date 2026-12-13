@@ -35,6 +35,7 @@ import {
 } from "@moritzbrantner/ui";
 
 import type { GraphWorkbenchCommandId } from "../../workbench-commands";
+import { graphWorkbenchJsonFileAccept } from "../document-helpers";
 import type { GraphWorkbenchController } from "../index-core";
 import { GraphWorkbenchIconButton } from "./GraphWorkbenchIconButton";
 
@@ -97,7 +98,7 @@ export function GraphWorkbenchToolbar<
       <input
         ref={importInputRef}
         type="file"
-        accept="application/json,.json"
+        accept={graphWorkbenchJsonFileAccept}
         className="hidden"
         tabIndex={-1}
         onChange={(event) => {

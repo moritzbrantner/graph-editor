@@ -10,6 +10,9 @@ import { getGraphEditorNodeSize } from "../../node-metrics";
 
 export const emptySelection: GraphEditorSelectionState = { nodeIds: [], edgeIds: [] };
 
+/** File types the workbench offers when importing a document. */
+export const graphWorkbenchJsonFileAccept = "application/json,.json";
+
 /** The node geometry options the workbench's GraphCanvas renders with. */
 export const graphWorkbenchCanvasLayoutOptions = { showPortColumnHeaders: false } as const;
 

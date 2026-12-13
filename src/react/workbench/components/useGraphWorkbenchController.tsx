@@ -61,6 +61,7 @@ import {
   emptySelection,
   getGraphWorkbenchDocumentBounds,
   graphWorkbenchDocumentsEqual,
+  graphWorkbenchJsonFileAccept,
   normalizeGraphWorkbenchDocument,
   selectionFromPasteResult,
   graphWorkbenchCanvasLayoutOptions,
@@ -113,14 +114,13 @@ export function useGraphWorkbenchController<
   createGroup,
   commands: customCommands,
 }: GraphWorkbenchProps<TNodeData, TEdgeData, TPortType>) {
-  const initialDocument =
-    controlledRuntime?.document ??
-    (controlledDocument &&
-      normalizeGraphWorkbenchDocument(controlledDocument, normalizeDocument)) ??
-    (emptyDocument as GraphEditorDocument<TNodeData, TEdgeData, TPortType>);
   const [internalRuntime, setInternalRuntime] = React.useState(() =>
     createGraphEditorRuntime<TNodeData, TEdgeData, TPortType>({
-      initialDocument,
+      initialDocument:
+        controlledRuntime?.document ??
+        (controlledDocument &&
+          normalizeGraphWorkbenchDocument(controlledDocument, normalizeDocument)) ??
+        (emptyDocument as GraphEditorDocument<TNodeData, TEdgeData, TPortType>),
       initialSelection,
       historyLimit: historyLimit ?? maxHistory,
       operationHistoryLimit,
@@ -133,14 +133,9 @@ export function useGraphWorkbenchController<
   const [showInspector, setShowInspector] = React.useState(true);
   const [internalShowMiniMap, setShowMiniMap] = React.useState(showMiniMap);
   const [wireTieMode, setWireTieMode] = React.useState(false);
-  const runtimeState: GraphEditorRuntimeState<TNodeData, TEdgeData, TPortType> =
+  const hostRuntimeState: GraphEditorRuntimeState<TNodeData, TEdgeData, TPortType> =
     controlledRuntime ?? internalRuntime;
-  const document: GraphEditorDocument<TNodeData, TEdgeData, TPortType> = runtimeState.document;
-  const lastEmittedDocumentRef = React.useRef<GraphEditorDocument<
-    TNodeData,
-    TEdgeData,
-    TPortType
-  > | null>(null);
+  const document: GraphEditorDocument<TNodeData, TEdgeData, TPortType> = hostRuntimeState.document;
   const dragHistoryBaseRef = React.useRef<GraphEditorDocument<
     TNodeData,
     TEdgeData,
@@ -150,16 +145,30 @@ export function useGraphWorkbenchController<
     selectedNodeIds !== undefined ||
     selectedEdgeIds !== undefined ||
     selectedGroupIds !== undefined;
-  const rawSelection: GraphEditorSelectionState = externalSelectionProvided
-    ? {
-        nodeIds: [...(selectedNodeIds ?? [])],
-        edgeIds: [...(selectedEdgeIds ?? [])],
-        ...(selectedGroupIds?.length ? { groupIds: [...selectedGroupIds] } : {}),
-      }
-    : runtimeState.selection;
+  // Keyed by the ids, not the arrays: hosts usually pass fresh arrays on every render, and an
+  // unchanged selection must not count as a new one.
+  const externalSelectionKey = externalSelectionProvided
+    ? JSON.stringify([selectedNodeIds ?? [], selectedEdgeIds ?? [], selectedGroupIds ?? []])
+    : null;
+  const externalSelection = React.useMemo<GraphEditorSelectionState | null>(() => {
+    if (externalSelectionKey === null) {
+      return null;
+    }
+    const [nodeIds, edgeIds, groupIds] = JSON.parse(externalSelectionKey) as string[][];
+    return { nodeIds, edgeIds, ...(groupIds?.length ? { groupIds } : {}) };
+  }, [externalSelectionKey]);
   const selection = React.useMemo(
-    () => normalizeGraphEditorSelection(document, rawSelection),
-    [document, rawSelection],
+    () => normalizeGraphEditorSelection(document, externalSelection ?? hostRuntimeState.selection),
+    [document, externalSelection, hostRuntimeState.selection],
+  );
+  // A controlled selection is authoritative: edits, history and `controller.runtime` start from
+  // the selection the host shows, not from the last selection the runtime recorded itself.
+  const runtimeState = React.useMemo(
+    () =>
+      externalSelection && !graphWorkbenchSelectionIdsEqual(hostRuntimeState.selection, selection)
+        ? setGraphEditorRuntimeSelection(hostRuntimeState, selection)
+        : hostRuntimeState,
+    [externalSelection, hostRuntimeState, selection],
   );
   const layoutSelectionNodeIds = React.useMemo(() => {
     const ids = new Set(selection.nodeIds);
@@ -201,26 +210,43 @@ export function useGraphWorkbenchController<
     [filteredItems],
   );
 
+  // A `document` prop (without `runtime`) is controlled: edits are emitted through
+  // `onDocumentChange` and stay only once the host passes them back. After every commit and every
+  // new host document, the runtime converges on the host document: an edit the host did not take
+  // (rejection) and a new host document both reset the runtime to it.
+  const hostDocument = React.useMemo(
+    () =>
+      controlledRuntime || !controlledDocument
+        ? null
+        : normalizeGraphWorkbenchDocument(controlledDocument, normalizeDocument),
+    [controlledDocument, controlledRuntime, normalizeDocument],
+  );
+  // The host document the runtime last converged on, and the runtime document that produced.
+  const hostDocumentSyncRef = React.useRef<{
+    source: GraphEditorDocument<TNodeData, TEdgeData, TPortType>;
+    synced: GraphEditorDocument<TNodeData, TEdgeData, TPortType>;
+  } | null>(null);
   React.useEffect(() => {
-    if (controlledRuntime || !controlledDocument) {
+    if (!hostDocument) {
+      hostDocumentSyncRef.current = null;
       return;
     }
-    setInternalRuntime((current) => {
-      const nextDocument = normalizeGraphWorkbenchDocument(controlledDocument, normalizeDocument);
-      if (graphWorkbenchDocumentsEqual(current.document, nextDocument)) {
-        return current;
-      }
-      if (
-        lastEmittedDocumentRef.current !== null &&
-        graphWorkbenchDocumentsEqual(lastEmittedDocumentRef.current, nextDocument)
-      ) {
-        return current;
-      }
-      return resetGraphEditorRuntime(current, nextDocument, {
-        selection: externalSelectionProvided ? rawSelection : current.selection,
-      });
+    const sync = hostDocumentSyncRef.current;
+    if (sync?.source === hostDocument && sync.synced === internalRuntime.document) {
+      return;
+    }
+    if (graphWorkbenchDocumentsEqual(internalRuntime.document, hostDocument)) {
+      hostDocumentSyncRef.current = { source: hostDocument, synced: internalRuntime.document };
+      return;
+    }
+    const nextRuntime = resetGraphEditorRuntime(internalRuntime, hostDocument, {
+      selection: externalSelection ?? internalRuntime.selection,
     });
-  }, [controlledDocument, controlledRuntime, externalSelectionProvided, rawSelection]);
+    // Recorded before the update, so a runtime that normalizes the host document differently does
+    // not reset again on the next render.
+    hostDocumentSyncRef.current = { source: hostDocument, synced: nextRuntime.document };
+    setInternalRuntime(nextRuntime);
+  }, [externalSelection, hostDocument, internalRuntime]);
 
   React.useEffect(() => {
     setShowMiniMap(showMiniMap);
@@ -256,7 +282,6 @@ export function useGraphWorkbenchController<
       }
       onRuntimeChange?.(nextRuntime);
       if (nextRuntime.document !== runtimeState.document) {
-        lastEmittedDocumentRef.current = nextRuntime.document;
         onDocumentChange?.(nextRuntime.document);
       }
       if (nextRuntime.selection !== runtimeState.selection) {
@@ -448,11 +473,11 @@ export function useGraphWorkbenchController<
     },
     [
       commitDocument,
-      commitSelection,
       connectDocument,
       document,
       filteredItems,
       getConnectionValidity,
+      normalizeDocument,
       readOnly,
       selectedNode,
     ],
@@ -468,9 +493,19 @@ export function useGraphWorkbenchController<
     downloadEditorJson(document, { filename: "graph-editor-document.json" });
   }, [document, onExportDocument]);
 
+  const latestImportJsonRef = React.useRef<((file?: File) => Promise<void>) | null>(null);
   const importJson = React.useCallback(
     async (file?: File) => {
-      if (readOnly || !file) {
+      if (readOnly) {
+        return;
+      }
+      if (!file) {
+        // The built-in command carries no file: ask for one (synchronously, while the user
+        // activation lasts), then import it against the state current at that point.
+        const picked = await pickGraphWorkbenchJsonFile();
+        if (picked) {
+          await latestImportJsonRef.current?.(picked);
+        }
         return;
       }
 
@@ -494,6 +529,9 @@ export function useGraphWorkbenchController<
       reportActionError,
     ],
   );
+  React.useLayoutEffect(() => {
+    latestImportJsonRef.current = importJson;
+  }, [importJson]);
 
   const { clipboardPayload, copySelection, pasteSelection } = useGraphWorkbenchClipboard<
     TNodeData,
@@ -686,18 +724,18 @@ export function useGraphWorkbenchController<
   ]);
 
   const undo = React.useCallback(() => {
-    if (!runtimeState.canUndo) {
+    if (readOnly || !runtimeState.canUndo) {
       return;
     }
     commitRuntime(undoGraphEditorRuntime(runtimeState));
-  }, [commitRuntime, runtimeState]);
+  }, [commitRuntime, readOnly, runtimeState]);
 
   const redo = React.useCallback(() => {
-    if (!runtimeState.canRedo) {
+    if (readOnly || !runtimeState.canRedo) {
       return;
     }
     commitRuntime(redoGraphEditorRuntime(runtimeState));
-  }, [commitRuntime, runtimeState]);
+  }, [commitRuntime, readOnly, runtimeState]);
 
   const actionsRef = React.useRef<Record<string, () => void | Promise<void>>>({});
   const runCommand = React.useCallback(
@@ -872,4 +910,33 @@ export function useGraphWorkbenchController<
   }, [controller.commands]);
 
   return controller;
+}
+
+function graphWorkbenchSelectionIdsEqual(
+  left: GraphEditorSelectionState,
+  right: GraphEditorSelectionState,
+) {
+  const sameIds = (a: readonly string[] = [], b: readonly string[] = []) =>
+    a.length === b.length && a.every((id, index) => id === b[index]);
+  return (
+    sameIds(left.nodeIds, right.nodeIds) &&
+    sameIds(left.edgeIds, right.edgeIds) &&
+    sameIds(left.groupIds, right.groupIds)
+  );
+}
+
+/** Opens the browser's file picker for one JSON file; resolves `undefined` when cancelled. */
+function pickGraphWorkbenchJsonFile(): Promise<File | undefined> {
+  const ownerDocument = globalThis.document;
+  if (!ownerDocument) {
+    return Promise.resolve(undefined);
+  }
+  return new Promise((resolve) => {
+    const input = ownerDocument.createElement("input");
+    input.type = "file";
+    input.accept = graphWorkbenchJsonFileAccept;
+    input.addEventListener("change", () => resolve(input.files?.[0] ?? undefined), { once: true });
+    input.addEventListener("cancel", () => resolve(undefined), { once: true });
+    input.click();
+  });
 }

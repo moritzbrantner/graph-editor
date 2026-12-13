@@ -15,15 +15,15 @@ import {
   type GraphEditorViewport,
 } from "../../core";
 import { type GraphEditorLayoutOptions } from "../../layout";
-import { type GraphEditorRuntimeState } from "../../runtime";
 import { type GraphEditorOperation } from "../../operations";
+import { type GraphEditorRuntimeState } from "../../runtime";
 import { type GraphCanvasConnectionRejection } from "../graph-canvas/index-core";
 import { type InspectorFieldValue, type InspectorPanelSectionData } from "../inspector-panel";
-import { type GraphWorkbenchAction, type GraphWorkbenchCommandId } from "../workbench-commands";
 import {
   type GraphWorkbenchPaletteCategoryGroup,
   type GraphWorkbenchPaletteItem,
 } from "../palette-model";
+import { type GraphWorkbenchAction, type GraphWorkbenchCommandId } from "../workbench-commands";
 
 export type GraphWorkbenchInspectorSchema<
   TNodeData = Record<string, unknown>,
@@ -134,6 +134,10 @@ export type GraphWorkbenchController<
     tieSelection: () => void;
     /** Takes the selected connections out of their ties; the connections stay. */
     untieSelection: () => void;
+    /**
+     * Imports `file`. Without a file (as the built-in "Import JSON" command runs it), opens the
+     * browser's file picker for one JSON file first; cancelling the picker changes nothing.
+     */
     importJson: (file?: File) => Promise<void>;
     exportJson: () => void;
     runCommand: (commandId: GraphWorkbenchCommandId | string) => void | Promise<void>;
@@ -146,9 +150,19 @@ export type GraphWorkbenchProps<
   TEdgeData = Record<string, unknown>,
   TPortType = unknown,
 > = {
+  /**
+   * Controlled document (when `runtime` is not given). Edits are emitted through
+   * `onDocumentChange` and stay only once the host passes them back: after each edit, a `document`
+   * that still differs (a rejected edit) or a new `document` resets the workbench to it.
+   */
   document?: GraphEditorDocument<TNodeData, TEdgeData, TPortType>;
   runtime?: GraphEditorRuntimeState<TNodeData, TEdgeData, TPortType>;
   nodeTemplates?: ReadonlyArray<GraphEditorNodeTemplate<TNodeData, TPortType>>;
+  /**
+   * Controlled selection: with any of `selectedNodeIds`, `selectedEdgeIds` or `selectedGroupIds`
+   * given, the workbench shows these ids, and edits and undo history start from them. Changes are
+   * emitted through `onSelectionStateChange`; fresh arrays with the same ids are not a change.
+   */
   selectedNodeIds?: readonly string[] | null;
   selectedEdgeIds?: readonly string[] | null;
   selectedGroupIds?: readonly string[] | null;
@@ -199,6 +213,10 @@ export type GraphWorkbenchProps<
   getConnectionRejectionMessage?: (
     rejection: Omit<GraphCanvasConnectionRejection, "message">,
   ) => string;
+  /**
+   * Normalizes the controlled `document` and documents the workbench commits or imports. Pass a
+   * stable function: a new one normalizes the controlled `document` again.
+   */
   normalizeDocument?: (
     document: GraphEditorDocument<TNodeData, TEdgeData, TPortType>,
   ) => GraphEditorDocument<TNodeData, TEdgeData, TPortType>;

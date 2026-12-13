@@ -114,6 +114,14 @@
 
 ## Fixed
 
+- Workbench controller behavior (#94):
+  - Controlled `document`: after each edit, the workbench converges on the host's `document` explicitly instead of through an effect that re-ran on fresh selection arrays or selection identity. A rejected edit (the host does not pass the emitted document back) still resets the workbench, now also when the edit leaves the selection unchanged. **Fix:** a host that passes back a previously rejected document later (for example after async validation) now gets it applied; it was ignored before.
+  - Controlled selection (`selectedNodeIds`/`selectedEdgeIds`/`selectedGroupIds`): edits, undo history and `controller.runtime.selection` start from the selection the host shows. Before, the runtime kept its own last selection, so undo after an edit could restore a selection the host never showed. Fresh arrays with the same ids no longer count as a new selection, and host rerenders no longer renormalize and compare the whole document.
+  - `normalizeDocument`: a new function now applies to the controlled `document` (it was only picked up incidentally), and the controlled document is no longer normalized on every render.
+  - **Behavior change:** the built-in "Import JSON" command (`import-json`, from the command list, `runCommand` or a bound hotkey) opens the browser's file picker for one JSON file instead of doing nothing. `actions.importJson(file)` still imports a supplied file directly, and `actions.importJson()` without one opens the picker. Cancelling the picker changes nothing; a read-only workbench opens no picker.
+  - Workbench hotkeys run the first enabled entry whose hotkey matches. With duplicate command ids, an earlier disabled entry ran its own `run` (or blocked the enabled entry) instead.
+- A read-only `GraphWorkbench` no longer undoes or redoes (#181). The `undo`/`redo` commands are disabled while `readOnly`, and `actions.undo()`/`actions.redo()`/`runCommand("undo")` leave the document unchanged even when the runtime has history (a controlled `runtime` with edits, or `readOnly` switched on after editing).
+
 - A runtime operation that changes neither the document nor the selection no longer records an empty undo step (#80). `applyGraphEditorOperation` always resolved a fresh normalized selection object, and editor-core's operation runtime compares selections by identity. So, for example, re-applying an unchanged node patch made `canUndo` true, and the next undo did nothing visible.
 
 - After a pointer-drag connection completed, the next keyboard activation (Enter/Space) of an output port no longer gets swallowed (#174). Only the click that ends the same pointer gesture is ignored.
