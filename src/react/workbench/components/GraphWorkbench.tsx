@@ -187,7 +187,6 @@ export function GraphWorkbench<
   useGraphWorkbenchHotkeys({
     allowEditableTargets: false,
     commands: hotkeyCommands,
-    readOnly: configuredController.readOnly,
     scopeRef: workbenchRef,
   });
 

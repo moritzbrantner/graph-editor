@@ -11,7 +11,6 @@ import {
 type UseGraphWorkbenchHotkeysOptions<TId extends string> = {
   commands: readonly EditorCommandDefinition<TId>[];
   disabled?: boolean;
-  readOnly?: boolean;
   allowEditableTargets?: boolean;
   scopeRef?: React.RefObject<HTMLElement | null>;
 };
@@ -19,7 +18,6 @@ type UseGraphWorkbenchHotkeysOptions<TId extends string> = {
 export function useGraphWorkbenchHotkeys<TId extends string>({
   commands,
   disabled = false,
-  readOnly = false,
   allowEditableTargets = false,
   scopeRef,
 }: UseGraphWorkbenchHotkeysOptions<TId>) {
@@ -38,13 +36,14 @@ export function useGraphWorkbenchHotkeys<TId extends string>({
         return;
       }
 
-      const commandId =
-        commands.find(
-          (command) =>
-            !command.disabled &&
-            command.hotkeys?.some((hotkey) => matchesEditorHotkey(event, hotkey)),
-        )?.id ?? null;
-      const command = commands.find((candidate) => candidate.id === commandId);
+      // The first enabled, runnable entry whose hotkey matches runs. Entries can share an id (a
+      // host command next to a built-in one); a disabled entry never runs or shadows another.
+      const command = commands.find(
+        (candidate) =>
+          !candidate.disabled &&
+          candidate.run &&
+          candidate.hotkeys?.some((hotkey) => matchesEditorHotkey(event, hotkey)),
+      );
       if (!command?.run) {
         return;
       }
@@ -55,7 +54,7 @@ export function useGraphWorkbenchHotkeys<TId extends string>({
 
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [allowEditableTargets, commands, disabled, readOnly, scopeRef]);
+  }, [allowEditableTargets, commands, disabled, scopeRef]);
 }
 
 function isGraphWorkbenchHotkeyInScope(scope: HTMLElement, event: KeyboardEvent) {
