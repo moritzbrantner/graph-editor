@@ -20,6 +20,9 @@ import {
   Undo2Icon,
   WorkflowIcon,
   XIcon,
+  CableIcon,
+  SplineIcon,
+  UnlinkIcon,
 } from "lucide-react";
 
 import {
@@ -135,6 +138,18 @@ export function GraphWorkbenchToolbar<
           {commandButton("delete", <Trash2Icon />)}
           {commandButton("group-selection", <GroupIcon />)}
           {commandButton("ungroup-selection", <Rows3Icon />)}
+        </EditorToolbarGroup>
+        <Separator orientation="vertical" className="h-6" />
+        <EditorToolbarGroup aria-label="Wire ties">
+          <EditorToolbarButton
+            label="Tie tool"
+            icon={<SplineIcon />}
+            pressed={controller.view.wireTieMode}
+            disabled={controller.readOnly}
+            onClick={() => controller.view.setWireTieMode(!controller.view.wireTieMode)}
+          />
+          {commandButton("tie-edges", <CableIcon />)}
+          {commandButton("untie-edges", <UnlinkIcon />)}
         </EditorToolbarGroup>
         <Separator orientation="vertical" className="h-6" />
         <EditorToolbarGroup aria-label="View">

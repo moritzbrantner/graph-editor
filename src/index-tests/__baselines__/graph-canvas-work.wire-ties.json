@@ -1,0 +1,56 @@
+{
+  "nodes": 2000,
+  "edges": 5000,
+  "wireTies": 200,
+  "scenarios": {
+    "mount": {
+      "nodePlans": 2,
+      "nodeCandidates": 45,
+      "nodesRendered": 24,
+      "edgePlans": 2,
+      "edgeCandidates": 151,
+      "edgeGeometry": 72,
+      "nodeIndexBuilds": 1,
+      "edgeIndexBuilds": 1,
+      "nodeScans": 5,
+      "edgeScans": 4
+    },
+    "idle": {},
+    "pan": {
+      "nodePlans": 2,
+      "nodeCandidates": 55,
+      "nodesRendered": 27,
+      "edgePlans": 2,
+      "edgeCandidates": 175,
+      "edgeGeometry": 83,
+      "nodeScans": 2,
+      "edgeScans": 2
+    },
+    "tieDrag": {
+      "edgePlans": 2,
+      "edgeCandidates": 164,
+      "edgeGeometry": 90,
+      "edgeIndexUpdates": 1,
+      "edgeScans": 4
+    },
+    "tieKeyboard": {
+      "edgeGeometry": 72,
+      "edgeIndexUpdates": 2,
+      "edgeScans": 4
+    },
+    "nodeDrag": {
+      "nodePlans": 8,
+      "nodeCandidates": 200,
+      "nodesRendered": 96,
+      "edgePlans": 8,
+      "edgeCandidates": 656,
+      "edgeGeometry": 288,
+      "nodeIndexUpdates": 6,
+      "edgeIndexUpdates": 6,
+      "snapQueries": 6,
+      "snapCandidates": 36,
+      "nodeScans": 45,
+      "edgeScans": 8
+    }
+  }
+}

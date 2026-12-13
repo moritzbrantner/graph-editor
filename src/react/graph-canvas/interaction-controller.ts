@@ -27,6 +27,8 @@ import type {
  * - `connection`: the pending (click) connection and the pointer connection or rewire drag.
  * - `surfaceGesture`: marquee and pan gestures that start on the empty surface.
  * - `pins`: focus, keyboard target, and hover, which keep items rendered while culling.
+ * - `wireTie`: the active wire-tie move and the tie-creation stroke (#83). Like every other
+ *   gesture they live here, so a tie gesture never runs beside a marquee, pan, or node drag.
  */
 export type GraphCanvasInteractionDomain =
   | "viewport"
@@ -34,7 +36,24 @@ export type GraphCanvasInteractionDomain =
   | "nodeDrag"
   | "connection"
   | "surfaceGesture"
-  | "pins";
+  | "pins"
+  | "wireTie";
+
+/** A wire tie being moved: positions are graph coordinates, the start pointer is screen pixels. */
+export type GraphCanvasWireTieDrag = {
+  tieId: string;
+  startPointer: GraphCanvasPoint;
+  origin: GraphCanvasPoint;
+  position: GraphCanvasPoint;
+  /** True once the pointer passed the drag threshold; a press that never moves is a tap. */
+  moved: boolean;
+};
+
+/** The straight stroke drawn across Edges to tie them, in graph coordinates. */
+export type GraphCanvasWireTieStroke = {
+  start: GraphCanvasPoint;
+  end: GraphCanvasPoint;
+};
 
 export type GraphCanvasInteractionState = {
   viewport: GraphCanvasViewport;
@@ -52,6 +71,11 @@ export type GraphCanvasInteractionState = {
     focusedNodeId: string | null;
     keyboardTargetNodeId: string | null;
     hoveredEdgeId: string | null;
+    focusedEdgeId: string | null;
+  };
+  wireTie: {
+    drag: GraphCanvasWireTieDrag | null;
+    stroke: GraphCanvasWireTieStroke | null;
   };
 };
 
@@ -110,6 +134,7 @@ const graphCanvasInteractionDomains: readonly GraphCanvasInteractionDomain[] = [
   "connection",
   "surfaceGesture",
   "pins",
+  "wireTie",
 ];
 
 const emptySelection: GraphEditorSelectionState = { nodeIds: [], edgeIds: [] };
@@ -137,7 +162,13 @@ export function createGraphCanvasInteractionController(
     nodeDrag: null,
     connection: { pending: null, drag: null },
     surfaceGesture: { marquee: null, pan: null },
-    pins: { focusedNodeId: null, keyboardTargetNodeId: null, hoveredEdgeId: null },
+    pins: {
+      focusedNodeId: null,
+      keyboardTargetNodeId: null,
+      hoveredEdgeId: null,
+      focusedEdgeId: null,
+    },
+    wireTie: { drag: null, stroke: null },
   };
   const listeners = new Map<GraphCanvasInteractionDomain, Set<() => void>>(
     graphCanvasInteractionDomains.map((domain) => [domain, new Set()]),
@@ -440,6 +471,93 @@ export function createGraphCanvasInteractionController(
         update({ pins: { ...state.pins, hoveredEdgeId: null } });
       }
     },
+    setFocusedEdge(edgeId: string) {
+      if (state.pins.focusedEdgeId !== edgeId) {
+        update({ pins: { ...state.pins, focusedEdgeId: edgeId } });
+      }
+    },
+    /** Clears the edge focus only when `edgeId` still owns it. */
+    clearFocusedEdge(edgeId: string) {
+      if (state.pins.focusedEdgeId === edgeId) {
+        update({ pins: { ...state.pins, focusedEdgeId: null } });
+      }
+    },
+
+    // Wire ties --------------------------------------------------------------------------------
+
+    /** Starts moving a tie from `origin` (graph coordinates) with the pointer at `startPointer`. */
+    beginWireTieDrag(tieId: string, startPointer: GraphCanvasPoint, origin: GraphCanvasPoint) {
+      update({
+        wireTie: {
+          stroke: null,
+          drag: { tieId, startPointer, origin, position: origin, moved: false },
+        },
+      });
+    },
+    /**
+     * Moves an active tie drag to follow `pointer` (screen pixels) at `zoom`. The position stays in
+     * whole graph units. Returns false when no tie drag is active.
+     */
+    updateWireTieDrag(pointer: GraphCanvasPoint, zoom: number, threshold = 3) {
+      const drag = state.wireTie.drag;
+      if (!drag) {
+        return false;
+      }
+      const dx = pointer.x - drag.startPointer.x;
+      const dy = pointer.y - drag.startPointer.y;
+      const moved = drag.moved || Math.hypot(dx, dy) >= threshold;
+      const position = moved
+        ? {
+            x: Math.round(drag.origin.x + dx / (zoom > 0 ? zoom : 1)),
+            y: Math.round(drag.origin.y + dy / (zoom > 0 ? zoom : 1)),
+          }
+        : drag.origin;
+      if (
+        moved !== drag.moved ||
+        position.x !== drag.position.x ||
+        position.y !== drag.position.y
+      ) {
+        update({ wireTie: { ...state.wireTie, drag: { ...drag, moved, position } } });
+      }
+      return true;
+    },
+    /** Ends an active tie drag and returns it, so the caller commits one move. */
+    endWireTieDrag(): GraphCanvasWireTieDrag | null {
+      const drag = state.wireTie.drag;
+      if (drag) {
+        update({ wireTie: { ...state.wireTie, drag: null } });
+      }
+      return drag;
+    },
+    /** Starts a tie stroke; it replaces any surface gesture, so only one gesture owns the press. */
+    beginWireTieStroke(point: GraphCanvasPoint) {
+      update({
+        surfaceGesture:
+          state.surfaceGesture.marquee || state.surfaceGesture.pan
+            ? { marquee: null, pan: null }
+            : state.surfaceGesture,
+        wireTie: { drag: null, stroke: { start: point, end: point } },
+      });
+    },
+    /** Extends an active tie stroke; returns false when none is active. */
+    updateWireTieStroke(point: GraphCanvasPoint) {
+      const stroke = state.wireTie.stroke;
+      if (!stroke) {
+        return false;
+      }
+      if (stroke.end.x !== point.x || stroke.end.y !== point.y) {
+        update({ wireTie: { ...state.wireTie, stroke: { ...stroke, end: point } } });
+      }
+      return true;
+    },
+    /** Ends an active tie stroke and returns it. */
+    endWireTieStroke(): GraphCanvasWireTieStroke | null {
+      const stroke = state.wireTie.stroke;
+      if (stroke) {
+        update({ wireTie: { ...state.wireTie, stroke: null } });
+      }
+      return stroke;
+    },
 
     /** Escape: drops every transient gesture and the keyboard target. */
     cancelGestures() {
@@ -456,6 +574,9 @@ export function createGraphCanvasInteractionController(
           state.pins.keyboardTargetNodeId === null
             ? state.pins
             : { ...state.pins, keyboardTargetNodeId: null },
+        // A tie move or stroke in progress is a preview: cancelling restores the committed tie.
+        wireTie:
+          state.wireTie.drag || state.wireTie.stroke ? { drag: null, stroke: null } : state.wireTie,
       });
     },
 
@@ -504,10 +625,13 @@ export function getGraphCanvasInteractionPinnedEdgeIds(
   selectedEdgeIds: readonly string[],
   hoveredEdgeId: string | null,
   drag: GraphCanvasConnectionDragStructure | null,
+  /** Further pinned edges: the focused edge and the members of a tie being moved. */
+  extraEdgeIds: readonly string[] = [],
 ) {
   const ids = [...selectedEdgeIds];
   if (hoveredEdgeId) ids.push(hoveredEdgeId);
   if (drag && drag.type !== "new") ids.push(drag.edge.id);
+  ids.push(...extraEdgeIds);
   return ids;
 }
 

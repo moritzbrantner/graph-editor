@@ -63,6 +63,20 @@ export type GraphEditorGroup<TGroupData = Record<string, unknown>> = {
   data?: TGroupData;
 };
 
+/**
+ * A wire tie: presentation/layout metadata that gathers existing Edges into one visual bundle
+ * routed through a movable point. It is not a node, port, edge or connection: every member Edge
+ * keeps its own identity, endpoints and selection. `edgeIds` order is the slot order of the
+ * members inside the tie; `x`/`y` are graph coordinates, independent of zoom and pan. An Edge
+ * belongs to at most one tie, and a tie keeps at least one member.
+ */
+export type GraphEditorWireTie = {
+  id: EditorEntityId;
+  edgeIds: EditorEntityId[];
+  x: number;
+  y: number;
+};
+
 export type GraphEditorViewport = EditorViewportState;
 
 export type GraphEditorDocument<
@@ -73,6 +87,8 @@ export type GraphEditorDocument<
   nodes: Array<GraphEditorNode<TNodeData, TPortType>>;
   edges: Array<GraphEditorEdge<TEdgeData>>;
   groups?: Array<GraphEditorGroup>;
+  /** Visual Edge bundles (#83): layout metadata that never changes connectivity. */
+  wireTies?: Array<GraphEditorWireTie>;
   viewport?: GraphEditorViewport;
 };
 
@@ -156,7 +172,11 @@ export type GraphEditorDocumentDiagnosticCode =
   | "missing-group-node"
   | "self-edge"
   | "cycle"
-  | "invalid-group";
+  | "invalid-group"
+  | "invalid-wire-tie"
+  | "duplicate-wire-tie-id"
+  | "duplicate-wire-tie-edge"
+  | "missing-wire-tie-edge";
 
 export type GraphEditorDocumentDiagnostic = {
   code: GraphEditorDocumentDiagnosticCode;
@@ -164,6 +184,7 @@ export type GraphEditorDocumentDiagnostic = {
   path: string;
   nodeId?: string;
   groupId?: string;
+  wireTieId?: string;
   edgeId?: string;
   sourcePortId?: string;
   targetPortId?: string;

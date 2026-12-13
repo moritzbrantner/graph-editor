@@ -25,6 +25,8 @@ export function createGraphWorkbenchActions<
   readOnly,
   runtime,
   selectedGroupCount,
+  selectedEdgeCount = 0,
+  selectedTiedEdgeCount = 0,
 }: {
   actions: GraphWorkbenchController<TNodeData, TEdgeData, TPortType>["actions"];
   canPaste: boolean;
@@ -37,6 +39,10 @@ export function createGraphWorkbenchActions<
   readOnly: boolean;
   runtime: GraphEditorRuntimeState<TNodeData, TEdgeData, TPortType>["runtime"];
   selectedGroupCount: number;
+  /** Selected connections; "Tie connections" needs at least one. */
+  selectedEdgeCount?: number;
+  /** Selected connections that are in a wire tie; "Untie connections" needs at least one. */
+  selectedTiedEdgeCount?: number;
 }): GraphWorkbenchAction[] {
   const documentIoActions = createEditorDocumentIoCommands<
     GraphEditorDocument<TNodeData, TEdgeData, TPortType>,
@@ -151,6 +157,18 @@ export function createGraphWorkbenchActions<
       label: "Ungroup selection",
       disabled: readOnly || selectedGroupCount < 1,
       run: actions.ungroupSelection,
+    },
+    {
+      id: "tie-edges",
+      label: "Tie connections",
+      disabled: readOnly || selectedEdgeCount < 1,
+      run: actions.tieSelection,
+    },
+    {
+      id: "untie-edges",
+      label: "Untie connections",
+      disabled: readOnly || selectedTiedEdgeCount < 1,
+      run: actions.untieSelection,
     },
   ];
 }

@@ -8,6 +8,7 @@ import {
   createGraphEditorAddEdgeOperation,
   createGraphEditorRemoveSelectionOperation,
   createGraphEditorUpdateEdgeOperation,
+  createGraphEditorWireTieOperation,
 } from "../../../operations";
 import {
   validateGraphEditorConnection,
@@ -17,6 +18,7 @@ import {
   type GraphEditorDocument,
   type GraphEditorEdge,
   type GraphEditorViewport,
+  followGraphEditorWireTiesToNodes,
 } from "../../../core";
 import {
   graphEditorDefaultHotkeys,
@@ -38,6 +40,7 @@ import {
 import type { GraphWorkbenchCommitOptions, GraphWorkbenchController } from "../index-core";
 import { createGraphWorkbenchConnectionValidationOptions } from "../index-core";
 import { GraphWorkbenchContextPad } from "./GraphWorkbenchContextPad";
+import { isGraphCanvasWireTieKeyboardEvent } from "../../graph-canvas/wire-ties";
 
 export function GraphWorkbenchCanvas<
   TNodeData = Record<string, unknown>,
@@ -114,10 +117,23 @@ export function GraphWorkbenchCanvas<
     nodes: GraphCanvasNodeData[],
     options: GraphWorkbenchCommitOptions,
   ) => {
+    const nextNodes = nodes as unknown as GraphEditorDocument<
+      TNodeData,
+      TEdgeData,
+      TPortType
+    >["nodes"];
+    // A wire tie whose whole bundle moves together (a group or multi-node drag) moves with it.
+    const wireTies = followGraphEditorWireTiesToNodes(
+      controller.document.wireTies,
+      controller.document.edges,
+      controller.document.nodes,
+      nextNodes,
+    );
     controller.actions.updateDocument(
       {
         ...controller.document,
-        nodes: nodes as unknown as GraphEditorDocument<TNodeData, TEdgeData, TPortType>["nodes"],
+        nodes: nextNodes,
+        ...(wireTies === controller.document.wireTies ? {} : { wireTies }),
       },
       options,
     );
@@ -130,7 +146,8 @@ export function GraphWorkbenchCanvas<
   };
 
   const handleConfiguredKeyDownCapture = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (isEditorEditableTarget(event.target)) {
+    if (isEditorEditableTarget(event.target) || isGraphCanvasWireTieKeyboardEvent(event)) {
+      // A focused wire tie owns its arrows and Delete (#83); the selection is not moved or deleted.
       return;
     }
 
@@ -243,6 +260,14 @@ export function GraphWorkbenchCanvas<
         nodes={canvasNodes}
         edges={canvasEdges}
         groups={canvasGroups}
+        wireTies={controller.document.wireTies}
+        onWireTiesChange={(_wireTies, change) =>
+          controller.dispatch(
+            createGraphEditorWireTieOperation<TNodeData, TEdgeData, TPortType>(change),
+          )
+        }
+        wireTieMode={controller.view.wireTieMode}
+        onWireTieModeChange={controller.view.setWireTieMode}
         readOnly={controller.readOnly}
         selectedNodeIds={controller.selection.nodeIds}
         selectedEdgeIds={controller.selection.edgeIds}

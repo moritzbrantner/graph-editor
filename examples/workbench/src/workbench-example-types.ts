@@ -12,7 +12,8 @@ export type WorkflowExampleId =
   | "service-topology"
   | "checkout-state-machine"
   | "risk-decision-tree"
-  | "pinned-group-layout";
+  | "pinned-group-layout"
+  | "wire-tie-bundle";
 
 export type WorkflowPortType =
   | "event"

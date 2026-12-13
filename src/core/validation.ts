@@ -297,6 +297,8 @@ export function validateGraphEditorDocument(
     });
   });
 
+  validateGraphEditorWireTies(value.wireTies, edgeIds, diagnostics);
+
   if (!options.allowCycles) {
     const cycleDocument = createGraphEditorCycleValidationDocument(value.nodes, value.edges);
     for (const cycle of detectGraphEditorCycles(cycleDocument)) {
@@ -310,6 +312,95 @@ export function validateGraphEditorDocument(
   }
 
   return diagnostics;
+}
+
+/** Wire ties reference existing Edges; an Edge belongs to at most one tie (#83). */
+function validateGraphEditorWireTies(
+  wireTies: unknown,
+  edgeIds: ReadonlySet<string>,
+  diagnostics: GraphEditorDocumentDiagnostic[],
+) {
+  if (wireTies === undefined) {
+    return;
+  }
+  if (!Array.isArray(wireTies)) {
+    diagnostics.push({
+      code: "invalid-wire-tie",
+      message: "Graph document wireTies must be an array",
+      path: "$.wireTies",
+    });
+    return;
+  }
+  const tieIds = new Set<string>();
+  const tiedEdgeIds = new Set<string>();
+  wireTies.forEach((tie, index) => {
+    const path = `$.wireTies[${index}]`;
+    if (!isRecord(tie)) {
+      diagnostics.push({ code: "invalid-wire-tie", message: "Wire tie must be an object", path });
+      return;
+    }
+    const tieId = typeof tie.id === "string" ? tie.id.trim() : "";
+    if (!tieId) {
+      diagnostics.push({
+        code: "invalid-wire-tie",
+        message: "Wire tie id must be a non-empty string",
+        path: `${path}.id`,
+      });
+    } else if (tieIds.has(tieId)) {
+      diagnostics.push({
+        code: "duplicate-wire-tie-id",
+        message: `Duplicate wire tie id: ${tieId}`,
+        path: `${path}.id`,
+        wireTieId: tieId,
+      });
+    } else {
+      tieIds.add(tieId);
+    }
+    for (const axis of ["x", "y"] as const) {
+      if (typeof tie[axis] !== "number" || !Number.isFinite(tie[axis])) {
+        diagnostics.push({
+          code: "invalid-wire-tie",
+          message: `Wire tie ${axis} must be a finite number`,
+          path: `${path}.${axis}`,
+          wireTieId: tieId || undefined,
+        });
+      }
+    }
+    if (!Array.isArray(tie.edgeIds) || tie.edgeIds.length === 0) {
+      diagnostics.push({
+        code: "invalid-wire-tie",
+        message: "Wire tie edgeIds must be a non-empty array",
+        path: `${path}.edgeIds`,
+        wireTieId: tieId || undefined,
+      });
+      return;
+    }
+    tie.edgeIds.forEach((edgeId: unknown, edgeIndex: number) => {
+      const memberPath = `${path}.edgeIds[${edgeIndex}]`;
+      const canonicalEdgeId = typeof edgeId === "string" ? edgeId.trim() : "";
+      if (!canonicalEdgeId || !edgeIds.has(canonicalEdgeId)) {
+        diagnostics.push({
+          code: "missing-wire-tie-edge",
+          message: `Wire tie edge is missing: ${String(edgeId)}`,
+          path: memberPath,
+          wireTieId: tieId || undefined,
+          edgeId: canonicalEdgeId || undefined,
+        });
+        return;
+      }
+      if (tiedEdgeIds.has(canonicalEdgeId)) {
+        diagnostics.push({
+          code: "duplicate-wire-tie-edge",
+          message: `Edge belongs to more than one wire tie slot: ${canonicalEdgeId}`,
+          path: memberPath,
+          wireTieId: tieId || undefined,
+          edgeId: canonicalEdgeId,
+        });
+        return;
+      }
+      tiedEdgeIds.add(canonicalEdgeId);
+    });
+  });
 }
 
 function createGraphEditorCycleValidationDocument(

@@ -62,6 +62,8 @@ export const graphEditorHotkeyDefinitions: readonly GraphEditorHotkeyDefinition[
   { id: "import-json", label: "Import JSON", group: "Commands" },
   { id: "group-selection", label: "Group selection", group: "Commands" },
   { id: "ungroup-selection", label: "Ungroup selection", group: "Commands" },
+  { id: "tie-edges", label: "Tie connections", group: "Commands" },
+  { id: "untie-edges", label: "Untie connections", group: "Commands" },
   { id: "selection.clear", label: "Clear selection / cancel", group: "Navigation" },
   { id: "navigate.up", label: "Navigate up", group: "Navigation" },
   { id: "navigate.right", label: "Navigate right", group: "Navigation" },

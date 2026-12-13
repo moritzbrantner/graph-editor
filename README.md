@@ -7,7 +7,8 @@ Generic graph document utilities and React primitives for node graph editors.
 The [Graph Editor playground](https://moritzbrantner.github.io/graph-editor/)
 offers an interactive workflow-graph workbench and diagram builders. Its existing
 test fixtures can also be explored directly: `?fixture=large-graph` exercises a
-5,000-node graph (add `&virtualization=off` for comparison),
+5,000-node graph (add `&virtualization=off` for comparison, or `&ties=200` for wire ties),
+`?example=wire-tie-bundle` opens four crossing edges to bundle with wire ties,
 `?fixture=canvas-connection-validation` exercises connection validation, and
 `?fixture=composed-node-body` exercises custom controls in graph nodes.
 `?fixture=react-flow-comparison` renders one small graph in `GraphCanvas` and in a pinned,
@@ -54,6 +55,10 @@ _Avoid_: Edge, link
 **Group**:
 A lightweight visual and organizational graph entity that contains nodes in a graph document. A group is flat and does not contain its own graph document.
 _Avoid_: Folder, nested graph
+
+**Wire Tie**:
+Persisted layout metadata that routes existing edges through one movable point in graph coordinates, so a dense bundle reads as one cable. A wire tie references stable edge ids; it is not a node, port, edge or connection, never changes connectivity, and each member edge stays independently selectable, rewirable and removable. An edge belongs to at most one wire tie.
+_Avoid_: Reroute node, bus, junction, multi-edge
 
 **Graph Selection**:
 A graph-specific selection projection containing selected nodes, edges, and optional groups.
@@ -545,6 +550,39 @@ The contract is the `data-graph-node-drag` attribute (`graphNodeDragAttribute`):
 `"handle"` themselves. `getGraphNodeDragOwnership(target)` and `isGraphNodeDragTarget(target)`
 resolve a pointer target the same way the canvas does.
 
+#### Wire ties
+
+Wire ties (`document.wireTies`, `GraphCanvas` `wireTies`) gather existing edges into a visual
+bundle. Each tie is `{ id, edgeIds, x, y }` in graph coordinates; members are routed from their
+source port through their own slot in the tie to their target port, so every member keeps a
+distinct, selectable path and its rewire handles. Try it in the playground with
+`?example=wire-tie-bundle`.
+
+- Create: the **Tie tool** (`wireTieMode`, also for touch) or Alt+drag draws a stroke across
+  edges; the crossed edges become one tie at the crossing point. The `tie-edges` command ("Tie
+  connections") ties the selected edges, or adds them to the one tie already holding some.
+- Move: drag the tie, or focus it and use the arrow keys (Alt for 1px steps). Escape cancels a
+  tie drag or stroke preview; a completed gesture or key press is one undoable change.
+- Remove: the tie's remove control, Delete on a focused tie, or the `untie-edges` command
+  ("Untie connections") for the selected edges. Edges are never removed or rewired.
+- Inspect: hovering, focusing or selecting a tied edge reveals its whole route with "From"/"To"
+  labels naming both ports; the other members of its tie dim. A tie prints its member count,
+  so it never relies on color.
+
+`onWireTiesChange(nextTies, change)` reports every edit as one `GraphEditorWireTieChange`
+(`create`, `extend`, `move`, `remove`, `untie`); `GraphWorkbench` dispatches it as one
+`graph.wire-tie` operation (`createGraphEditorWireTieOperation`), which is also replayable from
+operation logs. `GraphCanvas` owns the gestures through its interaction controller, so a tie
+gesture never runs beside a marquee, pan or node drag. Ties render through the same culling as
+edges: a tie in view keeps its members rendered even when their endpoints are far away.
+
+Ties stay attached to graph coordinates. Removing an edge drops it from its tie (an empty tie
+disappears), rewiring keeps it in its tie, and moving a whole bundle (a group drag or a selection
+that holds every endpoint, via `followGraphEditorWireTiesToNodes`) moves the tie with it; auto
+layout moves a tie by its endpoints' mean offset. Hosts that drive `GraphCanvas` without the
+workbench should apply the same helpers (`applyGraphEditorWireTieChange`,
+`normalizeGraphEditorWireTies`).
+
 `GraphWorkbench` exposes the same selection state through its controller and default UI. Consumers
 can add host-specific commands with the `commands` prop and can customize group inspection with
 `inspectorSchema.getGroupSections` and `inspectorSchema.applyGroupValues`.
@@ -664,6 +702,9 @@ graph unit. Keyboard movement is disabled in `readOnly` mode.
 - Self edges and cycles are invalid by default; use `allowSelfEdges` or `allowCycles` when the
   host graph model intentionally permits them.
 - Groups may only contain existing node IDs, and each node may appear at most once in a group.
+- Wire ties must have unique non-empty ids, finite `x`/`y`, and at least one member; members must
+  be existing edge IDs, and an edge may belong to at most one tie. Normalization drops members
+  that no longer exist and ties left without members.
 - `normalizeGraphEditorDocument(document, { mode: "repair" })` drops recoverably invalid edges and
   groups while preserving valid nodes.
 - Clipboard payloads use `@moritzbrantner/graph-editor/clipboard` with version `1`; consumers should

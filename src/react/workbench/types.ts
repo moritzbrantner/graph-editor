@@ -101,6 +101,9 @@ export type GraphWorkbenchController<
     setShowInspector: (show: boolean) => void;
     setShowMiniMap: (show: boolean) => void;
     setZoom: (zoom: number) => void;
+    /** Tie tool (#83): the next surface drag draws a tie stroke across connections. */
+    wireTieMode: boolean;
+    setWireTieMode: (enabled: boolean) => void;
   };
   actions: {
     addTemplateNode: (
@@ -127,6 +130,10 @@ export type GraphWorkbenchController<
     autoLayout: () => void;
     groupSelection: () => void;
     ungroupSelection: () => void;
+    /** Ties the selected connections (or adds them to the one tie already holding some). */
+    tieSelection: () => void;
+    /** Takes the selected connections out of their ties; the connections stay. */
+    untieSelection: () => void;
     importJson: (file?: File) => Promise<void>;
     exportJson: () => void;
     runCommand: (commandId: GraphWorkbenchCommandId | string) => void | Promise<void>;

@@ -41,6 +41,7 @@ While node culling is active, `GraphCanvas` also skips path generation and SVG e
 - Culled edges leave the DOM and the tab order, like culled nodes. Marquee selection still tests every visible edge's endpoints, so it selects culled edges too.
 - The minimap does not draw edges and is unaffected.
 - The surface exposes `data-edges-rendered` and `data-edges-considered`; the plan's `stats` (`totalEdges`, `edgesConsidered`, `edgesRendered`, `pinnedOutsideViewport`) are deterministic counters for ratchets.
+- Wire ties (#83) take part in the same plan. A tied edge's bounds cover both curves through its tie slot (`getGraphCanvasRoutedEdgeCurveBounds`), so a tie in view keeps its members rendered even when their endpoints are culled, and a tie outside the culling bounds does not render. Moving or editing a tie updates only the index entries of the edges whose route changed; the members of a tie being dragged are pinned, and only their paths are regenerated per pointer move.
 
 ## Index-backed interactions
 
@@ -80,6 +81,7 @@ The shared fixtures in `examples/workbench/src/large-graph-fixtures.ts` are grid
 ### Blocking checks
 
 - `src/index-tests/canvas-work-counters.test.ts` (jsdom, part of `bun run test`) compares the work of every scenario with the versioned baselines in `src/index-tests/__baselines__/graph-canvas-work.<size>.json`. The regression threshold is zero: any change to a count fails. After a deliberate change, regenerate them with `bunx vitest run -u src/index-tests/canvas-work-counters.test.ts` and review the diff in the PR. Explain higher counts as accepted costs; lower counts lock in the improvement. The same test also enforces structural ceilings that hold whatever the baseline says. For example, an idle re-render does no work, no interaction rebuilds an index, culled pans render and test a viewport-bounded number of nodes, and snap, navigation, and marquee queries visit a neighbourhood.
+- `src/index-tests/canvas-wire-tie-work-counters.test.ts` runs the medium fixture with 200 wire ties (`createLargeGraphWireTies`) against `__baselines__/graph-canvas-work.wire-ties.json`: mount, idle, pan, a 6-frame tie drag, two keyboard tie moves, and a node drag. Its ceilings: idle does no work, no scenario rebuilds an index, a tie drag never re-plans nodes, and each committed tie move updates the edge index once.
 - `src/canvas-work-counters.e2e.spec.ts` (Playwright) runs the browser scenarios on `/?fixture=large-graph&edges=15000`. The fixture takes `nodes`, `edges`, `zoom`, `x`, `y`, `measurePorts=dom`, and `virtualization=off` parameters and exposes its counters as `window.graphCanvasWorkCounters`. Because the examples run in StrictMode, its ceilings are zero checks or per-operation ratios: a settled canvas stays idle with computed or DOM-measured ports, pans never rebuild or update an index, drag snapping and navigation visit a neighbourhood, DOM port measurement is bounded by the rendered nodes, and minimum zoom stays well below the document size.
 
 ### Informational timing
