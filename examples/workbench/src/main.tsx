@@ -54,6 +54,7 @@ import {
   ShellPreferencesPanel,
   usePlaygroundSharedSettings,
   usePlaygroundShellBindings,
+  useStudioColorScheme,
 } from "./shell-preferences-panel";
 import {
   cloneWorkbenchExampleDocument,
@@ -302,6 +303,7 @@ function Playground() {
   const [shellStatus, setShellStatus] = React.useState("");
   const [shellDispatches, setShellDispatches] = React.useState(0);
   const sharedSettings = usePlaygroundSharedSettings(setShellStatus);
+  useStudioColorScheme(sharedSettings.colorScheme);
   const setReadOnly = (readOnly: boolean) =>
     sharedSettings.set(readOnlySettingId, { type: "bool", value: readOnly });
   const shellBindings = usePlaygroundShellBindings({
@@ -729,7 +731,7 @@ function NodePresentationsFixture() {
         surfaceHeight="32rem"
         getNodeBodyHeight={(node) => (node.id === "transform" ? 56 : 0)}
         renderNodeBody={({ node }) => (
-          <p className="text-xs text-zinc-600">{node.label} options live here.</p>
+          <p className="text-xs text-muted-foreground">{node.label} options live here.</p>
         )}
       />
     </main>
@@ -752,6 +754,9 @@ const nodeChromeGallery: Array<{
   { id: "idle", title: "Idle", props: { node: { status: "idle" } } },
   { id: "selected", title: "Selected", props: { selected: true } },
   { id: "error", title: "Error", props: { node: { status: "error" } } },
+  { id: "warning", title: "Warning", props: { node: { status: "warning" } } },
+  { id: "running", title: "Running", props: { node: { status: "running" } } },
+  { id: "success", title: "Succeeded", props: { node: { status: "success" } } },
   { id: "read-only", title: "Read-only", props: { readOnly: true, inputDisabled: true } },
   {
     id: "connecting-origin",
@@ -935,7 +940,7 @@ function ComposedNodeBodyFixture() {
               </label>
               <GraphNodeDragHandle
                 aria-label={`Move ${node.label}`}
-                className="ml-auto rounded px-1.5 text-zinc-500"
+                className="ml-auto rounded px-1.5 text-muted-foreground"
               >
                 ⠿
               </GraphNodeDragHandle>
@@ -978,7 +983,7 @@ function ComposedNodeBodyFixture() {
                 Reset
               </button>
             </div>
-            <p data-testid="threshold-note" className="truncate text-zinc-600">
+            <p data-testid="threshold-note" className="truncate text-muted-foreground">
               Fires when the value crosses the threshold.
             </p>
           </div>
@@ -1616,8 +1621,8 @@ function MetricBadge({
     <span
       className={cx(
         "inline-flex h-8 items-center rounded-md border px-2.5 text-xs font-medium",
-        tone === "success" && "border-emerald-200 bg-emerald-50 text-emerald-700",
-        tone === "error" && "border-red-200 bg-red-50 text-red-700",
+        tone === "success" && "border-success/40 bg-success/10 text-foreground",
+        tone === "error" && "border-destructive/40 bg-destructive/10 text-foreground",
         tone === "default" && "bg-card text-muted-foreground",
       )}
     >

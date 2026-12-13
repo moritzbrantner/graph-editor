@@ -48,7 +48,10 @@ export function GraphCanvasMiniMap({
       data-slot="workflow-builder-minimap"
       role="img"
       aria-label="Workflow minimap"
-      className={cn("h-24 w-36 rounded-md border bg-background/90 p-2 shadow-sm", className)}
+      className={cn(
+        "h-24 w-36 rounded-md border bg-popover/90 p-2 text-popover-foreground shadow-sm",
+        className,
+      )}
       {...props}
     >
       <div className="relative size-full">

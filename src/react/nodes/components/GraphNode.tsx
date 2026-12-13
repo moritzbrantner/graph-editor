@@ -1,6 +1,14 @@
 "use client";
 
 import { cn } from "@moritzbrantner/ui";
+import {
+  CircleAlert,
+  CircleCheck,
+  CircleDot,
+  Info,
+  LoaderCircle,
+  TriangleAlert,
+} from "lucide-react";
 import * as React from "react";
 
 import {
@@ -8,9 +16,12 @@ import {
   getGraphNodeGeometry,
   getGraphNodePackageLabel,
   getGraphNodePortLayout,
+  getGraphNodeShellBorderClass,
   getGraphNodeToneClasses,
-  getGraphNodeToneDotClass,
+  getGraphNodeToneIndicatorClass,
   getGraphNodeToneFromStatus,
+  resolveGraphNodeTone,
+  type GraphNodeData,
   type GraphNodeProps,
 } from "../index-core";
 import { GraphNodeActions } from "./GraphNodeActions";
@@ -25,12 +36,33 @@ import { GraphNodePortColumn } from "./GraphNodePortColumn";
 const graphNodeBorderWidth = 1;
 
 /**
- * Shared shell state styling (#49). Selection is the dark border and halo; keyboard focus anywhere
- * in the node is a separate offset sky outline, so either state reads without the other. The
- * `group/graph-node` name lets the action surface react to hover, focus and selection.
+ * Shared shell state styling (#49, #159). Selection is the theme's primary accent as an attached
+ * border and halo; keyboard focus anywhere in the node is a separate, offset high-contrast
+ * foreground outline, so either state reads without the other and neither relies on hue alone.
+ * Warning and error tint the unselected border. The `group/graph-node` name lets the action
+ * surface react to hover, focus and selection.
  */
 const graphNodeShellStateClassName =
-  "group/graph-node has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-sky-600";
+  "group/graph-node has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-foreground";
+const graphNodeSelectedClassName = "border-primary ring-2 ring-primary/25";
+
+function getGraphNodeStatusIcon(tone: GraphNodeData["tone"], status: string | undefined) {
+  const resolved = resolveGraphNodeTone(tone);
+  if (resolved === "success") {
+    return CircleCheck;
+  }
+  if (resolved === "warning") {
+    return TriangleAlert;
+  }
+  if (resolved === "error") {
+    return CircleAlert;
+  }
+  if (resolved === "info") {
+    return status === "running" ? LoaderCircle : Info;
+  }
+  // A host-chosen hue carries no status meaning of its own.
+  return CircleDot;
+}
 
 export function GraphNode({
   node,
@@ -96,6 +128,8 @@ export function GraphNode({
   const minimizable = node.minimized === undefined || onMinimizedChange !== undefined;
   // An idle status carries no information, so it draws no indicator (#49).
   const statusTone = resolvedNode.tone ?? getGraphNodeToneFromStatus(resolvedNode.status);
+  // The status indicator's shape names the state, so it does not rely on color alone (#159).
+  const StatusIcon = getGraphNodeStatusIcon(statusTone, resolvedNode.status);
   const chip = showCategory
     ? (resolvedNode.eyebrow ?? resolvedNode.category ?? resolvedNode.kind)
     : resolvedNode.eyebrow;
@@ -126,11 +160,11 @@ export function GraphNode({
         data-connection-target={connectionTargetState}
         data-status={resolvedNode.status}
         className={cn(
-          "relative overflow-visible rounded-lg border bg-white text-left shadow-sm transition-colors",
+          "relative overflow-visible rounded-lg border bg-card text-left text-card-foreground shadow-sm transition-colors",
           // Drag surfaces take touch drags and never start text selection (#46).
           !readOnly && "touch-none select-none",
           graphNodeShellStateClassName,
-          selected ? "border-zinc-950 ring-2 ring-zinc-950/10" : "border-zinc-200",
+          selected ? graphNodeSelectedClassName : getGraphNodeShellBorderClass(statusTone),
           className,
         )}
         style={{ width: geometry.width, height: geometry.height, ...style }}
@@ -168,10 +202,10 @@ export function GraphNode({
       // Kept for consumers that read it; minimized nodes have only the one-line layout (#48).
       data-minimized-layout={collapsed ? "inline" : undefined}
       className={cn(
-        "relative flex overflow-visible rounded-lg border bg-white text-left shadow-sm transition-colors",
+        "relative flex overflow-visible rounded-lg border bg-card text-left text-card-foreground shadow-sm transition-colors",
         collapsed ? "flex-row items-stretch" : "flex-col",
         graphNodeShellStateClassName,
-        selected ? "border-zinc-950 ring-2 ring-zinc-950/10" : "border-zinc-200",
+        selected ? graphNodeSelectedClassName : getGraphNodeShellBorderClass(statusTone),
         className,
       )}
       style={{ width: geometry.width, height: geometry.height, ...style }}
@@ -227,13 +261,13 @@ export function GraphNode({
                   onNodeSelect?.(resolvedNode);
                 }}
               >
-                <div className="truncate text-sm font-semibold text-zinc-950">
+                <div className="truncate text-sm font-semibold text-card-foreground">
                   {resolvedNode.label}
                 </div>
               </button>
               {/* Outside the button, so its accessible name stays the node label. */}
               {getGraphNodePackageLabel(resolvedNode) && !collapsed ? (
-                <div className="mt-0.5 truncate text-[11px] font-medium text-zinc-600">
+                <div className="mt-0.5 truncate text-[11px] font-medium text-muted-foreground">
                   {getGraphNodePackageLabel(resolvedNode)}
                 </div>
               ) : null}
@@ -271,26 +305,27 @@ export function GraphNode({
             {chip && !collapsed ? (
               <span
                 data-slot="graph-node-category"
-                className="rounded bg-white/70 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-zinc-600"
+                className="rounded bg-background/70 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-muted-foreground"
               >
                 {chip}
               </span>
             ) : null}
             {statusTone !== "neutral" ? (
-              <span
+              <StatusIcon
                 aria-hidden="true"
                 data-slot="graph-node-status-dot"
                 data-tone={statusTone}
+                strokeWidth={2.5}
                 className={cn(
-                  "block h-2.5 w-2.5 rounded-full",
-                  getGraphNodeToneDotClass(statusTone),
+                  "block size-3.5 shrink-0",
+                  getGraphNodeToneIndicatorClass(statusTone),
                 )}
               />
             ) : null}
           </div>
         </div>
         {resolvedNode.description && !collapsed ? (
-          <p className="mt-2 line-clamp-4 text-xs leading-5 text-zinc-600">
+          <p className="mt-2 line-clamp-4 text-xs leading-5 text-muted-foreground">
             {resolvedNode.description}
           </p>
         ) : null}

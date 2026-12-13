@@ -519,14 +519,15 @@ and geometry:
 #### Node chrome, focus and connection targets
 
 - A node's face keeps only what changes the next action: its label, category chip, and a status
-  dot for a non-idle status. Secondary actions live in one action surface
+  icon for a non-idle status (a distinct shape per success, warning, error, running and info). Secondary actions live in one action surface
   (`GraphNodeActions`, `data-slot="graph-node-actions"`): `renderNodeActions(context)` content
   (`GraphNode` `actions`), the minimize control and the menu. The surface shows while the node is
   hovered, keyboard-focused or selected, or its menu is open, and always on touch screens. It
   stays in the tab order otherwise, so Tab from the title reaches every action and reveals it. A
   node without menu items renders no menu trigger.
-- Selection is the node's dark border and halo (`data-selected`). Keyboard focus anywhere in the
-  node is a separate, offset sky outline, so either state is visible without the other.
+- Selection is the node's primary-accent border and halo (`data-selected`). Keyboard focus
+  anywhere in the node is a separate, offset foreground outline, so either state is visible
+  without the other. An unselected warning or error node also tints its whole border.
 - During a connection gesture (a pointer drag, an output activated by keyboard, or an edge
   rewire), `GraphCanvas` classifies every candidate port with `isConnectionValid`, the same
   checker a drop uses. Ports and node shells carry `data-connection-target`: `origin` for the fixed
@@ -535,6 +536,56 @@ and geometry:
   and activating or hovering it reports the same rejection. `getGraphCanvasConnectionTargets`
   computes the states headlessly, `GraphNode` renders them from `connectionTargets`, and
   `renderPortContent` receives the port's `connectionTarget`.
+
+#### Theme tokens
+
+The React layer draws its nodes, ports, edges and canvas chrome only from the semantic tokens of
+the shared `@moritzbrantner/ui` theme, so a host inherits whichever theme it imports, in light
+and dark, without local CSS overrides. Import exactly one ui theme stylesheet (the playground uses
+Studio, the editor reference theme), ui's `component-sources.css`, and let Tailwind scan
+graph-editor's output:
+
+```css
+@import "@moritzbrantner/ui/studio/styles.css";
+@import "@moritzbrantner/ui/component-sources.css";
+@source "../node_modules/@moritzbrantner/graph-editor/dist/**/*.js";
+```
+
+Dark mode is the theme's `.dark` class on an ancestor (usually `<html>`). The tokens used:
+
+| Surface                                                 | Tokens                                                                     |
+| ------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Canvas background and dot grid                          | `--editor-canvas`, `--editor-canvas-grid` (`showGrid={false}` hides it)    |
+| Node shell, header, labels                              | `--card`, `--card-foreground`, `--border`, `--muted`, `--muted-foreground` |
+| Selection (node border and halo, edge, compatible port) | `--primary`                                                                |
+| Keyboard focus                                          | `--foreground` (node outline), `--ring` (controls and ports)               |
+| Status (header, border, icon, edge)                     | `--success`, `--warning`, `--destructive`, `--info`                        |
+| Edges                                                   | `--muted-foreground`                                                       |
+| Minimap, context pad, overlay panels                    | `--popover`, `--popover-foreground`                                        |
+| Port types                                              | `--graph-editor-port-<type>`, else `--chart-1` … `--chart-8`               |
+
+Port colors stay host-configurable and graph-editor ships no domain-specific type palette. An
+explicit `port.color` wins. Otherwise a port draws `var(--graph-editor-port-<type>)`, where
+`<type>` is the port's kind or type label lowercased with other characters as `-` (for example
+`--graph-editor-port-geometry-set`), falling back to one of the theme's categorical `--chart-1` …
+`--chart-8` tokens chosen by a stable hash of the type; value-less types (`any`, `unknown`,
+`void`, `null`, …) use `--muted-foreground`. Define the variables once in the host stylesheet,
+per theme mode if needed:
+
+```css
+:root {
+  --graph-editor-port-geometry: oklch(0.6 0.15 150);
+}
+.dark {
+  --graph-editor-port-geometry: oklch(0.75 0.15 150);
+}
+```
+
+Color is never the only signal: port rows name their type, connection-target states also scale
+or dim the anchor and carry an accessible description, and node statuses use distinct icons. The
+legacy node `tone` hue names `emerald`, `amber`, `rose` and `sky` resolve to the success,
+warning, error and info tones; `violet`, `cyan`, `indigo`, `fuchsia` and `slate` stay that hue,
+drawn translucently.
 
 #### Node drag ownership
 

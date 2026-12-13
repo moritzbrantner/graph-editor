@@ -98,19 +98,19 @@ describe("generic node chrome", () => {
     const shell = () => slot(container, "workflow-node")!;
     expect(shell().dataset.selected).toBeUndefined();
     // Focus is an offset outline on any focus-visible descendant, independent of selection.
-    expect(shell().className).toContain("has-[:focus-visible]:outline-sky-600");
+    expect(shell().className).toContain("has-[:focus-visible]:outline-foreground");
     expect(shell().className).toContain("has-[:focus-visible]:outline-offset-2");
-    expect(shell().className).toContain("border-zinc-200");
+    expect(shell().className).toContain("border-border");
 
     rerender(<GraphNode node={{ id: "a", label: "A", ...ports }} selected />);
     expect(shell().dataset.selected).toBe("true");
-    expect(shell().className).toContain("border-zinc-950");
-    expect(shell().className).toContain("has-[:focus-visible]:outline-sky-600");
+    expect(shell().className).toContain("border-primary");
+    expect(shell().className).toContain("has-[:focus-visible]:outline-foreground");
 
     rerender(<GraphNode node={{ id: "c", label: "C", variant: "compact", ...ports }} selected />);
     expect(shell().dataset.presentation).toBe("compact");
-    expect(shell().className).toContain("has-[:focus-visible]:outline-sky-600");
-    expect(shell().className).toContain("border-zinc-950");
+    expect(shell().className).toContain("has-[:focus-visible]:outline-foreground");
+    expect(shell().className).toContain("border-primary");
   });
 
   test("read-only nodes keep their menu but disable connections", () => {
@@ -130,6 +130,87 @@ describe("generic node chrome", () => {
     )) {
       expect(button.disabled).toBe(true);
     }
+  });
+});
+
+// Shared Studio theme tokens (#159).
+describe("theme tokens", () => {
+  const rawPalette =
+    /\b(?:bg|text|border|ring|outline|stroke|fill)-(?:white|black|zinc|gray|sky|emerald|rose|amber|red|blue)\b/;
+
+  test("node chrome draws only shared theme tokens in every state", () => {
+    for (const props of [
+      { node: { id: "a", label: "A", ...ports } },
+      { node: { id: "a", label: "A", ...ports }, selected: true },
+      { node: { id: "a", label: "A", status: "error", ...ports } },
+      { node: { id: "a", label: "A", status: "warning", ...ports } },
+      { node: { id: "a", label: "A", variant: "compact" as const, ...ports } },
+      { node: { id: "a", label: "A", minimized: true, ...ports } },
+      {
+        node: { id: "a", label: "A", ...ports },
+        connectionTargets: { input: { in: { state: "compatible" as const } } },
+      },
+    ]) {
+      const { container, unmount } = render(<GraphNode {...props} menuItems={[]} />);
+      for (const element of container.querySelectorAll<HTMLElement | SVGElement>("*")) {
+        expect(element.getAttribute("class") ?? "").not.toMatch(rawPalette);
+        expect(element.getAttribute("style") ?? "").not.toMatch(/#[0-9a-f]{3,6}\b|rgba?\(/i);
+      }
+      unmount();
+    }
+  });
+
+  test("warning and error tint the unselected shell; selection takes the primary accent", () => {
+    const { container, rerender } = render(
+      <GraphNode node={{ id: "a", label: "A", status: "error", ...ports }} />,
+    );
+    const shell = () => slot(container, "workflow-node")!;
+    expect(shell().className).toContain("border-destructive/70");
+    rerender(<GraphNode node={{ id: "a", label: "A", status: "warning", ...ports }} />);
+    expect(shell().className).toContain("border-warning/80");
+    rerender(<GraphNode node={{ id: "a", label: "A", status: "error", ...ports }} selected />);
+    expect(shell().className).toContain("border-primary");
+    expect(shell().className).not.toContain("border-destructive/70");
+  });
+
+  test("status indicators differ in shape, not only in color", () => {
+    const icon = (status: string) => {
+      const { container, unmount } = render(
+        <GraphNode node={{ id: "a", label: "A", status, ...ports }} />,
+      );
+      const indicator = slot(container, "graph-node-status-dot")!;
+      const shape = indicator.innerHTML;
+      unmount();
+      return shape;
+    };
+    const shapes = ["error", "warning", "success", "running"].map(icon);
+    expect(new Set(shapes).size).toBe(shapes.length);
+  });
+
+  test("port anchors take a host type variable over the theme's categorical tokens", () => {
+    const { container } = render(
+      <GraphNode
+        node={{
+          id: "a",
+          label: "A",
+          inputs: [
+            { id: "geo", label: "Geometry", type: "Geometry Set" },
+            { id: "none", label: "None", type: "void" },
+            { id: "own", label: "Own", type: "string", color: "var(--host-color)" },
+          ],
+          outputs: [],
+        }}
+      />,
+    );
+    const dot = (id: string) =>
+      container
+        .querySelector(`[data-port-id='${id}']`)!
+        .querySelector<HTMLElement>("[data-slot='workflow-node-port-dot']")!.style.backgroundColor;
+    expect(dot("geo")).toMatch(
+      /^var\(--graph-editor-port-geometry-set, var\(--chart-(?:[1-9]|10)\)\)$/,
+    );
+    expect(dot("none")).toBe("var(--graph-editor-port-void, var(--muted-foreground))");
+    expect(dot("own")).toBe("var(--host-color)");
   });
 });
 

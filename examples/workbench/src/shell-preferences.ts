@@ -80,12 +80,26 @@ export const playgroundShellRegistry: ActionRegistry = {
 };
 
 export const readOnlySettingId = "graph.canvas.readOnly";
+/**
+ * The Studio theme's light or dark tokens; `system` follows `prefers-color-scheme` (#159). Light
+ * is the default, as in the Workflow Editor playground.
+ */
+export const colorSchemeSettingId = "graph.appearance.colorScheme";
+export const colorSchemes = ["system", "light", "dark"] as const;
+export type PlaygroundColorScheme = (typeof colorSchemes)[number];
 
 export const playgroundSettings: readonly SettingDefinition[] = [
   {
     id: readOnlySettingId,
     kind: { type: "bool" },
     default: { type: "bool", value: false },
+    scope: "user",
+    apply_mode: "immediate",
+  },
+  {
+    id: colorSchemeSettingId,
+    kind: { type: "choice", options: [...colorSchemes] },
+    default: { type: "choice", value: "light" },
     scope: "user",
     apply_mode: "immediate",
   },
@@ -101,6 +115,15 @@ export const playgroundSettingsPresentation: readonly PresentationEntry[] = [
       discoverability: "primary",
     },
   },
+  {
+    id: colorSchemeSettingId,
+    metadata: {
+      label_key: "graph.appearance.colorScheme.label",
+      description_key: "graph.appearance.colorScheme.description",
+      category_key: "graph.appearance",
+      discoverability: "primary",
+    },
+  },
 ];
 
 const settingsMessages: Readonly<Record<string, string>> = {
@@ -108,6 +131,10 @@ const settingsMessages: Readonly<Record<string, string>> = {
   "graph.canvas.readOnly.description":
     "Lock node dragging, wiring and edits in the workflow example. Saved for you on this device.",
   "graph.canvas": "Canvas",
+  "graph.appearance.colorScheme.label": "Appearance",
+  "graph.appearance.colorScheme.description":
+    "Use the light or dark Studio theme, or follow the system. Saved for you on this device.",
+  "graph.appearance": "Appearance",
 };
 
 export const localizePlaygroundSetting = (key: string): string => settingsMessages[key] ?? key;
@@ -209,4 +236,13 @@ export function restoreUserSettings(
 export function readOnlyFrom(values: Readonly<Record<string, SettingValue>>): boolean {
   const value = values[readOnlySettingId];
   return value?.type === "bool" && value.value;
+}
+
+export function colorSchemeFrom(
+  values: Readonly<Record<string, SettingValue>>,
+): PlaygroundColorScheme {
+  const value = values[colorSchemeSettingId];
+  return value?.type === "choice" && (colorSchemes as readonly string[]).includes(value.value)
+    ? (value.value as PlaygroundColorScheme)
+    : "light";
 }

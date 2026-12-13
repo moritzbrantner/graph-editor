@@ -101,6 +101,22 @@ test.describe("desktop pointer", () => {
     await openFixture(page);
     // Compare settled colors rather than frames of the border transition.
     await page.addStyleTag({ content: "*, *::before, *::after { transition: none !important; }" });
+    const style = (id: string) =>
+      shell(page, id).evaluate((element) => {
+        const computed = getComputedStyle(element);
+        return {
+          border: computed.borderTopColor,
+          outline: computed.outlineStyle,
+          outlineColor: computed.outlineColor,
+          outlineOffset: computed.outlineOffset,
+        };
+      });
+    // "render" before anything happens: neither selected nor focused.
+    const neither = await style("render");
+    // The error node keeps its own state border, distinct from the default (#159).
+    const errorOnly = await style("failing");
+    expect(errorOnly.border).not.toBe(neither.border);
+
     await canvasNode(page, "source").getByRole("button", { name: "Source", exact: true }).click();
     await expect(shell(page, "source")).toHaveAttribute("data-selected", "true");
 
@@ -114,22 +130,15 @@ test.describe("desktop pointer", () => {
     await page.keyboard.press("Shift+Tab");
     await expect(renderTitle).toBeFocused();
 
-    const style = (id: string) =>
-      shell(page, id).evaluate((element) => {
-        const computed = getComputedStyle(element);
-        return {
-          border: computed.borderTopColor,
-          outline: computed.outlineStyle,
-          outlineOffset: computed.outlineOffset,
-        };
-      });
     const selectedOnly = await style("source");
     const focusedOnly = await style("render");
-    const neither = await style("failing");
     expect(selectedOnly.outline).toBe("none");
     expect(focusedOnly.outline).toBe("solid");
     expect(focusedOnly.outlineOffset).toBe("2px");
     expect(selectedOnly.border).not.toBe(neither.border);
+    expect(selectedOnly.border).not.toBe(errorOnly.border);
+    // Focus and selection use different theme colors, not only different shapes.
+    expect(focusedOnly.outlineColor).not.toBe(selectedOnly.border);
     expect(focusedOnly.border).toBe(neither.border);
     await expect(shell(page, "render")).not.toHaveAttribute("data-selected", "true");
 
@@ -139,7 +148,12 @@ test.describe("desktop pointer", () => {
     await expect(shell(page, "source")).not.toHaveAttribute("data-selected", "true");
     await expect
       .poll(() => style("render"))
-      .toEqual({ ...selectedOnly, outline: "solid", outlineOffset: "2px" });
+      .toEqual({
+        ...selectedOnly,
+        outline: "solid",
+        outlineColor: focusedOnly.outlineColor,
+        outlineOffset: "2px",
+      });
     await expect.poll(async () => (await style("source")).border).toBe(neither.border);
   });
 
@@ -270,5 +284,33 @@ test("the node state gallery covers every representative state", async ({ page, 
       .toBe("solid");
   }
 
+  await expectNoSeriousAxeViolations(page, "main");
+});
+
+// Shared Studio theme (#159): node chrome and the canvas follow the theme's light and dark tokens
+// instead of fixed colors, and stay accessible in both.
+test("node chrome and canvas follow the Studio light and dark tokens", async ({ page }) => {
+  await openFixture(page);
+  await page.addStyleTag({ content: "*, *::before, *::after { transition: none !important; }" });
+  const colors = () =>
+    page.evaluate(() => {
+      const node = document.querySelector("[data-node-id='render'] [data-slot='workflow-node']")!;
+      const surface = document.querySelector("[data-slot='workflow-builder-surface']");
+      const label = node.querySelector("[data-slot='workflow-node-port-label']")!;
+      return {
+        node: getComputedStyle(node).backgroundColor,
+        label: getComputedStyle(label).color,
+        surface: surface ? getComputedStyle(surface).backgroundColor : null,
+        grid: surface ? getComputedStyle(surface).backgroundImage : null,
+      };
+    });
+  const light = await colors();
+  expect(light.grid).toContain("radial-gradient");
+
+  await page.evaluate(() => document.documentElement.classList.add("dark"));
+  const dark = await colors();
+  expect(dark.node).not.toBe(light.node);
+  expect(dark.label).not.toBe(light.label);
+  expect(dark.surface).not.toBe(light.surface);
   await expectNoSeriousAxeViolations(page, "main");
 });

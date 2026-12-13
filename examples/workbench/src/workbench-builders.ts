@@ -12,17 +12,6 @@ import type {
   WorkflowPortType,
 } from "./workbench-example-types";
 
-const colorByPortType: Record<WorkflowPortType, string> = {
-  event: "#2563eb",
-  payload: "#0f766e",
-  decision: "#ca8a04",
-  text: "#7c3aed",
-  metric: "#db2777",
-  service: "#4f46e5",
-  state: "#0891b2",
-  artifact: "#475569",
-};
-
 export function template(
   id: string,
   label: string,
@@ -74,7 +63,6 @@ export function port(
     id,
     label,
     type,
-    color: colorByPortType[type],
   };
 }
 

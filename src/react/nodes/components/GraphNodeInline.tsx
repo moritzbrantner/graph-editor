@@ -40,15 +40,15 @@ export function GraphNodeInline({
           data-slot="workflow-node-select"
           data-graph-node-drag="handle"
           aria-label={node.label}
-          className="block w-full min-w-0 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-zinc-950 focus-visible:ring-offset-1"
+          className="block w-full min-w-0 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-card"
           onClick={(event) => {
             event.stopPropagation();
             onNodeSelect?.(node);
           }}
         >
-          <div className="truncate text-xs font-semibold text-zinc-950">{node.label}</div>
+          <div className="truncate text-xs font-semibold text-card-foreground">{node.label}</div>
         </button>
-        <div className="truncate text-[10px] font-medium text-zinc-600">
+        <div className="truncate text-[10px] font-medium text-muted-foreground">
           {graphNodeCompactPortSummary(node)}
         </div>
       </div>

@@ -193,6 +193,11 @@ type GraphCanvasProps = Omit<React.ComponentProps<"div">, "onChange"> & {
   surfaceHeight?: number | string;
   canvasSize?: { width: number; height: number };
   showMiniMap?: boolean;
+  /**
+   * Draws the theme's dot grid (`--editor-canvas-grid`) on the canvas background, following pan
+   * and zoom (default true). The background itself is always `--editor-canvas`.
+   */
+  showGrid?: boolean;
   showToolbar?: boolean;
   showPortColumnHeaders?: boolean;
   /**
@@ -598,10 +603,10 @@ function getGraphCanvasEdgeStatusColor(status: GraphCanvasEdge["status"]) {
     return "var(--destructive)";
   }
   if (status === "success") {
-    return "#10b981";
+    return "var(--success)";
   }
   if (status === "running") {
-    return "#3b82f6";
+    return "var(--info)";
   }
   return undefined;
 }

@@ -18,7 +18,9 @@ export function GraphWorkbenchPaletteGroup<
 }) {
   return (
     <section>
-      <div className="mb-1 text-xs font-semibold uppercase text-zinc-500">{group.label}</div>
+      <div className="mb-1 text-xs font-semibold uppercase text-muted-foreground">
+        {group.label}
+      </div>
       <div className="grid gap-1">
         {group.templates.map((template) => (
           <Button

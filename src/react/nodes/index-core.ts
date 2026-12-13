@@ -237,10 +237,10 @@ export function getGraphNodePortConnectionDotClassName(
   state: GraphNodePortConnectionState | undefined,
 ) {
   if (state === "compatible") {
-    return "scale-125 ring-2 ring-emerald-600 ring-offset-1";
+    return "scale-125 ring-2 ring-primary ring-offset-1 ring-offset-card";
   }
   if (state === "origin") {
-    return "ring-2 ring-zinc-950 ring-offset-1";
+    return "ring-2 ring-foreground ring-offset-1 ring-offset-card";
   }
   // Dimming the dot rather than the row keeps label text contrast intact.
   return state === "incompatible" ? "opacity-30 grayscale" : undefined;
@@ -260,7 +260,7 @@ export function getGraphNodePortConnectionDescription(
 }
 
 export const graphNodeControlButtonClassName =
-  "inline-flex h-6 w-6 items-center justify-center rounded-md border border-zinc-300 bg-white/80 text-zinc-700 outline-none transition-colors hover:bg-white focus-visible:ring-2 focus-visible:ring-zinc-950 focus-visible:ring-offset-1";
+  "inline-flex h-6 w-6 items-center justify-center rounded-md border border-border bg-background/80 text-muted-foreground outline-none transition-colors hover:bg-background hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-card";
 
 export function graphNodeCompactPortSummary(node: GraphNodeData) {
   const input = node.inputs?.[0];
@@ -373,66 +373,101 @@ export function getGraphNodeToneFromStatus(status?: string): GraphNodeData["tone
   return "neutral";
 }
 
-export function getGraphNodeToneClasses(tone?: GraphNodeData["tone"]) {
+type GraphNodeResolvedTone =
+  | "neutral"
+  | "success"
+  | "warning"
+  | "error"
+  | "info"
+  | "violet"
+  | "cyan"
+  | "indigo"
+  | "fuchsia"
+  | "slate";
+
+/**
+ * The tone a node `tone` value draws as (#159). Status tones use the shared theme's `success`,
+ * `warning`, `destructive` and `info` tokens; the hue aliases `emerald`, `amber`, `rose` and `sky`
+ * resolve to those status tones. The other named hues are an explicit host choice and stay that
+ * hue, drawn translucently so they read on light and dark surfaces alike.
+ */
+export function resolveGraphNodeTone(tone?: GraphNodeData["tone"]): GraphNodeResolvedTone {
   if (tone === "success" || tone === "emerald") {
-    return "border-emerald-100 bg-emerald-50";
+    return "success";
   }
   if (tone === "warning" || tone === "amber") {
-    return "border-amber-100 bg-amber-50";
+    return "warning";
   }
   if (tone === "error" || tone === "rose") {
-    return "border-rose-100 bg-rose-50";
+    return "error";
   }
   if (tone === "info" || tone === "sky") {
-    return "border-sky-100 bg-sky-50";
+    return "info";
   }
-  if (tone === "violet") {
-    return "border-violet-100 bg-violet-50";
+  if (
+    tone === "violet" ||
+    tone === "cyan" ||
+    tone === "indigo" ||
+    tone === "fuchsia" ||
+    tone === "slate"
+  ) {
+    return tone;
   }
-  if (tone === "cyan") {
-    return "border-cyan-100 bg-cyan-50";
-  }
-  if (tone === "indigo") {
-    return "border-indigo-100 bg-indigo-50";
-  }
-  if (tone === "fuchsia") {
-    return "border-fuchsia-100 bg-fuchsia-50";
-  }
-  if (tone === "slate") {
-    return "border-slate-100 bg-slate-50";
-  }
-  return "border-zinc-100 bg-zinc-50";
+  return "neutral";
 }
 
-export function getGraphNodeToneDotClass(tone?: GraphNodeData["tone"]) {
-  if (tone === "success" || tone === "emerald") {
-    return "bg-emerald-500";
+const graphNodeToneClasses: Record<GraphNodeResolvedTone, string> = {
+  neutral: "border-border bg-muted/50",
+  success: "border-success/25 bg-success/10",
+  warning: "border-warning/30 bg-warning/10",
+  error: "border-destructive/30 bg-destructive/10",
+  info: "border-info/25 bg-info/10",
+  violet: "border-violet-500/25 bg-violet-500/10",
+  cyan: "border-cyan-500/25 bg-cyan-500/10",
+  indigo: "border-indigo-500/25 bg-indigo-500/10",
+  fuchsia: "border-fuchsia-500/25 bg-fuchsia-500/10",
+  slate: "border-slate-500/25 bg-slate-500/10",
+};
+
+const graphNodeToneIndicatorClasses: Record<GraphNodeResolvedTone, string> = {
+  neutral: "text-muted-foreground",
+  success: "text-success",
+  warning: "text-warning",
+  error: "text-destructive",
+  info: "text-info",
+  violet: "text-violet-500",
+  cyan: "text-cyan-500",
+  indigo: "text-indigo-500",
+  fuchsia: "text-fuchsia-500",
+  slate: "text-slate-500",
+};
+
+/** Header surface classes of a node tone, from shared theme tokens (#159). */
+export function getGraphNodeToneClasses(tone?: GraphNodeData["tone"]) {
+  return graphNodeToneClasses[resolveGraphNodeTone(tone)];
+}
+
+/**
+ * Color classes of a node tone's status indicator (#159). The indicator is an icon drawn in
+ * `currentColor`, so its shape, not only its color, tells the states apart.
+ */
+export function getGraphNodeToneIndicatorClass(tone?: GraphNodeData["tone"]) {
+  return graphNodeToneIndicatorClasses[resolveGraphNodeTone(tone)];
+}
+
+/**
+ * The node shell's border classes when it is not selected (#159). Warning and error tint the whole
+ * shell, so the state reads beyond the header; selection replaces it with the selection accent.
+ */
+export function getGraphNodeShellBorderClass(tone?: GraphNodeData["tone"]) {
+  const resolved = resolveGraphNodeTone(tone);
+  if (resolved === "error") {
+    return "border-destructive/70";
   }
-  if (tone === "warning" || tone === "amber") {
-    return "bg-amber-500";
+  if (resolved === "warning") {
+    return "border-warning/80";
   }
-  if (tone === "error" || tone === "rose") {
-    return "bg-rose-500";
-  }
-  if (tone === "info" || tone === "sky") {
-    return "bg-sky-500";
-  }
-  if (tone === "violet") {
-    return "bg-violet-500";
-  }
-  if (tone === "cyan") {
-    return "bg-cyan-500";
-  }
-  if (tone === "indigo") {
-    return "bg-indigo-500";
-  }
-  if (tone === "fuchsia") {
-    return "bg-fuchsia-500";
-  }
-  if (tone === "slate") {
-    return "bg-slate-500";
-  }
-  return "bg-zinc-500";
+  return "border-border";
 }
 
 export function getGraphNodeHeaderHeight(node: GraphNodeData) {
@@ -454,40 +489,23 @@ export function graphNodeInlineTitle(node: GraphNodeData) {
   return `${node.label} - ${(input ?? output)?.label ?? "port"}`;
 }
 
-const graphNodePortKindColors: Record<string, string> = {
-  asset: "#2563eb",
-  audio: "#0d9488",
-  boolean: "#059669",
-  document: "#7c3aed",
-  event: "#ea580c",
-  image: "#db2777",
-  labels: "#16a34a",
-  null: "#71717a",
-  number: "#ca8a04",
-  object: "#7c3aed",
-  page: "#0891b2",
-  promise: "#4f46e5",
-  result: "#4f46e5",
-  string: "#0284c7",
-  table: "#ca8a04",
-  task: "#dc2626",
-  text: "#0284c7",
-  unknown: "#71717a",
-  video: "#9333ea",
-  void: "#71717a",
-};
+/** Port types that carry no value draw in the neutral muted tone instead of a categorical color. */
+const graphNodeNeutralPortTypes = new Set(["any", "never", "null", "undefined", "unknown", "void"]);
 
-const graphNodePortFallbackColors = [
-  "#0284c7",
-  "#16a34a",
-  "#ca8a04",
-  "#db2777",
-  "#7c3aed",
-  "#ea580c",
-  "#4f46e5",
-  "#0d9488",
-];
+/**
+ * The categorical `--chart-N` tokens port types draw from. The shared themes order their chart
+ * palette by distinctness, and `--chart-9`/`--chart-10` repeat the hues of 4 and 3.
+ */
+const graphNodePortChartTokenCount = 8;
 
+/**
+ * The CSS color of a port's anchor (#159). An explicit `port.color` wins. Otherwise the color is a
+ * CSS variable a host may define per port type, `--graph-editor-port-<type>` (the type lowercased,
+ * other characters as `-`), falling back to one of the active theme's categorical `--chart-1` ..
+ * `--chart-8` tokens, chosen by a stable hash of the type. Value-less types use the theme's muted
+ * foreground. Graph Editor ships no domain-specific type palette, and color is never the only
+ * signal: the port row also names its type.
+ */
 export function getGraphNodePortColor(port: GraphNodePort) {
   if (port.color) {
     return port.color;
@@ -496,53 +514,23 @@ export function getGraphNodePortColor(port: GraphNodePort) {
   const key = (port.kind ?? getGraphNodePortTypeLabel(port) ?? port.badge ?? port.label)
     .toLowerCase()
     .trim();
-  const knownColor = graphNodePortKindColors[key];
+  const slug = key.replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "");
+  const fallback = graphNodeNeutralPortTypes.has(key)
+    ? "var(--muted-foreground)"
+    : `var(--chart-${(hashGraphNodePortType(key) % graphNodePortChartTokenCount) + 1})`;
 
-  if (knownColor) {
-    return knownColor;
+  return slug ? `var(--graph-editor-port-${slug}, ${fallback})` : fallback;
+}
+
+/** djb2: stable across sessions, and it keeps common primitive types on distinct tokens. */
+function hashGraphNodePortType(value: string) {
+  let hash = 5381;
+  for (let index = 0; index < value.length; index += 1) {
+    hash = (Math.imul(hash, 33) + value.charCodeAt(index)) >>> 0;
   }
-
-  const hash = Array.from(key).reduce((value, char) => value + char.charCodeAt(0), 0);
-
-  return graphNodePortFallbackColors[hash % graphNodePortFallbackColors.length] ?? "#71717a";
+  return hash;
 }
 
 export function formatGraphNodePortKind(value: string) {
   return value.replace(/[_-]/g, " ");
-}
-
-export function hexToRgba(hex: string, alpha: number) {
-  const normalized = normalizeHexColor(hex);
-
-  if (!normalized) {
-    return `rgba(113, 113, 122, ${alpha})`;
-  }
-
-  const value = Number.parseInt(normalized.slice(1), 16);
-  const red = (value >> 16) & 255;
-  const green = (value >> 8) & 255;
-  const blue = value & 255;
-
-  return `rgba(${red}, ${green}, ${blue}, ${alpha})`;
-}
-
-export function normalizeHexColor(value: string) {
-  if (/^#[0-9A-Fa-f]{6}$/.test(value)) {
-    return value;
-  }
-
-  if (/^#[0-9A-Fa-f]{3}$/.test(value)) {
-    return `#${value
-      .slice(1)
-      .split("")
-      .map((part) => `${part}${part}`)
-      .join("")}`;
-  }
-
-  return null;
-}
-
-export function getGraphNodePortBadgeTextColor(color: string) {
-  void color;
-  return "#18181b";
 }
