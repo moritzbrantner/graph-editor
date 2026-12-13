@@ -26,6 +26,12 @@ export default defineConfig({
       "@moritzbrantner/graph-editor/layout": path.resolve(rootDir, "src/layout.ts"),
       "@moritzbrantner/graph-editor/react": path.resolve(rootDir, "src/react.tsx"),
       "@moritzbrantner/graph-editor": path.resolve(rootDir, "src/index.ts"),
+      // The prefix alias below would bypass the package's export map for this subpath, which the
+      // shared settings-browser React bridge imports (#100).
+      "@moritzbrantner/ui/stable": path.resolve(
+        rootDir,
+        "node_modules/@moritzbrantner/ui/dist/stable.js",
+      ),
       "@moritzbrantner/ui": path.resolve(rootDir, "node_modules/@moritzbrantner/ui"),
       "lucide-react": path.resolve(rootDir, "node_modules/lucide-react"),
       react: path.resolve(rootDir, "node_modules/react"),
