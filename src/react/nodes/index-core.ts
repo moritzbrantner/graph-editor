@@ -160,7 +160,11 @@ export type GraphNodeProps<
    * keep their rejection message discoverable.
    */
   connectionTargets?: GraphNodeConnectionTargets;
-  onNodeSelect?: (node: GraphNodeData) => void;
+  /**
+   * Called when the node's select button is activated. `event.detail` is 0 for keyboard
+   * activation; a host that already selects on pointer press can ignore pointer clicks by it.
+   */
+  onNodeSelect?: (node: GraphNodeData, event: React.MouseEvent<HTMLButtonElement>) => void;
   /**
    * Called when the minimize control toggles. With a controlled `node.minimized` the control only
    * renders when this handler is given, so the rendered node never diverges from the geometry its

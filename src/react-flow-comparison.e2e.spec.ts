@@ -330,10 +330,9 @@ function desktopChapters(page: Page): Array<{ name: string; steps: Step[] }> {
           },
           observe: selectionOf,
           expected: {
-            GraphCanvas: { ...noSelection, nodes: ["transform"] },
+            GraphCanvas: { ...noSelection, nodes: ["audit", "transform"] },
             "React Flow": { ...noSelection, nodes: ["audit", "transform"] },
           },
-          divergence: { classification: "graph-editor defect", issue: 176 },
         },
         {
           id: "shift-click",
@@ -344,7 +343,7 @@ function desktopChapters(page: Page): Array<{ name: string; steps: Step[] }> {
           },
           observe: selectionOf,
           expected: {
-            GraphCanvas: { ...noSelection, nodes: ["sink", "transform"] },
+            GraphCanvas: { ...noSelection, nodes: ["audit", "sink", "transform"] },
             "React Flow": { ...noSelection, nodes: ["audit", "transform"] },
           },
           divergence: { classification: "intentional product choice" },
@@ -357,11 +356,7 @@ function desktopChapters(page: Page): Array<{ name: string; steps: Step[] }> {
             await page.mouse.click(point.x, point.y);
           },
           observe: selectionOf,
-          expected: {
-            GraphCanvas: { ...noSelection, nodes: ["sink", "transform"] },
-            "React Flow": noSelection,
-          },
-          divergence: { classification: "graph-editor defect", issue: 177 },
+          expected: { GraphCanvas: noSelection, "React Flow": noSelection },
         },
       ],
     },
@@ -427,8 +422,12 @@ function desktopChapters(page: Page): Array<{ name: string; steps: Step[] }> {
           expected: {
             GraphCanvas: {
               sink: { x: 340, y: 290 },
-              audit: { x: 40, y: 280 },
-              selection: { ...noSelection, nodes: ["sink"] },
+              audit: { x: 60, y: 290 },
+              selection: {
+                nodes: ["audit", "sink"],
+                edges: ["transform.out->sink.in"],
+                groups: [],
+              },
             },
             "React Flow": {
               sink: { x: 340, y: 290 },
@@ -440,7 +439,6 @@ function desktopChapters(page: Page): Array<{ name: string; steps: Step[] }> {
               },
             },
           },
-          divergence: { classification: "graph-editor defect", issue: 176 },
         },
         {
           id: "escape-clears",
@@ -813,7 +811,7 @@ function desktopChapters(page: Page): Array<{ name: string; steps: Step[] }> {
           },
           observe: nodeOf("sink"),
           // GraphCanvas ends the drag where the pointer crosses into the heading; the way back is lost.
-          expected: { GraphCanvas: { x: 231, y: 7 }, "React Flow": { x: 400, y: 280 } },
+          expected: { GraphCanvas: { x: 230, y: 8 }, "React Flow": { x: 400, y: 280 } },
           divergence: { classification: "graph-editor defect", issue: 178 },
         },
         {
@@ -870,6 +868,17 @@ function touchChapters(page: Page, session: CDPSession): Array<{ name: string; s
             GraphCanvas: { ...noSelection, nodes: ["sink"] },
             "React Flow": { ...noSelection, nodes: ["sink"] },
           },
+        },
+        {
+          id: "touch-tap-empty-clears",
+          title: "a tap on the empty canvas clears the selection",
+          gesture: async (pane) => {
+            // The panes stack on a phone: bring this one back into view before tapping its canvas.
+            await pane.header("audit").scrollIntoViewIfNeeded();
+            await tap(page, session, await graphPoint(pane, 280, 250));
+          },
+          observe: selectionOf,
+          expected: { GraphCanvas: noSelection, "React Flow": noSelection },
         },
         {
           id: "touch-drag-node",

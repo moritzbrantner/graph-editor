@@ -809,13 +809,6 @@ export function GraphCanvas({
     [commitSelectionState, currentSelection, selectionDocument],
   );
 
-  const selectNode = React.useCallback(
-    (node: GraphCanvasNodeData, mode: GraphEditorSelectionMode = "replace") => {
-      selectItem({ type: "node", id: node.id }, mode);
-    },
-    [selectItem],
-  );
-
   const selectEdge = React.useCallback(
     (edge: GraphCanvasEdge, mode: GraphEditorSelectionMode = "replace") => {
       selectItem({ type: "edge", id: edge.id }, mode);
@@ -823,25 +816,30 @@ export function GraphCanvas({
     [selectItem],
   );
 
-  const selectNodeFromPointer = React.useCallback(
-    (node: GraphCanvasNodeData, event?: React.PointerEvent | React.MouseEvent) => {
+  /** What selecting `node` by pointer selects: the node, or what `onNodePointerSelect` maps it to. */
+  const getNodePointerSelectionItem = React.useCallback(
+    (node: GraphCanvasNodeData): GraphEditorSelectionItem | null => {
       const pointerSelection = onNodePointerSelect?.(node.id);
-      if (pointerSelection !== undefined) {
-        const item =
-          pointerSelection?.type === "node"
-            ? ({ type: "node", id: pointerSelection.id } as const)
-            : pointerSelection?.type === "edge"
-              ? ({ type: "edge", id: pointerSelection.id } as const)
-              : pointerSelection?.type === "group"
-                ? ({ type: "group", id: pointerSelection.id } as const)
-                : null;
-        commitSelectionState(replaceGraphEditorSelection(selectionDocument, item));
-        return;
+      if (pointerSelection === undefined) {
+        return { type: "node", id: node.id };
       }
-
-      selectNode(node, event ? getSelectionModeFromEvent(event) : "replace");
+      return pointerSelection?.type === "node" ||
+        pointerSelection?.type === "edge" ||
+        pointerSelection?.type === "group"
+        ? { type: pointerSelection.type, id: pointerSelection.id }
+        : null;
     },
-    [commitSelectionState, onNodePointerSelect, selectNode, selectionDocument],
+    [onNodePointerSelect],
+  );
+
+  /** Keyboard activation of a node's select button; pointer presses go through the press. */
+  const selectNodeFromKeyboard = React.useCallback(
+    (node: GraphCanvasNodeData) => {
+      commitSelectionState(
+        replaceGraphEditorSelection(selectionDocument, getNodePointerSelectionItem(node)),
+      );
+    },
+    [commitSelectionState, getNodePointerSelectionItem, selectionDocument],
   );
 
   const removeEdge = (edge: GraphCanvasEdge, reason: GraphCanvasDisconnectReason) => {
@@ -1082,8 +1080,9 @@ export function GraphCanvas({
     }
   };
 
-  const finishNodeDrag = () => {
-    interaction.endNodeDrag(nodes);
+  /** Ends a node drag; only a `released` pointer can turn a drag that never moved into a click. */
+  const finishNodeDrag = (released = false) => {
+    interaction.endNodeDrag(nodes, released);
   };
 
   /** Reports one wire-tie change; returns false when ties are read-only or nothing changes. */
@@ -1198,7 +1197,7 @@ export function GraphCanvas({
   const handlePointerMove = (
     event: React.PointerEvent<HTMLDivElement> | React.MouseEvent<HTMLDivElement>,
   ) => {
-    if (readOnly) {
+    if (readOnly || !interaction.acceptsInput(event.type)) {
       return;
     }
     // Event-time reads: surface gestures and connection drags are not rendered by this component,
@@ -1251,6 +1250,7 @@ export function GraphCanvas({
     if (!draggedNode) {
       return;
     }
+    interaction.trackNodeDragPointer(pointer);
 
     const rawPosition = {
       x: Math.round(dragState.originalX + (pointer.x - dragState.startX) / eventZoom),
@@ -1299,32 +1299,48 @@ export function GraphCanvas({
       event: React.PointerEvent<HTMLDivElement> | React.MouseEvent<HTMLDivElement>,
       node: GraphCanvasNodeData,
     ) => {
+      // One owner per press: the compatibility mouse event of a pointer press is refused (#176).
+      if (!interaction.acceptsInput(event.type)) {
+        return;
+      }
       interaction.setKeyboardTarget(null);
-      // Selection follows any press on the node; only a declared drag surface starts a drag
-      // (#46), so body controls focus, toggle and select text without moving the node.
-      selectNodeFromPointer(node, event);
-      if (
-        readOnly ||
-        (event.button !== 0 && event.button !== undefined) ||
-        !isGraphNodeDragTarget(event.target)
-      ) {
+      const mode = getSelectionModeFromEvent(event);
+      // Event-time read: the press must see the selection it changes, not the last render's.
+      const selectionBefore = interaction.getSelection();
+      const item = getNodePointerSelectionItem(node);
+      const itemSelected =
+        item !== null && isGraphCanvasSelectionItemSelected(selectionBefore, item);
+      // Only a declared drag surface starts a drag (#46), so body controls focus, toggle and
+      // select text without moving the node.
+      const startsDrag =
+        !readOnly &&
+        (event.button === 0 || event.button === undefined) &&
+        isGraphNodeDragTarget(event.target) &&
+        // A modifier press that removes the node from the selection drags nothing.
+        !(mode === "toggle" && itemSelected);
+      // A plain press on part of a multi-selection keeps it, so the whole selection drags; a
+      // release without movement then narrows it to the pressed item (#176). Any other press
+      // selects at once.
+      const keepsSelection =
+        startsDrag &&
+        mode === "replace" &&
+        itemSelected &&
+        countGraphCanvasSelectionItems(selectionBefore) > 1;
+      const selection = keepsSelection
+        ? selectionBefore
+        : commitSelectionState(
+            item
+              ? updateGraphEditorSelection(selectionDocument, selectionBefore, item, mode)
+              : clearGraphEditorSelection(),
+          );
+      if (!startsDrag) {
         return;
       }
       const pointer = getWorkflowPointer(event);
-      const selectedNodeDragIds =
-        currentSelectedNodeIds.includes(node.id) && currentSelectedNodeIds.length > 1
-          ? currentSelectedNodeIds
-          : null;
-      const selectedGroupNodeIds = currentSelectedGroupIds.flatMap((groupId) => {
-        const group = groups.find((candidate) => candidate.id === groupId);
-        return group?.nodeIds ?? [];
-      });
       if (workRef.current) workRef.current.nodeScans += 1;
       const dragNodeIds = orderedGraphCanvasNodeIds(
         nodes,
-        getNodeDragGroupIds?.(node.id) ??
-          selectedNodeDragIds ??
-          (selectedGroupNodeIds.includes(node.id) ? selectedGroupNodeIds : [node.id]),
+        getGraphCanvasSelectionDragNodeIds(selection, node.id, groups, getNodeDragGroupIds),
       );
       const originalPositions = Object.fromEntries(
         dragNodeIds.flatMap((nodeId) => {
@@ -1340,18 +1356,23 @@ export function GraphCanvas({
         originalX: firstNodePosition(node).x,
         originalY: firstNodePosition(node).y,
         originalPositions,
+        ...(keepsSelection && item
+          ? { clickSelection: replaceGraphEditorSelection(selectionDocument, item) }
+          : {}),
       });
     },
+    // `getSelectionModeFromEvent` only reads `selectionMode`.
     [
-      currentSelectedGroupIds,
-      currentSelectedNodeIds,
+      commitSelectionState,
       getNodeDragGroupIds,
+      getNodePointerSelectionItem,
       groups,
       interaction,
       nodeById,
       nodes,
       readOnly,
-      selectNodeFromPointer,
+      selectionDocument,
+      selectionMode,
     ],
   );
 
@@ -1399,10 +1420,17 @@ export function GraphCanvas({
     event: React.PointerEvent<HTMLDivElement> | React.MouseEvent<HTMLDivElement>,
   ) => {
     if (
-      readOnly ||
+      !interaction.acceptsInput(event.type) ||
       (event.button !== 0 && event.button !== undefined) ||
-      isGraphCanvasInteractiveTarget(event.target)
+      isGraphCanvasInteractiveTarget(event.target) ||
+      isGraphCanvasSurfaceChromePress(event)
     ) {
+      return;
+    }
+
+    if (readOnly) {
+      // No gestures, but a click on the empty canvas still clears the selection (#177).
+      interaction.beginSurfacePress(getWorkflowPointer(event));
       return;
     }
 
@@ -1437,16 +1465,48 @@ export function GraphCanvas({
 
     if (enablePan) {
       interaction.beginPan(getWorkflowPointer(event));
+    } else {
+      interaction.beginSurfacePress(getWorkflowPointer(event));
     }
   };
 
-  /** Ends surface gestures; a tie stroke commits only on release (`commitStroke`). */
-  const finishSurfaceGesture = (commitStroke = false) => {
-    finishWireTieStroke(commitStroke);
-    const marquee = interaction.endSurfaceGesture();
+  /**
+   * Ends surface gestures. A tie stroke commits, and a press that never moved counts as an
+   * empty-canvas click, only on a release (`release`, the release pointer).
+   */
+  const finishSurfaceGesture = (
+    release?: React.PointerEvent<HTMLDivElement> | React.MouseEvent<HTMLDivElement>,
+  ) => {
+    finishWireTieStroke(release !== undefined);
+    const marquee = interaction.endSurfaceGesture(release && getWorkflowPointer(release));
     if (marquee) {
       commitMarqueeSelection(marquee);
     }
+  };
+
+  /** A release on the surface ends every gesture; it is the only end that commits or clicks. */
+  const handleSurfaceRelease = (
+    event: React.PointerEvent<HTMLDivElement> | React.MouseEvent<HTMLDivElement>,
+  ) => {
+    if (!interaction.acceptsInput(event.type)) {
+      return;
+    }
+    completeConnectionDragFromPointer(event);
+    finishNodeDrag(true);
+    finishWireTieDrag();
+    finishSurfaceGesture(event);
+  };
+
+  /** Leaving the surface or a cancelled pointer ends every gesture without a release. */
+  const handleSurfaceGestureAbort = (
+    event: React.PointerEvent<HTMLDivElement> | React.MouseEvent<HTMLDivElement>,
+  ) => {
+    if (!interaction.acceptsInput(event.type)) {
+      return;
+    }
+    finishNodeDrag();
+    finishWireTieDrag();
+    finishSurfaceGesture();
   };
 
   const handleWheel = (event: React.WheelEvent<HTMLDivElement>) => {
@@ -1872,23 +1932,10 @@ export function GraphCanvas({
         style={{ height: typeof surfaceHeight === "number" ? `${surfaceHeight}px` : surfaceHeight }}
         onPointerDown={handleSurfacePointerDown}
         onPointerMove={handlePointerMove}
-        onPointerUp={(event) => {
-          completeConnectionDragFromPointer(event);
-          finishNodeDrag();
-          finishWireTieDrag();
-          finishSurfaceGesture(true);
-        }}
-        onPointerLeave={() => {
-          finishNodeDrag();
-          finishWireTieDrag();
-          finishSurfaceGesture();
-        }}
-        // A touch the browser takes over (scroll, pinch) ends the gesture like a release.
-        onPointerCancel={() => {
-          finishNodeDrag();
-          finishWireTieDrag();
-          finishSurfaceGesture();
-        }}
+        onPointerUp={handleSurfaceRelease}
+        onPointerLeave={handleSurfaceGestureAbort}
+        // A touch the browser takes over (scroll, pinch) ends the gesture without a release.
+        onPointerCancel={handleSurfaceGestureAbort}
         onWheel={handleWheel}
         onScroll={
           cullingEligible
@@ -1903,19 +1950,12 @@ export function GraphCanvas({
               }
             : undefined
         }
+        // Mouse events drive the canvas only where pointer events never arrive; `acceptsInput`
+        // refuses the compatibility mouse events that follow a pointer press.
         onMouseDown={handleSurfacePointerDown}
         onMouseMove={handlePointerMove}
-        onMouseUp={(event) => {
-          completeConnectionDragFromPointer(event);
-          finishNodeDrag();
-          finishWireTieDrag();
-          finishSurfaceGesture(true);
-        }}
-        onMouseLeave={() => {
-          finishNodeDrag();
-          finishWireTieDrag();
-          finishSurfaceGesture();
-        }}
+        onMouseUp={handleSurfaceRelease}
+        onMouseLeave={handleSurfaceGestureAbort}
       >
         {/* Mounted up front, so assistive technology announces each rejection as it is inserted.
             It sticks to the visible top-left corner and takes no layout space. */}
@@ -2208,7 +2248,7 @@ export function GraphCanvas({
               renderNodeTitle={renderNodeTitle}
               renderNodeActions={renderNodeActions}
               connectionTargets={connectionTargets.get(node.id)}
-              onNodeSelect={selectNodeFromPointer}
+              onNodeSelect={selectNodeFromKeyboard}
               onNodeMinimizedChange={onNodesChange ? changeNodeMinimized : undefined}
               onStartConnection={handleStartConnection}
               onCompleteConnection={completeConnection}
@@ -2296,6 +2336,68 @@ export function GraphCanvas({
         ) : null}
       </div>
     </div>
+  );
+}
+
+function isGraphCanvasSelectionItemSelected(
+  selection: GraphEditorSelectionState,
+  item: GraphEditorSelectionItem,
+) {
+  const ids =
+    item.type === "node"
+      ? selection.nodeIds
+      : item.type === "edge"
+        ? selection.edgeIds
+        : (selection.groupIds ?? []);
+  return ids.includes(item.id);
+}
+
+function countGraphCanvasSelectionItems(selection: GraphEditorSelectionState) {
+  return selection.nodeIds.length + selection.edgeIds.length + (selection.groupIds?.length ?? 0);
+}
+
+/**
+ * The nodes a press on `nodeId` drags. When the selection covers the pressed node, the drag moves
+ * everything the selection covers: each selected node with its drag group, and the members of each
+ * selected group. Otherwise it moves the pressed node with its drag group.
+ */
+function getGraphCanvasSelectionDragNodeIds(
+  selection: GraphEditorSelectionState,
+  nodeId: string,
+  groups: readonly GraphCanvasGroup[],
+  getNodeDragGroupIds: ((nodeId: string) => readonly string[]) | undefined,
+): string[] {
+  const covered = new Set<string>();
+  for (const selectedNodeId of selection.nodeIds) {
+    for (const id of getNodeDragGroupIds?.(selectedNodeId) ?? [selectedNodeId]) covered.add(id);
+  }
+  for (const groupId of selection.groupIds ?? []) {
+    for (const id of groups.find((group) => group.id === groupId)?.nodeIds ?? []) covered.add(id);
+  }
+  return covered.has(nodeId) ? [...covered] : [...(getNodeDragGroupIds?.(nodeId) ?? [nodeId])];
+}
+
+/**
+ * A press on surface chrome rather than on the empty canvas: the surface's own scrollbars and the
+ * minimap overview. Such a press starts no pan or marquee and is never an empty-canvas click.
+ */
+function isGraphCanvasSurfaceChromePress(
+  event: React.PointerEvent<HTMLDivElement> | React.MouseEvent<HTMLDivElement>,
+) {
+  if (
+    event.target instanceof Element &&
+    event.target.closest("[data-slot='workflow-builder-minimap']")
+  ) {
+    return true;
+  }
+  const surface = event.currentTarget;
+  if (event.target !== surface || surface.clientWidth === 0 || surface.clientHeight === 0) {
+    return false;
+  }
+  const rect = surface.getBoundingClientRect();
+  return (
+    event.clientX - rect.left - surface.clientLeft >= surface.clientWidth ||
+    event.clientY - rect.top - surface.clientTop >= surface.clientHeight
   );
 }
 

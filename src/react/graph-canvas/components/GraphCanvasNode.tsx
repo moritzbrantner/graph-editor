@@ -87,6 +87,8 @@ export const GraphCanvasNode = React.memo(function GraphCanvasNode({
         height: nodeSize.height,
         zIndex: layer,
       }}
+      // The press handler receives both; it keeps one per physical press (pointer events, or
+      // mouse events where pointer events never arrive).
       onPointerDown={(event) => onNodePointerDown?.(event, node)}
       onMouseDown={(event) => onNodePointerDown?.(event, node)}
       {...props}
@@ -150,7 +152,15 @@ export const GraphCanvasNode = React.memo(function GraphCanvasNode({
                 })
             : undefined
         }
-        onNodeSelect={() => onNodeSelect?.(node)}
+        onNodeSelect={(_, event) => {
+          // With a press handler, the pointer press already owns selection; a pointer click on
+          // the select button would apply it a second time (#176). Keyboard activation
+          // (`detail` 0) still selects.
+          if (onNodePointerDown && event.detail > 0) {
+            return;
+          }
+          onNodeSelect?.(node);
+        }}
         onMinimizedChange={
           onNodeMinimizedChange
             ? (_, minimized) => onNodeMinimizedChange(node.id, minimized)

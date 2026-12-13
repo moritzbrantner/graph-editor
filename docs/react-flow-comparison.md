@@ -28,7 +28,10 @@ Run it with `bun run test:e2e src/react-flow-comparison.e2e.spec.ts`.
 Both libraries behave the same for:
 
 - click selection and tap selection;
+- Ctrl/Cmd-click adding a node to the selection (#176);
+- a click or tap on the empty canvas clearing the selection (#177);
 - marquee selection that fully covers nodes;
+- dragging one node of a multi-selection, which moves the whole selection and keeps it (#176);
 - node drag by header, by mouse and by touch;
 - group drag, which moves the members and selects the group;
 - empty-canvas mouse pan;
@@ -49,25 +52,22 @@ Shared findings that are not divergences:
 
 ## Divergences
 
-| Step                        | Classification             | GraphCanvas                                                                  | React Flow                                                           | Issue |
-| --------------------------- | -------------------------- | ---------------------------------------------------------------------------- | -------------------------------------------------------------------- | ----- |
-| `modifier-click-add`        | graph-editor defect        | Ctrl/Cmd-click changes nothing (the press is handled twice and toggles back) | adds the node                                                        | #176  |
-| `shift-click`               | intentional product choice | Shift-click extends the selection                                            | Shift is the box-selection key; a shift-click on a node does nothing | –     |
-| `empty-click-clears`        | graph-editor defect        | keeps the selection                                                          | clears the selection                                                 | #177  |
-| `marquee-partial`           | intentional product choice | selects nodes the marquee touches                                            | selects only fully covered nodes (`selectionMode="full"` default)    | –     |
-| `drag-selection`            | graph-editor defect        | moves only the pressed node and collapses the selection                      | moves the whole selection                                            | #176  |
-| `escape-clears`             | intentional product choice | Escape clears the selection                                                  | Escape only unselects a focused node or edge                         | –     |
-| `drag-snap`                 | intentional product choice | snaps a dropped node to a compatible port's adjacent position                | no snapping (grid snapping is opt-in)                                | –     |
-| `plain-wheel`               | intentional product choice | plain wheel scrolls the surface; zoom needs Ctrl/Cmd                         | plain wheel zooms                                                    | –     |
-| `rewire-to-empty`           | intentional product choice | dropping a rewired end on empty canvas detaches (deletes) the edge           | keeps the edge                                                       | –     |
-| `escape-cancels-connection` | intentional product choice | Escape cancels a connection drag                                             | the drag continues and connects                                      | –     |
-| `delete-key`                | intentional product choice | Delete and Backspace delete                                                  | only Backspace deletes by default                                    | –     |
-| `shortcut-scope`            | intentional product choice | graph shortcuts act only on the focused canvas                               | the delete key listens on the whole document                         | –     |
-| `tab-focus`                 | intentional product choice | Tab focuses the canvas, then arrow keys navigate                             | Tab walks edges and nodes                                            | –     |
-| `arrow-key`                 | intentional product choice | arrows move the selection to the neighbouring node                           | arrows move the selected node 5 units                                | –     |
-| `shift-arrow-key`           | intentional product choice | Shift+arrow nudges 10 units                                                  | Shift+arrow moves 20 units                                           | –     |
-| `leave-during-drag`         | graph-editor defect        | the drag ends where the pointer leaves the surface                           | the drag tracks the pointer until release                            | #178  |
-| `touch-pan`                 | graph-editor defect        | a one-finger drag on the empty canvas does not pan                           | pans                                                                 | #179  |
+| Step                        | Classification             | GraphCanvas                                                        | React Flow                                                           | Issue |
+| --------------------------- | -------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------- | ----- |
+| `shift-click`               | intentional product choice | Shift-click extends the selection                                  | Shift is the box-selection key; a shift-click on a node does nothing | –     |
+| `marquee-partial`           | intentional product choice | selects nodes the marquee touches                                  | selects only fully covered nodes (`selectionMode="full"` default)    | –     |
+| `escape-clears`             | intentional product choice | Escape clears the selection                                        | Escape only unselects a focused node or edge                         | –     |
+| `drag-snap`                 | intentional product choice | snaps a dropped node to a compatible port's adjacent position      | no snapping (grid snapping is opt-in)                                | –     |
+| `plain-wheel`               | intentional product choice | plain wheel scrolls the surface; zoom needs Ctrl/Cmd               | plain wheel zooms                                                    | –     |
+| `rewire-to-empty`           | intentional product choice | dropping a rewired end on empty canvas detaches (deletes) the edge | keeps the edge                                                       | –     |
+| `escape-cancels-connection` | intentional product choice | Escape cancels a connection drag                                   | the drag continues and connects                                      | –     |
+| `delete-key`                | intentional product choice | Delete and Backspace delete                                        | only Backspace deletes by default                                    | –     |
+| `shortcut-scope`            | intentional product choice | graph shortcuts act only on the focused canvas                     | the delete key listens on the whole document                         | –     |
+| `tab-focus`                 | intentional product choice | Tab focuses the canvas, then arrow keys navigate                   | Tab walks edges and nodes                                            | –     |
+| `arrow-key`                 | intentional product choice | arrows move the selection to the neighbouring node                 | arrows move the selected node 5 units                                | –     |
+| `shift-arrow-key`           | intentional product choice | Shift+arrow nudges 10 units                                        | Shift+arrow moves 20 units                                           | –     |
+| `leave-during-drag`         | graph-editor defect        | the drag ends where the pointer leaves the surface                 | the drag tracks the pointer until release                            | #178  |
+| `touch-pan`                 | graph-editor defect        | a one-finger drag on the empty canvas does not pan                 | pans                                                                 | #179  |
 
 ## Timings
 

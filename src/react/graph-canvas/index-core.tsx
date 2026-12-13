@@ -413,6 +413,12 @@ type DragState = {
   originalX: number;
   originalY: number;
   originalPositions: Record<string, GraphCanvasPoint>;
+  /**
+   * Selection a release without movement commits. A press on a node that is already part of a
+   * multi-selection keeps the selection so all of it can be dragged; a plain click on that node
+   * still narrows the selection to it.
+   */
+  clickSelection?: GraphEditorSelectionState;
 } | null;
 
 type MarqueeState = {

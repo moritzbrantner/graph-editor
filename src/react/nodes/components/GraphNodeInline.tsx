@@ -1,8 +1,7 @@
 "use client";
 
-import * as React from "react";
-
 import { cn } from "@moritzbrantner/ui";
+import * as React from "react";
 
 import {
   getGraphNodeToneClasses,
@@ -22,7 +21,7 @@ export function GraphNodeInline({
   onNodeSelect,
 }: {
   node: GraphNodeData;
-  onNodeSelect?: (node: GraphNodeData) => void;
+  onNodeSelect?: (node: GraphNodeData, event: React.MouseEvent<HTMLButtonElement>) => void;
 }) {
   return (
     <div
@@ -43,7 +42,7 @@ export function GraphNodeInline({
           className="block w-full min-w-0 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-card"
           onClick={(event) => {
             event.stopPropagation();
-            onNodeSelect?.(node);
+            onNodeSelect?.(node, event);
           }}
         >
           <div className="truncate text-xs font-semibold text-card-foreground">{node.label}</div>

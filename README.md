@@ -429,8 +429,10 @@ export function Editor() {
 
 `GraphCanvas` supports controlled multi-selection through `selectedNodeIds`, `selectedEdgeIds`,
 `selectedGroupIds`, and `onSelectionStateChange`. Use modifier-clicks to extend/toggle selection
-and modifier-drag on the canvas to marquee-select nodes, edges, and groups. Empty-canvas drag pans
-the viewport, and modifier wheel zooms around the pointer.
+and modifier-drag on the canvas to marquee-select nodes, edges, and groups. Dragging a node of a
+multi-selection moves the whole selection; a click without movement selects only that node.
+Empty-canvas drag pans the viewport, an empty-canvas click clears the selection, and modifier wheel
+zooms around the pointer.
 
 Connection lifecycle callbacks are split by intent:
 
