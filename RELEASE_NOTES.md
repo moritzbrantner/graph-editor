@@ -17,6 +17,12 @@
   - marquee moves rerender the marquee overlay, and connection or rewire drag moves rerender the preview path, instead of the canvas and every node;
   - `GraphWorkbench`'s built-in palette and inspector skip viewport and drag frames whose displayed inputs are unchanged. `renderPalette`/`renderInspector` still receive the full controller on every update.
   - Render planning keeps its owner (`render-plan.ts`); it reads the viewport and the interaction pins from the controller.
+- `InspectorPanel` `number` and `slider` fields edit through ui's shared exact `NumericInput` (#156, UI-008) instead of a native number input that committed `Number(value)` on every keystroke. **Behavior change:**
+  - A cleared, incomplete (`-`, `.`, `1e`), invalid or non-finite draft stays in the field and is never committed, so `onValuesChange`, `onApply` and the document history no longer receive a spurious `0` or `NaN`. A complete value commits as you type; Enter or blur commits the draft or, when it is incomplete, reverts it; Escape reverts it to the current value.
+  - `min`/`max` are enforced by the field: an out-of-range draft is not committed while typing, and Enter or blur commits the nearest bound. Negative and fractional values commit exactly; a typed value is never quantized to `step`.
+  - The slider and its exact field show one accepted value. The exact field now carries the field id (`inspector-<id>`, labelled "<label> value") and the slider moves to `inspector-<id>-slider`. A slider field without a finite value leaves its exact field empty (the slider rests at `min`) instead of showing `min` as if it were the value.
+  - New optional `InspectorFieldDefinition` keys: `integer` (whole-number domain; fractional values are refused) and `clearable` (number fields: clearing commits `""` for an optional value). They come from a thin adapter over `NumericInput` until ui covers them (moritzbrantner/ui#154).
+  - Examples: the playground's "Score fit" node gains a Threshold slider field (0–100, step 5).
 
 ## Added
 

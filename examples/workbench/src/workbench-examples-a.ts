@@ -33,7 +33,7 @@ export const workbenchExamplesA: WorkbenchExampleDefinition[] = [
         node("score-fit", "Score fit", "Compute ICP score", "action", 660, 96, {
           inputs: [port("input", "Account", "payload")],
           outputs: [port("output", "Scored account", "payload")],
-          data: { owner: "Data" },
+          data: { owner: "Data", threshold: 80 },
         }),
         node("enterprise", "Enterprise?", "employeeCount > 500", "decision", 980, 88, {
           tone: "warning",
