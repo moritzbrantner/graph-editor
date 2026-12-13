@@ -12,6 +12,7 @@
 //    consumes the key and the shell runtime skips it; only a key the canvas left alone dispatches.
 // S5 Malformed persisted state falls back to defaults without breaking the playground.
 // S6 The large-graph fixture stays a bare canvas without the shell runtime.
+// S7 The Appearance preference switches the Studio light and dark tokens and survives a reload.
 //
 // Dispatch counts are read from `main[data-shell-dispatches]`, which the playground increments
 // once per shell command the runtime dispatches.
@@ -395,4 +396,38 @@ test("S6 the large-graph fixture stays a bare canvas without shell shortcuts", a
   const before = await state.textContent();
   await page.keyboard.press("F9");
   await expect(state).toHaveText(before ?? "");
+});
+
+test("S7 the Appearance preference switches the Studio theme and survives a reload", async ({
+  page,
+}) => {
+  await openFresh(page);
+  const root = page.locator("html");
+  const nodeBackground = () =>
+    page
+      .locator("[data-slot='workflow-node']")
+      .first()
+      .evaluate((element) => getComputedStyle(element).backgroundColor);
+  await expect(root).not.toHaveClass(/\bdark\b/);
+  const light = await nodeBackground();
+
+  const panel = await openPreferences(page);
+  const appearance = panel.getByRole("radiogroup", { name: "Appearance" });
+  await expect(appearance.getByRole("radio", { name: "Light" })).toBeChecked();
+  await appearance.getByRole("radio", { name: "Dark" }).click();
+  await expect(root).toHaveClass(/\bdark\b/);
+  await closePreferences(page);
+  await expect.poll(nodeBackground).not.toBe(light);
+
+  await page.reload();
+  await waitForPlayground(page);
+  await expect(root).toHaveClass(/\bdark\b/);
+
+  await openPreferences(page);
+  await page
+    .getByRole("region", { name: "Playground preferences" })
+    .getByRole("radiogroup", { name: "Appearance" })
+    .getByRole("radio", { name: "Light" })
+    .click();
+  await expect(root).not.toHaveClass(/\bdark\b/);
 });

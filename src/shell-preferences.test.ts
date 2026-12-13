@@ -11,6 +11,8 @@ import { describe, expect, it } from "vitest";
 import {
   BINDINGS_REGISTRY_VERSION,
   BINDINGS_STORAGE_KEY,
+  colorSchemeFrom,
+  colorSchemeSettingId,
   emptyBindingsProfile,
   loadBindingsProfile,
   playgroundSettings,
@@ -139,7 +141,7 @@ describe("playground shell bindings", () => {
 });
 
 describe("playground shared settings", () => {
-  it("owns one user-scoped canvas preference", () => {
+  it("owns a user-scoped canvas preference and a Studio appearance preference", () => {
     expect(playgroundSettings).toEqual([
       {
         id: readOnlySettingId,
@@ -148,9 +150,23 @@ describe("playground shared settings", () => {
         scope: "user",
         apply_mode: "immediate",
       },
+      {
+        id: colorSchemeSettingId,
+        kind: { type: "choice", options: ["system", "light", "dark"] },
+        default: { type: "choice", value: "light" },
+        scope: "user",
+        apply_mode: "immediate",
+      },
     ]);
     expect(readOnlyFrom({})).toBe(false);
     expect(readOnlyFrom({ [readOnlySettingId]: { type: "bool", value: true } })).toBe(true);
+    expect(colorSchemeFrom({})).toBe("light");
+    expect(colorSchemeFrom({ [colorSchemeSettingId]: { type: "choice", value: "dark" } })).toBe(
+      "dark",
+    );
+    expect(colorSchemeFrom({ [colorSchemeSettingId]: { type: "choice", value: "sepia" } })).toBe(
+      "light",
+    );
   });
 
   it("imports the stored user scope and reports a rejected snapshot as recovered", () => {

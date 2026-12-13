@@ -63,7 +63,7 @@ export function GraphNodePortAnchor({
         data-slot="workflow-node-port"
         data-port-direction={direction}
         className={cn(
-          "flex min-h-0 shrink-0 items-center text-xs text-zinc-500",
+          "flex min-h-0 shrink-0 items-center text-xs text-muted-foreground",
           isInput ? "pl-3" : "justify-end pr-3",
         )}
         style={{ height: graphEditorNodePortRowHeight }}
@@ -96,8 +96,8 @@ export function GraphNodePortAnchor({
       data-connection-target={connectionState}
       className={cn(
         "relative flex min-w-0 shrink-0 items-center gap-1.5 rounded-sm",
-        "has-[button:enabled]:hover:bg-zinc-100/80",
-        connectionState === "compatible" && "bg-emerald-50",
+        "has-[button:enabled]:hover:bg-muted",
+        connectionState === "compatible" && "bg-primary/10",
         isInput ? "flex-row" : "flex-row-reverse",
       )}
       style={{ height: graphEditorNodePortRowHeight }}
@@ -116,7 +116,7 @@ export function GraphNodePortAnchor({
           // against the row frame rather than against the label.
           "static flex h-full min-w-0 flex-initial items-center text-left outline-none",
           "after:absolute after:-inset-y-px after:inset-x-0 after:rounded-sm after:content-['']",
-          "focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-zinc-950",
+          "focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring",
           "before:absolute before:inset-y-0 before:w-3 before:content-['']",
           "disabled:pointer-events-none disabled:opacity-60",
           isInput
@@ -139,7 +139,7 @@ export function GraphNodePortAnchor({
         <span
           data-slot="workflow-node-port-dot"
           className={cn(
-            "absolute top-1/2 h-3 w-3 -translate-y-1/2 rounded-full border-2 border-white shadow-[0_0_0_1px_rgba(24,24,27,0.12)]",
+            "absolute top-1/2 h-3 w-3 -translate-y-1/2 rounded-full border-2 border-card shadow-[0_0_0_1px_color-mix(in_oklab,var(--foreground)_18%,transparent)]",
             isInput ? "-left-1.5" : "-right-1.5",
             getGraphNodePortConnectionDotClassName(connectionState),
           )}
@@ -150,7 +150,7 @@ export function GraphNodePortAnchor({
           data-slot="workflow-node-port-label"
           className={cn(
             "min-w-0 truncate text-xs font-medium leading-4",
-            connectionState === "incompatible" ? "text-zinc-600" : "text-zinc-800",
+            connectionState === "incompatible" ? "text-muted-foreground" : "text-card-foreground",
           )}
         >
           {port.label}
@@ -164,7 +164,7 @@ export function GraphNodePortAnchor({
           data-slot="workflow-node-port-meta"
           aria-hidden="true"
           className={cn(
-            "pointer-events-none flex min-w-0 max-w-[55%] shrink-0 items-center gap-1 text-[10px] leading-4 text-zinc-500",
+            "pointer-events-none flex min-w-0 max-w-[55%] shrink-0 items-center gap-1 text-[10px] leading-4 text-muted-foreground",
             isInput ? "pr-1" : "flex-row-reverse pl-1",
           )}
         >
@@ -176,7 +176,7 @@ export function GraphNodePortAnchor({
           {port.required ? (
             <span
               data-slot="workflow-node-port-required"
-              className="shrink-0 font-semibold text-zinc-950"
+              className="shrink-0 font-semibold text-card-foreground"
             >
               *
             </span>

@@ -1,4 +1,4 @@
-@import "@moritzbrantner/ui/atlas/styles.css";
+@import "@moritzbrantner/ui/studio/styles.css";
 @import "@moritzbrantner/ui/component-sources.css";
 
 @source "../../../src/**/*.{ts,tsx}";
@@ -12,7 +12,8 @@ body,
 
 body {
   margin: 0;
-  background: hsl(var(--background));
+  background: var(--background);
+  color: var(--foreground);
 }
 
 button,

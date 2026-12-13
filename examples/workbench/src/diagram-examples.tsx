@@ -47,8 +47,8 @@ export type OrgChartNodeData = {
 const relationshipToneClasses: Record<RelationshipMapTone, string> = {
   default: "border-border bg-background",
   accent: "border-primary/40 bg-primary/5",
-  success: "border-emerald-500/40 bg-emerald-500/10",
-  warning: "border-amber-500/50 bg-amber-500/10",
+  success: "border-success/40 bg-success/10",
+  warning: "border-warning/50 bg-warning/10",
   danger: "border-destructive/40 bg-destructive/10",
   muted: "border-border bg-muted/60",
 };
@@ -56,8 +56,8 @@ const relationshipToneClasses: Record<RelationshipMapTone, string> = {
 const processToneClasses: Record<ProcessMapTone, string> = {
   default: "border-border bg-card",
   accent: "border-primary/40 bg-primary/5",
-  success: "border-emerald-500/40 bg-emerald-500/10",
-  warning: "border-amber-500/50 bg-amber-500/10",
+  success: "border-success/40 bg-success/10",
+  warning: "border-warning/50 bg-warning/10",
   danger: "border-destructive/40 bg-destructive/10",
   muted: "border-border bg-muted/50",
 };

@@ -9,9 +9,13 @@ import {
   type SettingValue,
 } from "@moritzbrantner/settings-browser";
 import { SettingsBooleanField } from "@moritzbrantner/settings-browser/react";
+import { ToggleGroup, ToggleGroupItem } from "@moritzbrantner/ui";
 import * as React from "react";
 
 import {
+  colorSchemeFrom,
+  colorSchemes,
+  colorSchemeSettingId,
   emptyBindingsProfile,
   loadBindingsProfile,
   localizePlaygroundSetting,
@@ -24,6 +28,7 @@ import {
   restoreUserSettings,
   saveBindingsProfile,
   SETTINGS_STORAGE_KEY,
+  type PlaygroundColorScheme,
 } from "./shell-preferences";
 
 const defaultValues = Object.fromEntries(
@@ -98,7 +103,14 @@ export function usePlaygroundSharedSettings(onStatus: (message: string) => void)
     persist(session);
   }, [persist, session]);
 
-  return { session, values, readOnly: readOnlyFrom(values), set, resetAll };
+  return {
+    session,
+    values,
+    readOnly: readOnlyFrom(values),
+    colorScheme: colorSchemeFrom(values),
+    set,
+    resetAll,
+  };
 }
 
 /**
@@ -173,6 +185,34 @@ export function usePlaygroundShellBindings({
   return { profile, changeProfile };
 }
 
+/**
+ * Applies the Studio theme's light or dark tokens to the whole document (#159), so portalled
+ * menus and popovers follow the playground. `system` tracks `prefers-color-scheme` live.
+ */
+export function useStudioColorScheme(scheme: PlaygroundColorScheme) {
+  React.useEffect(() => {
+    const root = document.documentElement;
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const apply = () => {
+      const dark = scheme === "dark" || (scheme === "system" && media.matches);
+      root.classList.toggle("dark", dark);
+      root.style.colorScheme = dark ? "dark" : "light";
+    };
+    apply();
+    if (scheme !== "system") {
+      return;
+    }
+    media.addEventListener("change", apply);
+    return () => media.removeEventListener("change", apply);
+  }, [scheme]);
+}
+
+const colorSchemeLabels: Readonly<Record<PlaygroundColorScheme, string>> = {
+  system: "System",
+  light: "Light",
+  dark: "Dark",
+};
+
 export function ShellPreferencesPanel({
   session,
   values,
@@ -230,6 +270,36 @@ export function ShellPreferencesPanel({
             }
           />
         ) : null}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="grid gap-0.5">
+            <span id="playground-appearance-label" className="font-medium">
+              {localizePlaygroundSetting("graph.appearance.colorScheme.label")}
+            </span>
+            <span className="text-xs text-muted-foreground">
+              {localizePlaygroundSetting("graph.appearance.colorScheme.description")}
+            </span>
+          </div>
+          <ToggleGroup
+            type="single"
+            variant="outline"
+            size="sm"
+            aria-labelledby="playground-appearance-label"
+            value={colorSchemeFrom(values)}
+            disabled={!session}
+            onValueChange={(next) => {
+              // A single toggle group reports "" when the pressed item is clicked again.
+              if (next) {
+                onSettingChange(colorSchemeSettingId, { type: "choice", value: next });
+              }
+            }}
+          >
+            {colorSchemes.map((scheme) => (
+              <ToggleGroupItem key={scheme} value={scheme}>
+                {colorSchemeLabels[scheme]}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+        </div>
         <button
           type="button"
           className="inline-flex h-8 items-center justify-self-start rounded-md border bg-background px-2.5 text-sm font-medium hover:bg-muted disabled:opacity-50"

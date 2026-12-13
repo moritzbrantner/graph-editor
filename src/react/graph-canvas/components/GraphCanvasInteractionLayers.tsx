@@ -74,6 +74,47 @@ export function GraphCanvasViewportLayer({
   );
 }
 
+/** World-space spacing of the canvas dot grid, in pixels at zoom 1. */
+const graphCanvasGridSpacing = 20;
+/** The grid doubles its world spacing below this on-screen spacing, so it never turns to noise. */
+const graphCanvasGridMinScreenSpacing = 10;
+
+/**
+ * The surface classes that draw the theme's canvas background and dot grid (#159). The grid
+ * scrolls with the surface content; `GraphCanvasGridSync` keeps its spacing and offset on the
+ * surface's `--graph-canvas-grid-*` variables in step with pan and zoom.
+ */
+export const graphCanvasGridClassName =
+  "[background-attachment:local] [background-image:radial-gradient(circle,var(--editor-canvas-grid)_1px,transparent_1.5px)] [background-position:var(--graph-canvas-grid-x,0px)_var(--graph-canvas-grid-y,0px)] [background-size:var(--graph-canvas-grid-size,20px)_var(--graph-canvas-grid-size,20px)]";
+
+/**
+ * Aligns the surface dot grid with the viewport (#159). It owns its own viewport subscription and
+ * renders nothing, so a pan updates three CSS variables instead of rerendering the canvas.
+ */
+export function GraphCanvasGridSync({
+  controller,
+  surfaceRef,
+}: {
+  controller: GraphCanvasInteractionController;
+  surfaceRef: React.RefObject<HTMLElement | null>;
+}) {
+  const viewport = useGraphCanvasInteractionSelector(controller, "viewport", selectViewport);
+  React.useLayoutEffect(() => {
+    const surface = surfaceRef.current;
+    if (!surface) {
+      return;
+    }
+    let spacing = graphCanvasGridSpacing * viewport.zoom;
+    while (spacing > 0 && spacing < graphCanvasGridMinScreenSpacing) {
+      spacing *= 2;
+    }
+    surface.style.setProperty("--graph-canvas-grid-size", `${spacing}px`);
+    surface.style.setProperty("--graph-canvas-grid-x", `${viewport.x}px`);
+    surface.style.setProperty("--graph-canvas-grid-y", `${viewport.y}px`);
+  }, [surfaceRef, viewport.x, viewport.y, viewport.zoom]);
+  return null;
+}
+
 const selectMarquee = (controller: GraphCanvasInteractionController) =>
   controller.getState().surfaceGesture.marquee;
 

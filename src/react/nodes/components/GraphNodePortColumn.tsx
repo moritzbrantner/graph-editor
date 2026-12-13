@@ -62,8 +62,8 @@ export function GraphNodePortColumn({
           data-slot="graph-node-port-column-header"
           className={
             isInput
-              ? "shrink-0 pb-2 pl-3 text-[11px] font-semibold uppercase leading-[13px] text-zinc-500"
-              : "shrink-0 pb-2 pr-3 text-right text-[11px] font-semibold uppercase leading-[13px] text-zinc-500"
+              ? "shrink-0 pb-2 pl-3 text-[11px] font-semibold uppercase leading-[13px] text-muted-foreground"
+              : "shrink-0 pb-2 pr-3 text-right text-[11px] font-semibold uppercase leading-[13px] text-muted-foreground"
           }
           style={{ height: graphEditorNodePortColumnLabelHeight }}
         >
@@ -110,8 +110,8 @@ export function GraphNodePortColumn({
                   data-graph-node-drag="none"
                   className={
                     isInput
-                      ? "absolute inset-y-0 left-3 right-1 z-10 flex min-w-0 items-center bg-white select-text [&>*]:min-w-0 [&>*]:flex-1"
-                      : "absolute inset-y-0 left-1 right-3 z-10 flex min-w-0 items-center bg-white select-text [&>*]:min-w-0 [&>*]:flex-1"
+                      ? "absolute inset-y-0 left-3 right-1 z-10 flex min-w-0 items-center bg-card select-text [&>*]:min-w-0 [&>*]:flex-1"
+                      : "absolute inset-y-0 left-1 right-3 z-10 flex min-w-0 items-center bg-card select-text [&>*]:min-w-0 [&>*]:flex-1"
                   }
                 >
                   {content}

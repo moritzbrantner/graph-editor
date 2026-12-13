@@ -96,7 +96,7 @@ export function GraphWorkbenchContextPad<
     <div
       ref={padRef}
       data-slot="graph-workbench-context-pad"
-      className="absolute z-10 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-1 rounded-md border bg-background p-1 shadow-sm"
+      className="absolute z-10 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-1 rounded-md border bg-popover p-1 text-popover-foreground shadow-sm"
       style={style}
     >
       <GraphWorkbenchIconButton

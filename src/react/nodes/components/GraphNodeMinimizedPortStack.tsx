@@ -73,7 +73,7 @@ export function GraphNodeMinimizedPortStack({
             disabled={disabled || !(onClick || onPointerUp || onPointerDown)}
             aria-label={getAriaLabel?.(port, node) ?? `${node.label} ${port.label}`}
             className={cn(
-              "pointer-events-auto absolute z-10 h-3 w-3 -translate-y-1/2 rounded-full border-2 border-white outline-none focus-visible:ring-2 focus-visible:ring-zinc-950 focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-60",
+              "pointer-events-auto absolute z-10 h-3 w-3 -translate-y-1/2 rounded-full border-2 border-card shadow-[0_0_0_1px_color-mix(in_oklab,var(--foreground)_18%,transparent)] outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-card disabled:pointer-events-none disabled:opacity-60",
               isInput ? "-left-1.5" : "-right-1.5",
               getGraphNodePortConnectionDotClassName(connectionTarget?.state),
             )}

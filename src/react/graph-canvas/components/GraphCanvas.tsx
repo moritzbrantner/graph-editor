@@ -99,8 +99,10 @@ import { GraphCanvasEdgeHandle } from "./GraphCanvasEdgeHandle";
 import {
   GraphCanvasConnectionPreview,
   GraphCanvasConnectionRejectionHint,
+  GraphCanvasGridSync,
   GraphCanvasMarqueeOverlay,
   GraphCanvasViewportLayer,
+  graphCanvasGridClassName,
   useGraphCanvasInteractionSelector,
 } from "./GraphCanvasInteractionLayers";
 import { GraphCanvasMiniMap } from "./GraphCanvasMiniMap";
@@ -201,6 +203,7 @@ export function GraphCanvas({
   surfaceHeight = "32rem",
   canvasSize,
   showMiniMap = true,
+  showGrid = true,
   showToolbar = true,
   showPortColumnHeaders = true,
   showNodeCategory = true,
@@ -1861,7 +1864,8 @@ export function GraphCanvas({
         tabIndex={0}
         data-wire-tie-mode={canEditWireTies && wireTieMode ? "true" : undefined}
         className={cn(
-          "relative overflow-auto rounded-md border bg-muted/20",
+          "relative overflow-auto rounded-md border bg-editor-canvas",
+          showGrid && graphCanvasGridClassName,
           // The tie tool takes touch drags on the surface instead of native scrolling.
           canEditWireTies && wireTieMode && "cursor-crosshair touch-none select-none",
         )}
@@ -1948,6 +1952,7 @@ export function GraphCanvas({
             {wireTieStatus ? <span key={wireTieStatus.id}>{wireTieStatus.message}</span> : null}
           </div>
         ) : null}
+        {showGrid ? <GraphCanvasGridSync controller={interaction} surfaceRef={surfaceRef} /> : null}
         <GraphCanvasViewportLayer
           ref={viewportRef}
           controller={interaction}
@@ -2104,11 +2109,11 @@ export function GraphCanvas({
                     data-dimmed={dimmed ? "true" : undefined}
                     d={line.path}
                     className={cn(
-                      "fill-none stroke-border",
+                      "fill-none stroke-muted-foreground/80",
                       selected && "stroke-primary",
                       edge.status === "error" && "stroke-destructive",
-                      edge.status === "success" && "stroke-emerald-500",
-                      edge.status === "running" && "stroke-blue-500",
+                      edge.status === "success" && "stroke-success",
+                      edge.status === "running" && "stroke-info",
                       dimmed && "opacity-40",
                     )}
                     strokeWidth={selected ? 3 : 2}
