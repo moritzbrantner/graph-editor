@@ -113,6 +113,21 @@ const workflowInspectorSchema: GraphWorkbenchInspectorSchema<
           },
           { id: "owner", label: "Owner", type: "text", value: node.data?.owner ?? "" },
           { id: "setting", label: "Setting", type: "text", value: node.data?.setting ?? "" },
+          // An exact numeric field paired with a coarse slider (#156): drafts stay local
+          // until a complete value commits, and Apply records exactly that value.
+          ...(typeof node.data?.threshold === "number"
+            ? [
+                {
+                  id: "threshold",
+                  label: "Threshold",
+                  type: "slider" as const,
+                  min: 0,
+                  max: 100,
+                  step: 5,
+                  value: node.data.threshold,
+                },
+              ]
+            : []),
         ],
       },
       {
@@ -220,6 +235,7 @@ const workflowInspectorSchema: GraphWorkbenchInspectorSchema<
         ...(node.data ?? { owner: "" }),
         owner: String(values.owner ?? ""),
         setting: optionalText(values.setting),
+        ...(typeof values.threshold === "number" ? { threshold: values.threshold } : {}),
       },
     };
   },

@@ -19,6 +19,8 @@ import {
   cn,
 } from "@moritzbrantner/ui";
 
+import { ExactNumberInput } from "./exact-number-input";
+
 type InspectorFieldValue = string | number | boolean | string[] | null | undefined;
 
 type InspectorFieldOption = {
@@ -44,6 +46,10 @@ type InspectorFieldDefinition = {
   min?: number;
   max?: number;
   step?: number;
+  /** Number and slider fields: an explicit whole-number domain; fractional values are never committed. */
+  integer?: boolean;
+  /** Number fields: an optional value; clearing the field commits an empty draft (""). */
+  clearable?: boolean;
   placeholder?: string;
   readOnly?: boolean;
   options?: InspectorFieldOption[];
@@ -365,32 +371,60 @@ function InspectorFieldEditor({
   }
 
   if (field.type === "slider") {
-    const numericValue = typeof value === "number" ? value : Number(value ?? field.min ?? 0);
+    const numericValue = readInspectorNumber(value);
+    const min = field.min ?? 0;
+    const max = field.max ?? 100;
 
+    // The slider is the coarse control and the exact field owns drafts: both show one accepted
+    // value, and a typed value is never quantized to the slider step (UI-008).
     return (
       <div className="flex items-center gap-3">
         <Slider
-          id={id}
+          id={`${id}-slider`}
           aria-label={field.label}
-          value={[Number.isFinite(numericValue) ? numericValue : (field.min ?? 0)]}
-          min={field.min ?? 0}
-          max={field.max ?? 100}
+          value={[numericValue ?? min]}
+          min={min}
+          max={max}
           step={field.step ?? 1}
           disabled={disabled}
-          onValueChange={(values) => onValueChange?.(values[0] ?? field.min ?? 0)}
+          onValueChange={(values) => {
+            const nextValue = values[0];
+            if (nextValue !== undefined && Number.isFinite(nextValue)) {
+              onValueChange?.(nextValue);
+            }
+          }}
         />
-        <Input
+        <ExactNumberInput
+          id={id}
           aria-label={`${field.label} value`}
-          type="number"
-          value={String(Number.isFinite(numericValue) ? numericValue : (field.min ?? 0))}
-          min={field.min}
-          max={field.max}
+          value={numericValue}
+          min={min}
+          max={max}
           step={field.step}
+          integer={field.integer}
           disabled={disabled}
-          className="h-8 w-20"
-          onChange={(event) => onValueChange?.(Number(event.currentTarget.value))}
+          className="w-24 shrink-0"
+          onValueChange={(nextValue) => onValueChange?.(nextValue ?? "")}
         />
       </div>
+    );
+  }
+
+  if (field.type === "number") {
+    return (
+      <ExactNumberInput
+        id={id}
+        aria-label={field.label}
+        value={readInspectorNumber(value)}
+        min={field.min}
+        max={field.max}
+        step={field.step}
+        integer={field.integer}
+        clearable={field.clearable}
+        disabled={disabled}
+        placeholder={field.placeholder}
+        onValueChange={(nextValue) => onValueChange?.(nextValue ?? "")}
+      />
     );
   }
 
@@ -450,15 +484,10 @@ function InspectorFieldEditor({
     <Input
       id={id}
       aria-label={field.label}
-      type={field.type === "number" ? "number" : "text"}
       value={String(value ?? "")}
       disabled={disabled}
       placeholder={field.placeholder}
-      onChange={(event) =>
-        onValueChange?.(
-          field.type === "number" ? Number(event.currentTarget.value) : event.currentTarget.value,
-        )
-      }
+      onChange={(event) => onValueChange?.(event.currentTarget.value)}
     />
   );
 }
@@ -493,6 +522,11 @@ function InspectorActions({
       </Button>
     </div>
   );
+}
+
+/** A finite number from a field value; empty drafts and anything else read as no value. */
+function readInspectorNumber(value: InspectorFieldValue) {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
 function collectInspectorFieldValues(sections: InspectorPanelSectionData[]) {

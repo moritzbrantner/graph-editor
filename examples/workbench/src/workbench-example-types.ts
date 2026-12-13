@@ -28,6 +28,8 @@ export type WorkflowPortType =
 export type WorkflowNodeData = {
   owner: string;
   setting?: string;
+  /** A score threshold (0–100) edited through the inspector's exact numeric field. */
+  threshold?: number;
 };
 
 export type WorkflowEdgeData = {
