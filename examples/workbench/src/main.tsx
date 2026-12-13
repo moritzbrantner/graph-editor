@@ -6,11 +6,13 @@ import {
   createGraphCanvasWorkCounters,
   createGraphEditorRuntime,
   normalizeGraphEditorDocument,
+  normalizeGraphEditorWireTies,
   validateGraphEditorDocument,
   type GraphCanvasEdge,
   type GraphCanvasNodeData,
   type GraphCanvasWorkCounters,
   type GraphEditorRuntimeState,
+  type GraphEditorWireTie,
   type GraphWorkbenchInspectorSchema,
 } from "@moritzbrantner/graph-editor";
 import {
@@ -41,7 +43,11 @@ import {
   type RelationshipMapNode,
   type RelationshipMapTone,
 } from "./diagram-examples";
-import { createLargeGraphEdges, createLargeGraphNodes } from "./large-graph-fixtures";
+import {
+  createLargeGraphEdges,
+  createLargeGraphNodes,
+  createLargeGraphWireTies,
+} from "./large-graph-fixtures";
 import {
   cloneWorkbenchExampleDocument,
   defaultWorkbenchExample,
@@ -395,6 +401,10 @@ function LargeGraphFixture() {
   const [edges, setEdges] = React.useState<GraphCanvasEdge[]>(() =>
     createLargeGraphEdges(count, edgeCount).filter((edge) => edge.id !== omittedEdgeId),
   );
+  // `?ties=N` adds N deterministic wire ties over the downward edges (#83).
+  const [wireTies, setWireTies] = React.useState<GraphEditorWireTie[]>(() =>
+    createLargeGraphWireTies(edges, Number(params.get("ties") ?? 0)),
+  );
   const [viewport, setViewport] = React.useState({
     x: Number(params.get("x") ?? 0),
     y: Number(params.get("y") ?? 0),
@@ -419,13 +429,21 @@ function LargeGraphFixture() {
           n0: nodes[0] ? { x: nodes[0].x, y: nodes[0].y } : null,
           e99: edges.find((edge) => edge.id === "e99") ?? null,
           viewport,
+          ...(wireTies.length > 0 ? { wireTies: wireTies.slice(0, 3) } : {}),
         })}
       </output>
       <GraphCanvas
         nodes={nodes}
         edges={edges}
         onNodesChange={setNodes}
-        onEdgesChange={setEdges}
+        onEdgesChange={(nextEdges) => {
+          setEdges(nextEdges);
+          setWireTies((current) =>
+            normalizeGraphEditorWireTies(current, new Set(nextEdges.map((edge) => edge.id))),
+          );
+        }}
+        wireTies={wireTies}
+        onWireTiesChange={setWireTies}
         viewport={viewport}
         onViewportChange={setViewport}
         selectedNodeIds={selectedNodeIds}
@@ -874,7 +892,17 @@ function ComposedNodeBodyFixture() {
 }
 
 function WorkflowExample() {
-  const [exampleId, setExampleId] = React.useState(defaultWorkbenchExample.id);
+  // `?example=<id>` opens a specific graph, e.g. `?example=wire-tie-bundle`.
+  const [exampleId, setExampleId] = React.useState(() => {
+    const requested =
+      typeof window === "undefined"
+        ? null
+        : new URLSearchParams(window.location.search).get("example");
+    return (
+      workbenchExamples.find((example) => example.id === requested)?.id ??
+      defaultWorkbenchExample.id
+    );
+  });
   const [readOnly, setReadOnly] = React.useState(false);
   const selectedExample =
     workbenchExamples.find((example) => example.id === exampleId) ?? defaultWorkbenchExample;

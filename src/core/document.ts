@@ -11,6 +11,7 @@ import type {
   GraphEditorPort,
 } from "./types";
 import { clamp, isRecord, orderedUnique } from "./utils";
+import { normalizeGraphEditorWireTies } from "./wire-ties";
 
 export function normalizeGraphEditorDocument<
   TNodeData = Record<string, unknown>,
@@ -101,6 +102,7 @@ export function normalizeGraphEditorDocument<
     return [normalizedEdge];
   });
   const groups = normalizeGraphEditorGroups(document.groups, nodeIds);
+  const wireTies = normalizeGraphEditorWireTies(document.wireTies, seenEdgeIds);
   const normalizedDocument = {
     ...document,
     nodes,
@@ -121,6 +123,11 @@ export function normalizeGraphEditorDocument<
     normalizedDocument.groups = groups;
   } else {
     delete normalizedDocument.groups;
+  }
+  if (wireTies.length > 0) {
+    normalizedDocument.wireTies = wireTies;
+  } else {
+    delete normalizedDocument.wireTies;
   }
   return normalizedDocument;
 }

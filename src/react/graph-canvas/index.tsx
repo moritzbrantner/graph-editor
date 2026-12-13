@@ -44,6 +44,23 @@ export {
   type GraphCanvasVisibleArea,
 } from "./render-plan";
 export {
+  getGraphCanvasCubicsPath,
+  getGraphCanvasEdgeCubics,
+  getGraphCanvasRoutedEdgeCurveBounds,
+  getGraphCanvasStrokeCrossing,
+  getGraphCanvasWireTieBounds,
+  getGraphCanvasWireTieHandleSize,
+  getGraphCanvasWireTieRoutes,
+  getGraphCanvasWireTieSlotOffset,
+  graphCanvasWireTieSlotSpacing,
+  isGraphCanvasWireTieKeyboardEvent,
+  planGraphCanvasWireTieFromEndpoints,
+  planGraphCanvasWireTieFromStroke,
+  type GraphCanvasCubic,
+  type GraphCanvasWireTie,
+  type GraphCanvasWireTieRoute,
+} from "./wire-ties";
+export {
   createGraphCanvasWorkCounters,
   diffGraphCanvasWorkCounters,
   graphCanvasWorkCounterNames,

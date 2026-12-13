@@ -8,8 +8,15 @@ import type {
   GraphEditorGroup,
   GraphEditorNode,
   GraphEditorSelectionState,
+  GraphEditorWireTie,
 } from "./types";
 import { cloneGraphEditorNode, createUniqueId, orderedUnique } from "./utils";
+import {
+  applyGraphEditorWireTieChange,
+  followGraphEditorWireTiesToNodes,
+  normalizeGraphEditorWireTies,
+  type GraphEditorWireTieChange,
+} from "./wire-ties";
 
 export function addGraphEditorNode<
   TNodeData = Record<string, unknown>,
@@ -47,12 +54,14 @@ export function removeGraphEditorNode<
   TEdgeData = Record<string, unknown>,
   TPortType = unknown,
 >(document: GraphEditorDocument<TNodeData, TEdgeData, TPortType>, nodeId: string) {
+  const edges = document.edges.filter(
+    (edge) => edge.sourceNodeId !== nodeId && edge.targetNodeId !== nodeId,
+  );
   return normalizeGraphEditorDocument({
     ...document,
     nodes: document.nodes.filter((node) => node.id !== nodeId),
-    edges: document.edges.filter(
-      (edge) => edge.sourceNodeId !== nodeId && edge.targetNodeId !== nodeId,
-    ),
+    edges,
+    wireTies: pruneGraphEditorWireTies(document.wireTies, edges),
     groups: (document.groups ?? []).flatMap((group) => {
       const nodeIds = group.nodeIds.filter((id) => id !== nodeId);
       return nodeIds.length > 0 ? [{ ...group, nodeIds }] : [];
@@ -108,10 +117,42 @@ export function removeGraphEditorEdge<
   TEdgeData = Record<string, unknown>,
   TPortType = unknown,
 >(document: GraphEditorDocument<TNodeData, TEdgeData, TPortType>, edgeId: string) {
+  const edges = document.edges.filter((edge) => edge.id !== edgeId);
   return normalizeGraphEditorDocument({
     ...document,
-    edges: document.edges.filter((edge) => edge.id !== edgeId),
+    edges,
+    wireTies: pruneGraphEditorWireTies(document.wireTies, edges),
   });
+}
+
+/** Drops tie members whose Edge is gone, so removing Edges never leaves a dangling reference. */
+function pruneGraphEditorWireTies<TEdgeData>(
+  wireTies: GraphEditorWireTie[] | undefined,
+  edges: readonly GraphEditorEdge<TEdgeData>[],
+) {
+  return wireTies === undefined
+    ? undefined
+    : normalizeGraphEditorWireTies(wireTies, new Set(edges.map((edge) => edge.id)));
+}
+
+/** Applies one wire-tie change (create, extend, move, remove, untie) to a document. */
+export function changeGraphEditorWireTies<
+  TNodeData = Record<string, unknown>,
+  TEdgeData = Record<string, unknown>,
+  TPortType = unknown,
+>(
+  document: GraphEditorDocument<TNodeData, TEdgeData, TPortType>,
+  change: GraphEditorWireTieChange,
+) {
+  const wireTies = applyGraphEditorWireTieChange(
+    document.wireTies,
+    change,
+    new Set(document.edges.map((edge) => edge.id)),
+  );
+  if (wireTies === document.wireTies || (wireTies.length === 0 && !document.wireTies?.length)) {
+    return document;
+  }
+  return normalizeGraphEditorDocument({ ...document, wireTies });
 }
 
 export function duplicateGraphEditorNode<
@@ -203,10 +244,18 @@ export function moveGraphEditorGroup<
     return document;
   }
   const nodeIds = new Set(group.nodeIds);
+  const nodes = document.nodes.map((node) =>
+    nodeIds.has(node.id) ? { ...node, x: node.x + delta.x, y: node.y + delta.y } : node,
+  );
   return normalizeGraphEditorDocument({
     ...document,
-    nodes: document.nodes.map((node) =>
-      nodeIds.has(node.id) ? { ...node, x: node.x + delta.x, y: node.y + delta.y } : node,
+    nodes,
+    // A tie whose members all start and end inside the group moves with it.
+    wireTies: followGraphEditorWireTiesToNodes(
+      document.wireTies,
+      document.edges,
+      document.nodes,
+      nodes,
     ),
   });
 }
@@ -234,13 +283,15 @@ export function removeGraphEditorSelection<
   const nodeIds = new Set(normalized.nodeIds);
   const edgeIds = new Set(normalized.edgeIds);
   const groupIds = new Set(normalized.groupIds ?? []);
+  const edges = document.edges.filter(
+    (edge) =>
+      !edgeIds.has(edge.id) && !nodeIds.has(edge.sourceNodeId) && !nodeIds.has(edge.targetNodeId),
+  );
   return normalizeGraphEditorDocument({
     ...document,
     nodes: document.nodes.filter((node) => !nodeIds.has(node.id)),
-    edges: document.edges.filter(
-      (edge) =>
-        !edgeIds.has(edge.id) && !nodeIds.has(edge.sourceNodeId) && !nodeIds.has(edge.targetNodeId),
-    ),
+    edges,
+    wireTies: pruneGraphEditorWireTies(document.wireTies, edges),
     groups: (document.groups ?? [])
       .filter((group) => !groupIds.has(group.id))
       .flatMap((group) => {

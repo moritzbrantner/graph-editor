@@ -16,6 +16,7 @@ import {
   type GraphEditorNode,
   type GraphEditorSelectionState,
   type GraphEditorViewport,
+  type GraphEditorWireTieChange,
 } from "./core";
 import type { GraphEditorLayoutOptions } from "./layout";
 import {
@@ -32,6 +33,7 @@ import {
   createGraphEditorUpdateEdgeOperation,
   createGraphEditorUpdateNodeOperation,
   createGraphEditorUpdateViewportOperation,
+  createGraphEditorWireTieOperation,
   type GraphEditorOperation,
 } from "./operations";
 import type { GraphEditorDocumentPatch } from "./patches";
@@ -64,6 +66,7 @@ export type GraphEditorSerializedOperationPayload<
       document: GraphEditorDocument<TNodeData, TEdgeData, TPortType>;
     }
   | { type: "graph.patch"; patch: GraphEditorDocumentPatch }
+  | { type: "graph.wire-tie"; change: GraphEditorWireTieChange }
   | { type: "graph.duplicate-selection"; unsupported: true; reason?: string }
   | { type: "graph.paste"; unsupported: true; reason?: string };
 
@@ -81,6 +84,7 @@ const graphEditorOperationTypes = {
   "graph.update-viewport": true,
   "graph.replace-document": true,
   "graph.patch": true,
+  "graph.wire-tie": true,
   "graph.duplicate-selection": true,
   "graph.paste": true,
 } satisfies Record<GraphEditorSerializedOperationPayload["type"], true>;
@@ -149,6 +153,9 @@ const graphEditorOperationPayloadValidators = {
   },
   "graph.patch": (payload, path) => {
     assertGraphEditorPatchShape(payload.patch, joinPath(path, "patch"));
+  },
+  "graph.wire-tie": (payload, path) => {
+    assertGraphEditorWireTieChangeShape(payload.change, joinPath(path, "change"));
   },
   "graph.duplicate-selection": (payload, path) => {
     assertUnsupportedPayloadShape(payload, path);
@@ -374,6 +381,8 @@ export function graphEditorOperationFromSerializedOperation<
       return { ...createGraphEditorReplaceDocumentOperation(payload.document), ...common };
     case "graph.patch":
       return { ...createGraphEditorPatchOperation(payload.patch), ...common };
+    case "graph.wire-tie":
+      return { ...createGraphEditorWireTieOperation(payload.change), ...common };
     case "graph.duplicate-selection":
     case "graph.paste":
       throw new Error(`${payload.type} cannot be replayed without materialized generated ids.`);
@@ -598,6 +607,37 @@ function assertUnsupportedPayloadShape(payload: Record<string, unknown>, path: s
   }
   if (payload.reason !== undefined && typeof payload.reason !== "string") {
     throwParseIssue(joinPath(path, "reason"), "Unsupported operation reason must be a string.");
+  }
+}
+
+function assertGraphEditorWireTieChangeShape(value: unknown, path: string) {
+  const change = requireRecord(value, path, "Wire tie change");
+  switch (change.type) {
+    case "create": {
+      const tie = requireRecord(change.tie, joinPath(path, "tie"), "Wire tie");
+      requireNonEmptyString(tie.id, joinPath(joinPath(path, "tie"), "id"), "Wire tie id");
+      requireStringArray(tie.edgeIds, joinPath(joinPath(path, "tie"), "edgeIds"), "Wire tie edges");
+      requireFiniteNumber(tie.x, joinPath(joinPath(path, "tie"), "x"), "Wire tie x");
+      requireFiniteNumber(tie.y, joinPath(joinPath(path, "tie"), "y"), "Wire tie y");
+      return;
+    }
+    case "extend":
+      requireNonEmptyString(change.tieId, joinPath(path, "tieId"), "Wire tie id");
+      requireStringArray(change.edgeIds, joinPath(path, "edgeIds"), "Wire tie edges");
+      return;
+    case "move":
+      requireNonEmptyString(change.tieId, joinPath(path, "tieId"), "Wire tie id");
+      requireFiniteNumber(change.x, joinPath(path, "x"), "Wire tie x");
+      requireFiniteNumber(change.y, joinPath(path, "y"), "Wire tie y");
+      return;
+    case "remove":
+      requireStringArray(change.tieIds, joinPath(path, "tieIds"), "Wire tie ids");
+      return;
+    case "untie":
+      requireStringArray(change.edgeIds, joinPath(path, "edgeIds"), "Untied edges");
+      return;
+    default:
+      throwParseIssue(joinPath(path, "type"), "Unsupported wire tie change type.");
   }
 }
 

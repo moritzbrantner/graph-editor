@@ -21,6 +21,8 @@ import {
   type GraphEditorSelectionMode,
   type GraphEditorSelectionState,
   type GraphEditorSpatialIndex,
+  type GraphEditorWireTie,
+  type GraphEditorWireTieChange,
 } from "../../core";
 import {
   getGraphNodePortCenterOffset,
@@ -116,6 +118,24 @@ type GraphCanvasProps = Omit<React.ComponentProps<"div">, "onChange"> & {
   nodes: GraphCanvasNodeData[];
   edges: GraphCanvasEdge[];
   groups?: GraphCanvasGroup[];
+  /**
+   * Wire ties (#83): visual bundles that route their member Edges through a movable point in
+   * graph coordinates. They are layout metadata only; members stay independent Edges. Members
+   * that are hidden or not in `edges` are ignored.
+   */
+  wireTies?: GraphEditorWireTie[];
+  /**
+   * Receives the next ties and the one change behind them when the user creates, moves, extends,
+   * removes or unties. Without it ties render read-only and no tie gesture starts.
+   */
+  onWireTiesChange?: (wireTies: GraphEditorWireTie[], change: GraphEditorWireTieChange) => void;
+  /**
+   * Tie tool (controlled): while true, a drag on the empty surface draws a tie stroke across
+   * Edges instead of panning, including on touch. Alt+drag draws a stroke without the tool.
+   */
+  wireTieMode?: boolean;
+  /** Called with false when a stroke completes or is cancelled, so a host toggle resets. */
+  onWireTieModeChange?: (enabled: boolean) => void;
   onNodesChange?: (nodes: GraphCanvasNodeData[]) => void;
   onNodesChangeEnd?: (nodes: GraphCanvasNodeData[]) => void;
   onEdgesChange?: (edges: GraphCanvasEdge[]) => void;
@@ -1163,6 +1183,8 @@ function isGraphCanvasInteractiveTarget(target: EventTarget) {
           "[data-slot='workflow-node-port']",
           "[data-slot='workflow-node-minimize']",
           "[data-slot='workflow-node-menu-trigger']",
+          "[data-slot='workflow-builder-wire-tie']",
+          "[data-slot='workflow-builder-wire-tie-remove']",
         ].join(", "),
       ),
     )

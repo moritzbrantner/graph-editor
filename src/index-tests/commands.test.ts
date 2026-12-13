@@ -184,6 +184,12 @@ describe("@moritzbrantner/graph-editor", () => {
       "ungroup-selection": () => {
         calls.push("ungroup-selection");
       },
+      "tie-edges": () => {
+        calls.push("tie-edges");
+      },
+      "untie-edges": () => {
+        calls.push("untie-edges");
+      },
     };
     const commands = createGraphEditorCommands({
       actions,
@@ -208,6 +214,23 @@ describe("@moritzbrantner/graph-editor", () => {
       }),
     ).toBe("duplicate");
     expect(commands.find((command) => command.id === "redo")?.disabled).toBe(true);
+    // Wire-tie commands need selected connections, and untie needs a tied one (#83).
+    expect(commands.find((command) => command.id === "tie-edges")?.disabled).toBe(true);
+    expect(commands.find((command) => command.id === "untie-edges")?.disabled).toBe(true);
+    const edgeCommands = createGraphEditorCommands({
+      actions,
+      context: {
+        document: {
+          nodes: [],
+          edges: [],
+          wireTies: [{ id: "tie", edgeIds: ["edge-1"], x: 0, y: 0 }],
+        },
+        selection: { nodeIds: [], edgeIds: ["edge-1", "edge-2"] },
+        readOnly: false,
+      },
+    });
+    expect(edgeCommands.find((command) => command.id === "tie-edges")?.disabled).toBe(false);
+    expect(edgeCommands.find((command) => command.id === "untie-edges")?.disabled).toBe(false);
     await commands
       .find((command) => command.id === "duplicate")
       ?.run?.({

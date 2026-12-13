@@ -14,3 +14,4 @@ export * from "./core/spatial-index";
 export * from "./core/spatial-queries";
 export * from "./core/types";
 export * from "./core/validation";
+export * from "./core/wire-ties";

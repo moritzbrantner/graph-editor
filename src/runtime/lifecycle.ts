@@ -153,6 +153,12 @@ export function resetGraphEditorRuntime<
   options: {
     selection?: GraphEditorSelectionState | null;
     markSaved?: boolean;
+    /**
+     * Keeps the undo/redo stacks instead of clearing them. For restoring the document a live
+     * gesture started from (for example after unrecorded drag frames) so the gesture can then be
+     * recorded as one operation on top of the existing history.
+     */
+    preserveOperationHistory?: boolean;
   } = {},
 ): GraphEditorRuntimeState<TNodeData, TEdgeData, TPortType> {
   const runtimeOptions = getGraphEditorRuntimeStateOptions(state);
@@ -171,7 +177,7 @@ export function resetGraphEditorRuntime<
   return withGraphEditorRuntimeState(
     replaceEditorOperationRuntimeCoreState(state, runtime, {
       clearIssues: true,
-      clearOperationHistory: true,
+      clearOperationHistory: options.preserveOperationHistory !== true,
     }),
     runtimeOptions,
   );

@@ -1,8 +1,7 @@
 "use client";
 
-import * as React from "react";
-
 import { cn } from "@moritzbrantner/ui";
+import * as React from "react";
 
 import {
   clearGraphEditorSelection,
@@ -16,7 +15,17 @@ import {
   type GraphEditorSelectionItem,
   type GraphEditorSelectionMode,
   type GraphEditorSelectionState,
+  applyGraphEditorWireTieChange,
+  createGraphEditorWireTieId,
+  type GraphEditorWireTie,
+  type GraphEditorWireTieChange,
 } from "../../../core";
+import {
+  getGraphNodeSize,
+  isGraphNodeContentTarget,
+  isGraphNodeDragTarget,
+  type GraphNodeConnectionTargets,
+} from "../../nodes";
 import {
   describeGraphCanvasConnectionRejection,
   getGraphCanvasConnectionTargets,
@@ -59,16 +68,16 @@ import {
   type MarqueeState,
 } from "../index-core";
 import {
-  getGraphNodeSize,
-  isGraphNodeContentTarget,
-  isGraphNodeDragTarget,
-  type GraphNodeConnectionTargets,
-} from "../../nodes";
+  createGraphCanvasInteractionController,
+  getGraphCanvasConnectionDragStructure,
+  getGraphCanvasInteractionPinnedEdgeIds,
+  getGraphCanvasInteractionPinnedNodeIds,
+  graphCanvasConnectionDragStructuresEqual,
+} from "../interaction-controller";
 import {
   boundsIntersect,
   createGraphCanvasEdgeIndexTracker,
   createGraphCanvasNodeIndexTracker,
-  getGraphCanvasEdgeCurveBounds,
   getGraphCanvasVisibleGraphBounds,
   planGraphCanvasEdgeRender,
   planGraphCanvasNodeRender,
@@ -76,12 +85,16 @@ import {
   shouldGraphCanvasCullNodes,
 } from "../render-plan";
 import {
-  createGraphCanvasInteractionController,
-  getGraphCanvasConnectionDragStructure,
-  getGraphCanvasInteractionPinnedEdgeIds,
-  getGraphCanvasInteractionPinnedNodeIds,
-  graphCanvasConnectionDragStructuresEqual,
-} from "../interaction-controller";
+  getGraphCanvasCubicsPath,
+  getGraphCanvasEdgeCubics,
+  getGraphCanvasRoutedEdgeCurveBounds,
+  getGraphCanvasWireTieBounds,
+  getGraphCanvasWireTieRoutes,
+  graphCanvasWireTieDragThreshold,
+  planGraphCanvasWireTieFromStroke,
+  type GraphCanvasCubic,
+  type GraphCanvasWireTieRoute,
+} from "../wire-ties";
 import { GraphCanvasEdgeHandle } from "./GraphCanvasEdgeHandle";
 import {
   GraphCanvasConnectionPreview,
@@ -93,8 +106,38 @@ import {
 import { GraphCanvasMiniMap } from "./GraphCanvasMiniMap";
 import { GraphCanvasNode } from "./GraphCanvasNode";
 import { GraphCanvasToolbar } from "./GraphCanvasToolbar";
+import {
+  GraphCanvasWireTieHandle,
+  GraphCanvasWireTieReveal,
+  GraphCanvasWireTieStrokePreview,
+} from "./GraphCanvasWireTies";
 
 const noGroupBounds: ReturnType<typeof getGraphEditorGroupBounds> = [];
+const noWireTies: GraphEditorWireTie[] = [];
+const noEdgeIds: readonly string[] = [];
+
+type GraphCanvasEdgeGeometry = {
+  line: { path: string };
+  sourcePoint: GraphCanvasPoint;
+  targetPoint: GraphCanvasPoint;
+  cubics: GraphCanvasCubic[];
+  route?: GraphCanvasWireTieRoute;
+};
+
+function getGraphCanvasEdgeGeometry(
+  sourcePoint: GraphCanvasPoint,
+  targetPoint: GraphCanvasPoint,
+  route: GraphCanvasWireTieRoute | undefined,
+): GraphCanvasEdgeGeometry {
+  const cubics = getGraphCanvasEdgeCubics(sourcePoint, targetPoint, route?.point);
+  return {
+    line: { path: getGraphCanvasCubicsPath(cubics) },
+    sourcePoint,
+    targetPoint,
+    cubics,
+    ...(route ? { route } : {}),
+  };
+}
 const useIsomorphicLayoutEffect =
   typeof window === "undefined" ? React.useEffect : React.useLayoutEffect;
 
@@ -113,6 +156,10 @@ export function GraphCanvas({
   nodes,
   edges,
   groups = [],
+  wireTies,
+  onWireTiesChange,
+  wireTieMode = false,
+  onWireTieModeChange,
   onNodesChange,
   onNodesChangeEnd,
   onEdgesChange,
@@ -207,6 +254,11 @@ export function GraphCanvas({
     rejection: GraphCanvasConnectionRejection;
   } | null>(null);
   const connectionRejectionIdRef = React.useRef(0);
+  // The outcome of the last tie stroke, announced politely (#83).
+  const [wireTieStatus, setWireTieStatus] = React.useState<{ id: number; message: string } | null>(
+    null,
+  );
+  const wireTieStatusIdRef = React.useRef(0);
   const clearConnectionRejection = React.useCallback(() => setConnectionRejection(null), []);
   // Diagnostics sink; read through a ref so passing one never re-runs memos.
   const workRef = React.useRef(workCounters);
@@ -297,11 +349,15 @@ export function GraphCanvas({
     "nodeDrag",
     (current) => current.getState().nodeDrag,
   );
-  const { focusedNodeId, keyboardTargetNodeId, hoveredEdgeId } = useGraphCanvasInteractionSelector(
+  const { focusedNodeId, keyboardTargetNodeId, hoveredEdgeId, focusedEdgeId } =
+    useGraphCanvasInteractionSelector(interaction, "pins", (current) => current.getState().pins);
+  // A tie move previews its position every pointer move; the stroke preview renders on its own.
+  const wireTieDrag = useGraphCanvasInteractionSelector(
     interaction,
-    "pins",
-    (current) => current.getState().pins,
+    "wireTie",
+    (current) => current.getState().wireTie.drag,
   );
+  const canEditWireTies = !readOnly && Boolean(onWireTiesChange);
   const pendingConnection = useGraphCanvasInteractionSelector(
     interaction,
     "connection",
@@ -343,6 +399,41 @@ export function GraphCanvas({
     }
     return { visibleEdges: visible, visibleEdgeIds: ids };
   }, [edges, hiddenEdgeIdSet]);
+  // Wire ties (#83): committed slot routes for every live member, and the dragged tie's preview.
+  const committedWireTies = wireTies ?? noWireTies;
+  const tieRoutes = React.useMemo(
+    () => getGraphCanvasWireTieRoutes(committedWireTies, visibleEdgeIds),
+    [committedWireTies, visibleEdgeIds],
+  );
+  const draggedTieId = wireTieDrag?.tieId ?? null;
+  const draggedTieMemberIds = React.useMemo(
+    () =>
+      draggedTieId
+        ? (committedWireTies.find((tie) => tie.id === draggedTieId)?.edgeIds ?? noEdgeIds)
+        : noEdgeIds,
+    [committedWireTies, draggedTieId],
+  );
+  const draggedTiePosition = wireTieDrag?.moved ? wireTieDrag.position : null;
+  const draggedTieRoutes = React.useMemo(() => {
+    if (!draggedTieId || !draggedTiePosition) {
+      return null;
+    }
+    const tie = committedWireTies.find((candidate) => candidate.id === draggedTieId);
+    return tie
+      ? getGraphCanvasWireTieRoutes(
+          [{ ...tie, x: draggedTiePosition.x, y: draggedTiePosition.y }],
+          visibleEdgeIds,
+        )
+      : null;
+    // The position object changes per move; its coordinates are what matter.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    committedWireTies,
+    draggedTieId,
+    draggedTiePosition?.x,
+    draggedTiePosition?.y,
+    visibleEdgeIds,
+  ]);
   const nodeById = React.useMemo(() => {
     if (workRef.current) workRef.current.nodeScans += 1;
     return new Map(nodes.map((node) => [node.id, node] as const));
@@ -488,13 +579,16 @@ export function GraphCanvas({
 
   const nodeByIdRef = React.useRef(nodeById);
   nodeByIdRef.current = nodeById;
+  const tieRoutesRef = React.useRef(tieRoutes);
+  tieRoutesRef.current = tieRoutes;
   // Edge relevance comes from computed port geometry of the authoritative node positions, never
-  // from DOM measurements, so culled nodes and unmeasured surfaces give the same answer.
+  // from DOM measurements, so culled nodes and unmeasured surfaces give the same answer. A tied
+  // edge's bounds include its tie slot, so a tie crossing the viewport keeps its members.
   const edgeIndexTracker = React.useMemo(
     () =>
       cullingEligible
         ? createGraphCanvasEdgeIndexTracker((edge) =>
-            getGraphCanvasEdgeCurveBounds(
+            getGraphCanvasRoutedEdgeCurveBounds(
               getWorkflowEdgeEndpointPoint(
                 nodeByIdRef.current,
                 edge,
@@ -509,19 +603,25 @@ export function GraphCanvas({
                 undefined,
                 layoutOptions,
               ),
+              tieRoutesRef.current.get(edge.id)?.point,
             ),
           )
         : null,
     [cullingEligible, layoutOptions],
   );
   const edgeIndex = React.useMemo(
-    () => edgeIndexTracker?.sync(visibleEdges, nodes, workRef.current) ?? null,
-    [edgeIndexTracker, nodes, visibleEdges],
+    () => edgeIndexTracker?.sync(visibleEdges, nodes, workRef.current, tieRoutes) ?? null,
+    [edgeIndexTracker, nodes, tieRoutes, visibleEdges],
   );
   const pinnedEdgeIds = React.useMemo(
     () =>
-      getGraphCanvasInteractionPinnedEdgeIds(currentSelectedEdgeIds, hoveredEdgeId, connectionDrag),
-    [connectionDrag, currentSelectedEdgeIds, hoveredEdgeId],
+      getGraphCanvasInteractionPinnedEdgeIds(
+        currentSelectedEdgeIds,
+        hoveredEdgeId,
+        connectionDrag,
+        focusedEdgeId ? [focusedEdgeId, ...draggedTieMemberIds] : draggedTieMemberIds,
+      ),
+    [connectionDrag, currentSelectedEdgeIds, draggedTieMemberIds, focusedEdgeId, hoveredEdgeId],
   );
   const edgeRenderPlan = React.useMemo(() => {
     const plan = planGraphCanvasEdgeRender({
@@ -551,26 +651,73 @@ export function GraphCanvas({
     return new Map(
       renderedEdges.map((edge) => [
         edge.id,
-        {
-          line: getWorkflowEdgeLine(nodeById, edge, portPoints, layoutOptions),
-          sourcePoint: getWorkflowEdgeEndpointPoint(
-            nodeById,
-            edge,
-            "source",
-            portPoints,
-            layoutOptions,
-          ),
-          targetPoint: getWorkflowEdgeEndpointPoint(
-            nodeById,
-            edge,
-            "target",
-            portPoints,
-            layoutOptions,
-          ),
-        },
+        getGraphCanvasEdgeGeometry(
+          getWorkflowEdgeEndpointPoint(nodeById, edge, "source", portPoints, layoutOptions),
+          getWorkflowEdgeEndpointPoint(nodeById, edge, "target", portPoints, layoutOptions),
+          tieRoutes.get(edge.id),
+        ),
       ]),
     );
-  }, [layoutOptions, nodeById, portPoints, renderedEdges]);
+  }, [layoutOptions, nodeById, portPoints, renderedEdges, tieRoutes]);
+  // While a tie moves, only its members' paths are regenerated per pointer move.
+  const draggedEdgeGeometry = React.useMemo(() => {
+    if (!draggedTieRoutes) {
+      return null;
+    }
+    const geometry = new Map<string, GraphCanvasEdgeGeometry>();
+    for (const [edgeId, route] of draggedTieRoutes) {
+      const base = edgeGeometry.get(edgeId);
+      if (base) {
+        geometry.set(edgeId, getGraphCanvasEdgeGeometry(base.sourcePoint, base.targetPoint, route));
+      }
+    }
+    if (workRef.current) workRef.current.edgeGeometry += geometry.size;
+    return geometry;
+  }, [draggedTieRoutes, edgeGeometry]);
+  const getEdgeGeometry = (edgeId: string) =>
+    draggedEdgeGeometry?.get(edgeId) ?? edgeGeometry.get(edgeId);
+  const getEdgeRoute = (edgeId: string) => draggedTieRoutes?.get(edgeId) ?? tieRoutes.get(edgeId);
+  // Tied edges by id, for tie labels and the reveal; built only when the document has ties.
+  const tiedEdgeById = React.useMemo(() => {
+    const byId = new Map<string, GraphCanvasEdge>();
+    if (tieRoutes.size === 0) {
+      return byId;
+    }
+    if (workRef.current) workRef.current.edgeScans += 1;
+    for (const edge of visibleEdges) {
+      if (tieRoutes.has(edge.id)) {
+        byId.set(edge.id, edge);
+      }
+    }
+    return byId;
+  }, [tieRoutes, visibleEdges]);
+  // Ties render like nodes: those whose handle meets the culling bounds, plus the dragged tie.
+  const renderedWireTies = React.useMemo(() => {
+    if (committedWireTies.length === 0) {
+      return [];
+    }
+    const queryBounds = renderPlan.queryBounds;
+    return committedWireTies.flatMap((tie) => {
+      const memberIds = tie.edgeIds.filter((edgeId) => tieRoutes.get(edgeId)?.tieId === tie.id);
+      if (memberIds.length === 0) {
+        return [];
+      }
+      if (
+        queryBounds &&
+        tie.id !== draggedTieId &&
+        !boundsIntersect(getGraphCanvasWireTieBounds(tie, memberIds.length), queryBounds)
+      ) {
+        return [];
+      }
+      return [{ tie, memberIds }];
+    });
+  }, [committedWireTies, draggedTieId, renderPlan.queryBounds, tieRoutes]);
+  // A tied edge that is hovered, focused or selected shows its whole route and both ports, so a
+  // tidy bundle never hides which ports an edge connects.
+  const revealedEdgeId = [hoveredEdgeId, focusedEdgeId, currentSelectedEdgeId].find(
+    (edgeId): edgeId is string => Boolean(edgeId && tieRoutes.has(edgeId)),
+  );
+  const revealedEdge = revealedEdgeId ? tiedEdgeById.get(revealedEdgeId) : undefined;
   useIsomorphicLayoutEffect(() => {
     if (!cullingEligible) {
       return;
@@ -936,6 +1083,87 @@ export function GraphCanvas({
     interaction.endNodeDrag(nodes);
   };
 
+  /** Reports one wire-tie change; returns false when ties are read-only or nothing changes. */
+  const commitWireTieChange = (change: GraphEditorWireTieChange) => {
+    if (!onWireTiesChange || readOnly) {
+      return false;
+    }
+    if (workRef.current) workRef.current.edgeScans += 1;
+    const nextWireTies = applyGraphEditorWireTieChange(
+      committedWireTies,
+      change,
+      new Set(edges.map((edge) => edge.id)),
+    );
+    if (nextWireTies === committedWireTies) {
+      return false;
+    }
+    onWireTiesChange(nextWireTies, change);
+    return true;
+  };
+
+  const announceWireTie = (message: string) => {
+    wireTieStatusIdRef.current += 1;
+    setWireTieStatus({ id: wireTieStatusIdRef.current, message });
+  };
+
+  /** Ends a tie move: a press that moved commits one move, a tap only focuses the tie. */
+  const finishWireTieDrag = () => {
+    const drag = interaction.endWireTieDrag();
+    if (
+      !drag ||
+      !drag.moved ||
+      (drag.position.x === drag.origin.x && drag.position.y === drag.origin.y)
+    ) {
+      return;
+    }
+    commitWireTieChange({
+      type: "move",
+      tieId: drag.tieId,
+      x: drag.position.x,
+      y: drag.position.y,
+    });
+  };
+
+  const getWireTieStrokeCandidates = () =>
+    renderedEdges.flatMap((edge) => {
+      const geometry = getEdgeGeometry(edge.id);
+      return geometry ? [{ id: edge.id, cubics: geometry.cubics }] : [];
+    });
+
+  /** Ends a tie stroke: `commit` ties the crossed edges, otherwise the preview is discarded. */
+  const finishWireTieStroke = (commit: boolean) => {
+    const stroke = interaction.endWireTieStroke();
+    if (!stroke) {
+      return;
+    }
+    if (wireTieMode) {
+      onWireTieModeChange?.(false);
+    }
+    if (!commit) {
+      return;
+    }
+    const plan = planGraphCanvasWireTieFromStroke(stroke, getWireTieStrokeCandidates());
+    if (!plan) {
+      announceWireTie("Draw across connections to tie them.");
+      return;
+    }
+    if (
+      commitWireTieChange({
+        type: "create",
+        tie: {
+          id: createGraphEditorWireTieId(committedWireTies),
+          edgeIds: plan.edgeIds,
+          x: plan.position.x,
+          y: plan.position.y,
+        },
+      })
+    ) {
+      announceWireTie(
+        `Tied ${plan.edgeIds.length} ${plan.edgeIds.length === 1 ? "connection" : "connections"}.`,
+      );
+    }
+  };
+
   const getConnectionDragCandidate = (
     event: React.PointerEvent<HTMLElement> | React.MouseEvent<HTMLElement>,
     drag: GraphCanvasConnectionDrag,
@@ -972,8 +1200,24 @@ export function GraphCanvas({
     }
     // Event-time reads: surface gestures and connection drags are not rendered by this component,
     // so their latest state comes from the controller rather than from the last render.
-    const { surfaceGesture, connection, nodeDrag: dragState } = interaction.getState();
+    const { surfaceGesture, connection, nodeDrag: dragState, wireTie } = interaction.getState();
     const eventZoom = interaction.getViewport().zoom;
+
+    if (wireTie.stroke) {
+      interaction.updateWireTieStroke(
+        getGraphCanvasPointerPoint(event, viewportRef.current, eventZoom),
+      );
+      return;
+    }
+
+    if (wireTie.drag) {
+      interaction.updateWireTieDrag(
+        getWorkflowPointer(event),
+        eventZoom,
+        graphCanvasWireTieDragThreshold,
+      );
+      return;
+    }
 
     if (surfaceGesture.marquee) {
       interaction.updateMarquee(getGraphCanvasPointerPoint(event, viewportRef.current, eventZoom));
@@ -1128,12 +1372,14 @@ export function GraphCanvas({
         excludeNodeIds: hiddenNodeIdSet,
         items: getGraphCanvasMarqueeEdgeAndGroupItems(visibleEdges, groupBounds, (edge) => {
           const geometry = edgeGeometry.get(edge.id);
-          return geometry
+          const waypoint = tieRoutes.get(edge.id)?.point;
+          const endpoints = geometry
             ? [geometry.sourcePoint, geometry.targetPoint]
             : [
                 getWorkflowEdgeEndpointPoint(nodeById, edge, "source", portPoints, layoutOptions),
                 getWorkflowEdgeEndpointPoint(nodeById, edge, "target", portPoints, layoutOptions),
               ];
+          return waypoint ? [...endpoints, waypoint] : endpoints;
         }),
       },
     );
@@ -1154,6 +1400,17 @@ export function GraphCanvas({
       (event.button !== 0 && event.button !== undefined) ||
       isGraphCanvasInteractiveTarget(event.target)
     ) {
+      return;
+    }
+
+    // The tie tool (or Alt) turns the press into a tie stroke instead of a pan or marquee.
+    if (canEditWireTies && (wireTieMode || event.altKey)) {
+      // No text selection while drawing, and the canvas takes focus so Escape reaches it.
+      event.preventDefault();
+      surfaceRef.current?.focus({ preventScroll: true });
+      interaction.beginWireTieStroke(
+        getGraphCanvasPointerPoint(event, viewportRef.current, interaction.getViewport().zoom),
+      );
       return;
     }
 
@@ -1180,7 +1437,9 @@ export function GraphCanvas({
     }
   };
 
-  const finishSurfaceGesture = () => {
+  /** Ends surface gestures; a tie stroke commits only on release (`commitStroke`). */
+  const finishSurfaceGesture = (commitStroke = false) => {
+    finishWireTieStroke(commitStroke);
     const marquee = interaction.endSurfaceGesture();
     if (marquee) {
       commitMarqueeSelection(marquee);
@@ -1406,6 +1665,9 @@ export function GraphCanvas({
         onConnectionCancel?.();
       }
       interaction.cancelGestures();
+      if (wireTieMode) {
+        onWireTieModeChange?.(false);
+      }
       clearConnectionRejection();
       commitSelectionState(clearGraphEditorSelection());
       return;
@@ -1597,22 +1859,30 @@ export function GraphCanvas({
           edgeRenderPlan.culling ? edgeRenderPlan.stats.edgesConsidered : undefined
         }
         tabIndex={0}
-        className="relative overflow-auto rounded-md border bg-muted/20"
+        data-wire-tie-mode={canEditWireTies && wireTieMode ? "true" : undefined}
+        className={cn(
+          "relative overflow-auto rounded-md border bg-muted/20",
+          // The tie tool takes touch drags on the surface instead of native scrolling.
+          canEditWireTies && wireTieMode && "cursor-crosshair touch-none select-none",
+        )}
         style={{ height: typeof surfaceHeight === "number" ? `${surfaceHeight}px` : surfaceHeight }}
         onPointerDown={handleSurfacePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={(event) => {
           completeConnectionDragFromPointer(event);
           finishNodeDrag();
-          finishSurfaceGesture();
+          finishWireTieDrag();
+          finishSurfaceGesture(true);
         }}
         onPointerLeave={() => {
           finishNodeDrag();
+          finishWireTieDrag();
           finishSurfaceGesture();
         }}
         // A touch the browser takes over (scroll, pinch) ends the gesture like a release.
         onPointerCancel={() => {
           finishNodeDrag();
+          finishWireTieDrag();
           finishSurfaceGesture();
         }}
         onWheel={handleWheel}
@@ -1634,10 +1904,12 @@ export function GraphCanvas({
         onMouseUp={(event) => {
           completeConnectionDragFromPointer(event);
           finishNodeDrag();
-          finishSurfaceGesture();
+          finishWireTieDrag();
+          finishSurfaceGesture(true);
         }}
         onMouseLeave={() => {
           finishNodeDrag();
+          finishWireTieDrag();
           finishSurfaceGesture();
         }}
       >
@@ -1663,6 +1935,17 @@ export function GraphCanvas({
                 {connectionRejection.rejection.message}
               </p>
             ) : null}
+          </div>
+        ) : null}
+        {onWireTiesChange ? (
+          <div
+            data-slot="workflow-builder-wire-tie-status"
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+            className="sr-only"
+          >
+            {wireTieStatus ? <span key={wireTieStatus.id}>{wireTieStatus.message}</span> : null}
           </div>
         ) : null}
         <GraphCanvasViewportLayer
@@ -1758,9 +2041,16 @@ export function GraphCanvas({
             className="pointer-events-none absolute inset-0 size-full overflow-visible"
           >
             {renderedEdges.map((edge) => {
-              const geometry = edgeGeometry.get(edge.id);
+              const geometry = getEdgeGeometry(edge.id);
               const line =
                 geometry?.line ?? getWorkflowEdgeLine(nodeById, edge, portPoints, layoutOptions);
+              const route = geometry?.route;
+              // Other members of the revealed edge's tie step back so its route stands out.
+              const dimmed =
+                route !== undefined &&
+                revealedEdgeId !== undefined &&
+                revealedEdgeId !== edge.id &&
+                getEdgeRoute(revealedEdgeId)?.tieId === route.tieId;
               const selected = edge.id === currentSelectedEdgeId;
               const showEndpointHandles = !readOnly && (selected || edge.id === hoveredEdgeId);
               const edgeStroke = getGraphCanvasEdgeStatusColor(edge.status) ?? edge.color;
@@ -1778,9 +2068,14 @@ export function GraphCanvas({
                 >
                   <path
                     data-slot="workflow-builder-edge-hit"
+                    data-edge-id={edge.id}
+                    data-wire-tie-id={route?.tieId}
                     role="button"
                     tabIndex={0}
                     aria-label={`Connection ${edge.id}`}
+                    aria-description={
+                      route ? describeTiedEdge(edge, route.tieId, nodeById) : undefined
+                    }
                     d={line.path}
                     className="pointer-events-auto cursor-pointer fill-none stroke-transparent"
                     strokeWidth={16}
@@ -1791,10 +2086,13 @@ export function GraphCanvas({
                         removeEdge(edge, "edge-double-click");
                       }
                     }}
+                    onFocus={() => interaction.setFocusedEdge(edge.id)}
+                    onBlur={() => interaction.clearFocusedEdge(edge.id)}
                     onKeyDown={(event) => {
                       if (event.key === "Enter" || event.key === " ") {
                         event.preventDefault();
-                        selectEdge(edge);
+                        // Shift/Ctrl+Enter extend or toggle, so edges multi-select by keyboard.
+                        selectEdge(edge, getSelectionModeFromEvent(event));
                       }
                     }}
                   />
@@ -1802,6 +2100,8 @@ export function GraphCanvas({
                     data-slot="workflow-builder-edge"
                     data-status={edge.status}
                     data-selected={selected ? "true" : undefined}
+                    data-wire-tie-id={route?.tieId}
+                    data-dimmed={dimmed ? "true" : undefined}
                     d={line.path}
                     className={cn(
                       "fill-none stroke-border",
@@ -1809,6 +2109,7 @@ export function GraphCanvas({
                       edge.status === "error" && "stroke-destructive",
                       edge.status === "success" && "stroke-emerald-500",
                       edge.status === "running" && "stroke-blue-500",
+                      dimmed && "opacity-40",
                     )}
                     strokeWidth={selected ? 3 : 2}
                     stroke={edgeStroke}
@@ -1868,6 +2169,15 @@ export function GraphCanvas({
               portPoints={portPoints}
               layoutOptions={layoutOptions}
             />
+            {canEditWireTies ? (
+              <GraphCanvasWireTieStrokePreview
+                controller={interaction}
+                getCrossingCount={(stroke) =>
+                  planGraphCanvasWireTieFromStroke(stroke, getWireTieStrokeCandidates())?.edgeIds
+                    .length ?? 0
+                }
+              />
+            ) : null}
           </svg>
           {renderedNodes.map((node) => (
             <GraphCanvasNode
@@ -1903,6 +2213,54 @@ export function GraphCanvas({
               onNodePointerDown={handleNodePointerDown}
             />
           ))}
+          {renderedWireTies.map(({ tie, memberIds }) => {
+            const position =
+              tie.id === draggedTieId && draggedTiePosition ? draggedTiePosition : tie;
+            return (
+              <GraphCanvasWireTieHandle
+                key={tie.id}
+                tieId={tie.id}
+                x={position.x}
+                y={position.y}
+                memberCount={memberIds.length}
+                memberLabels={memberIds.map((edgeId) => {
+                  const edge = tiedEdgeById.get(edgeId);
+                  return edge ? describeEdgeEndpoints(edge, nodeById) : edgeId;
+                })}
+                dragging={tie.id === draggedTieId && draggedTiePosition !== null}
+                editable={canEditWireTies}
+                zIndex={nodeLayerIndex.size + 2}
+                onPointerDown={(event) => {
+                  event.stopPropagation();
+                  event.currentTarget.focus({ preventScroll: true });
+                  if (!canEditWireTies || (event.button !== 0 && event.button !== undefined)) {
+                    return;
+                  }
+                  interaction.beginWireTieDrag(tie.id, getWorkflowPointer(event), {
+                    x: tie.x,
+                    y: tie.y,
+                  });
+                }}
+                onMove={(dx, dy) =>
+                  commitWireTieChange({ type: "move", tieId: tie.id, x: tie.x + dx, y: tie.y + dy })
+                }
+                onRemove={() => {
+                  if (commitWireTieChange({ type: "remove", tieIds: [tie.id] })) {
+                    announceWireTie("Removed wire tie; its connections are unchanged.");
+                    surfaceRef.current?.focus({ preventScroll: true });
+                  }
+                }}
+              />
+            );
+          })}
+          {revealedEdge ? (
+            <GraphCanvasWireTieReveal
+              edge={revealedEdge}
+              geometry={getEdgeGeometry(revealedEdge.id)}
+              nodeById={nodeById}
+              zIndex={nodeLayerIndex.size + 3}
+            />
+          ) : null}
           <GraphCanvasMarqueeOverlay controller={interaction} zIndex={nodeLayerIndex.size + 2} />
           <GraphCanvasConnectionRejectionHint
             controller={interaction}
@@ -1943,14 +2301,15 @@ const graphCanvasNoConnectionTargets: ReadonlyMap<string, GraphNodeConnectionTar
 function getGraphCanvasMarqueeEdgeAndGroupItems(
   visibleEdges: readonly GraphCanvasEdge[],
   groupBounds: ReturnType<typeof getGraphEditorGroupBounds>,
-  getEndpoints: (edge: GraphCanvasEdge) => [GraphCanvasPoint, GraphCanvasPoint],
+  /** The edge's endpoints, plus its tie slot when it is tied. */
+  getPoints: (edge: GraphCanvasEdge) => readonly GraphCanvasPoint[],
 ) {
   const edgeItems = visibleEdges.map((edge) => {
-    const [sourcePoint, targetPoint] = getEndpoints(edge);
-    const minX = Math.min(sourcePoint.x, targetPoint.x);
-    const minY = Math.min(sourcePoint.y, targetPoint.y);
-    const maxX = Math.max(sourcePoint.x, targetPoint.x);
-    const maxY = Math.max(sourcePoint.y, targetPoint.y);
+    const points = getPoints(edge);
+    const minX = Math.min(...points.map((point) => point.x));
+    const minY = Math.min(...points.map((point) => point.y));
+    const maxX = Math.max(...points.map((point) => point.x));
+    const maxY = Math.max(...points.map((point) => point.y));
     return {
       type: "edge" as const,
       id: edge.id,
@@ -1965,6 +2324,36 @@ function getGraphCanvasMarqueeEdgeAndGroupItems(
       bounds: group.bounds,
     })),
   ];
+}
+
+/** "Node · Port" for one endpoint, falling back to ids for unknown nodes or ports. */
+function describeGraphCanvasEndpoint(
+  nodeById: ReadonlyMap<string, GraphCanvasNodeData>,
+  nodeId: string,
+  portId: string,
+  direction: "input" | "output",
+) {
+  const node = nodeById.get(nodeId);
+  const ports = direction === "input" ? node?.inputs : node?.outputs;
+  const port = ports?.find((candidate) => candidate.id === portId);
+  return `${node?.label || nodeId} · ${port?.label || portId}`;
+}
+
+/** "Source · port → Target · port" for an edge. */
+function describeEdgeEndpoints(
+  edge: GraphCanvasEdge,
+  nodeById: ReadonlyMap<string, GraphCanvasNodeData>,
+) {
+  return `${describeGraphCanvasEndpoint(nodeById, edge.sourceNodeId, edge.sourcePortId, "output")} → ${describeGraphCanvasEndpoint(nodeById, edge.targetNodeId, edge.targetPortId, "input")}`;
+}
+
+/** Accessible description of a tied edge: its full endpoints and the tie routing it. */
+function describeTiedEdge(
+  edge: GraphCanvasEdge,
+  tieId: string,
+  nodeById: ReadonlyMap<string, GraphCanvasNodeData>,
+) {
+  return `${describeEdgeEndpoints(edge, nodeById)}, routed through wire tie ${tieId}`;
 }
 
 /** The connection a drag would make if dropped on `nodeId`/`portId`. */

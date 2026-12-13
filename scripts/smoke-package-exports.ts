@@ -28,6 +28,8 @@ const modules = [
       "normalizeGraphEditorDocument",
       "resolveGraphEditorHotkeys",
       "validateGraphEditorConnection",
+      "applyGraphEditorWireTieChange",
+      "getGraphCanvasWireTieRoutes",
     ],
   },
   {
@@ -46,6 +48,9 @@ const modules = [
       "queryGraphEditorNodesNearBounds",
       "validateGraphEditorConnection",
       "validateGraphEditorDocument",
+      "applyGraphEditorWireTieChange",
+      "normalizeGraphEditorWireTies",
+      "followGraphEditorWireTiesToNodes",
     ],
   },
   {
@@ -66,6 +71,9 @@ const modules = [
       "GraphWorkbenchContextPad",
       "GraphWorkbenchHotkeySettings",
       "InspectorPanel",
+      "getGraphCanvasWireTieRoutes",
+      "planGraphCanvasWireTieFromStroke",
+      "isGraphCanvasWireTieKeyboardEvent",
     ],
   },
   {
@@ -88,6 +96,7 @@ const modules = [
       "createGraphEditorAddNodeOperation",
       "createGraphEditorReplaceDocumentOperation",
       "createGraphEditorUpdateNodeOperation",
+      "createGraphEditorWireTieOperation",
     ],
   },
   {

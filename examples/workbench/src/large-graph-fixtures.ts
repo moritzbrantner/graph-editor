@@ -1,4 +1,8 @@
-import type { GraphCanvasEdge, GraphCanvasNodeData } from "@moritzbrantner/graph-editor";
+import type {
+  GraphCanvasEdge,
+  GraphCanvasNodeData,
+  GraphEditorWireTie,
+} from "@moritzbrantner/graph-editor";
 
 /** Representative large-graph sizes (nodes/edges) shared by work-counter tests and fixtures. */
 export const largeGraphFixtureSizes = {
@@ -55,4 +59,34 @@ export function createLargeGraphEdges(
     }
   }
   return edges;
+}
+
+/**
+ * Deterministic wire ties over a large graph (#83): tie `t{k}` bundles the downward edges
+ * `d{i}`, `d{i + 1}` and `d{i + 2}` (with `i = k * 7`), placed between the two rows they span.
+ * Ties whose edges do not exist are skipped.
+ */
+export function createLargeGraphWireTies(
+  edges: readonly GraphCanvasEdge[],
+  tieCount: number,
+): GraphEditorWireTie[] {
+  const edgeIds = new Set(edges.map((edge) => edge.id));
+  const ties: GraphEditorWireTie[] = [];
+  for (let tie = 0; ties.length < tieCount; tie += 1) {
+    const first = tie * 7;
+    const memberIds = [first, first + 1, first + 2].map((index) => `d${index}`);
+    if (!edgeIds.has(memberIds[0]!)) {
+      break;
+    }
+    const members = memberIds.filter((edgeId) => edgeIds.has(edgeId));
+    const column = (first + 1) % largeGraphFixtureColumns;
+    const row = Math.floor(first / largeGraphFixtureColumns);
+    ties.push({
+      id: `t${tie}`,
+      edgeIds: members,
+      x: column * largeGraphFixtureSpacing.x + 364,
+      y: row * largeGraphFixtureSpacing.y + 250,
+    });
+  }
+  return ties;
 }

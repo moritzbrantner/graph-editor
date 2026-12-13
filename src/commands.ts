@@ -13,7 +13,12 @@ import {
   type EditorHotkeyMap,
 } from "@moenarch/editor-core/hotkeys";
 
-import type { GraphEditorDocument, GraphEditorSelectionState, GraphEditorViewport } from "./core";
+import {
+  getGraphEditorWireTieByEdgeId,
+  type GraphEditorDocument,
+  type GraphEditorSelectionState,
+  type GraphEditorViewport,
+} from "./core";
 
 export type GraphEditorCommandId =
   | "undo"
@@ -28,7 +33,9 @@ export type GraphEditorCommandId =
   | "export-json"
   | "import-json"
   | "group-selection"
-  | "ungroup-selection";
+  | "ungroup-selection"
+  | "tie-edges"
+  | "untie-edges";
 
 export type GraphEditorCommand = EditorResolvedCommandDefinition<GraphEditorCommandId>;
 
@@ -72,6 +79,8 @@ export const graphEditorCommandShortcuts: EditorHotkeyMap<GraphEditorCommandId> 
   "import-json": [],
   "group-selection": [],
   "ungroup-selection": [],
+  "tie-edges": [],
+  "untie-edges": [],
 };
 
 export function createGraphEditorCommands<
@@ -168,6 +177,13 @@ function createGraphEditorCommandDefinitions<
     command("import-json", options, hotkeys, { canRun: () => true }),
     command("group-selection", options, hotkeys, { canRun: () => nodeSelectionCount > 0 }),
     command("ungroup-selection", options, hotkeys, { canRun: () => selectedGroupCount > 0 }),
+    command("tie-edges", options, hotkeys, { canRun: () => selection.edgeIds.length > 0 }),
+    command("untie-edges", options, hotkeys, {
+      canRun: () => {
+        const tiedEdgeIds = getGraphEditorWireTieByEdgeId(options.context.document.wireTies);
+        return selection.edgeIds.some((edgeId) => tiedEdgeIds.has(edgeId));
+      },
+    }),
   ];
 }
 
@@ -221,4 +237,6 @@ const graphEditorCommandLabels: Record<GraphEditorCommandId, string> = {
   "import-json": "Import JSON",
   "group-selection": "Group selection",
   "ungroup-selection": "Ungroup selection",
+  "tie-edges": "Tie connections",
+  "untie-edges": "Untie connections",
 };

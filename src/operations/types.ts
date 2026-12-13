@@ -9,6 +9,7 @@ import type {
   GraphEditorNode,
   GraphEditorNodeTemplate,
   GraphEditorSelectionState,
+  GraphEditorWireTieChange,
 } from "../core";
 import type { GraphEditorLayoutResult } from "../layout";
 import type { GraphEditorDocumentPatch } from "../patches";
@@ -29,7 +30,8 @@ export type GraphEditorOperationId =
   | "graph.layout"
   | "graph.update-viewport"
   | "graph.replace-document"
-  | "graph.patch";
+  | "graph.patch"
+  | "graph.wire-tie";
 
 export type GraphEditorOperation<
   TNodeData = Record<string, unknown>,
@@ -49,6 +51,7 @@ export type GraphEditorOperation<
       history?: boolean;
       layoutResult?: GraphEditorLayoutResult<TNodeData, TEdgeData, TPortType>;
       patch?: GraphEditorDocumentPatch;
+      wireTieChange?: GraphEditorWireTieChange;
     };
   };
 };

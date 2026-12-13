@@ -367,6 +367,31 @@ export function planGraphCanvasEdgeRender({
   };
 }
 
+/** The part of a wire-tie route that moves an Edge's bounds: the slot point it passes through. */
+export type GraphCanvasEdgeRoute = { point: { x: number; y: number } };
+
+const noEdgeRoutes: ReadonlyMap<string, GraphCanvasEdgeRoute> = new Map();
+
+/** Edges whose route was added, removed, or moved between two route maps. */
+function getChangedRouteEdgeIds(
+  previous: ReadonlyMap<string, GraphCanvasEdgeRoute>,
+  next: ReadonlyMap<string, GraphCanvasEdgeRoute>,
+) {
+  const changed = new Set<string>();
+  for (const [edgeId, route] of next) {
+    const before = previous.get(edgeId);
+    if (!before || before.point.x !== route.point.x || before.point.y !== route.point.y) {
+      changed.add(edgeId);
+    }
+  }
+  for (const edgeId of previous.keys()) {
+    if (!next.has(edgeId)) {
+      changed.add(edgeId);
+    }
+  }
+  return changed;
+}
+
 /**
  * Keeps a retained spatial index over edge curve bounds in sync with successive edge and node
  * arrays. A new edge array rebuilds; node geometry changes (same node ids in the same order)
@@ -379,6 +404,7 @@ export function createGraphCanvasEdgeIndexTracker(
   let indexedEdges: readonly GraphCanvasEdge[] | null = null;
   let indexedNodes: readonly GraphCanvasNodeData[] | null = null;
   let incidentEdgeIds = new Map<string, string[]>();
+  let indexedRoutes: ReadonlyMap<string, GraphCanvasEdgeRoute> = noEdgeRoutes;
   // The index is node-shaped; edges stand in for nodes and only their ids are read directly.
   const asDocument = (edges: readonly GraphCanvasEdge[]) =>
     ({ nodes: edges, edges: [] }) as unknown as GraphEditorDocument;
@@ -401,12 +427,19 @@ export function createGraphCanvasEdgeIndexTracker(
   }
 
   return {
-    /** Syncs the index; `work` counts builds, updates, reuses, and node scans. */
+    /**
+     * Syncs the index; `work` counts builds, updates, reuses, and node scans. `routes` are the
+     * wire-tie routes the bounds read (#83): when they change, only Edges whose route changed are
+     * updated.
+     */
     sync(
       edges: readonly GraphCanvasEdge[],
       nodes: readonly GraphCanvasNodeData[],
       work?: GraphCanvasWorkCounters,
+      routes: ReadonlyMap<string, GraphCanvasEdgeRoute> = noEdgeRoutes,
     ) {
+      const previousRoutes = indexedRoutes;
+      indexedRoutes = routes;
       if (!index) {
         index = createGraphEditorSpatialIndex(asDocument(edges), options);
         indexIncidence(edges);
@@ -415,11 +448,20 @@ export function createGraphCanvasEdgeIndexTracker(
         index.rebuild(asDocument(edges));
         indexIncidence(edges);
         if (work) work.edgeIndexBuilds += 1;
-      } else if (indexedNodes === nodes) {
+      } else if (indexedNodes === nodes && previousRoutes === routes) {
         if (work) work.edgeIndexReuses += 1;
+      } else if (indexedNodes === nodes) {
+        const changedEdgeIds = getChangedRouteEdgeIds(previousRoutes, routes);
+        if (changedEdgeIds.size > 0) {
+          index.updateNodes(asDocument(edges), [...changedEdgeIds]);
+          if (work) work.edgeIndexUpdates += 1;
+        } else if (work) {
+          work.edgeIndexReuses += 1;
+        }
       } else {
         const previous = indexedNodes!;
-        let changedEdgeIds: Set<string> | null = new Set();
+        let changedEdgeIds: Set<string> | null =
+          previousRoutes === routes ? new Set() : getChangedRouteEdgeIds(previousRoutes, routes);
         if (previous.length !== nodes.length) {
           changedEdgeIds = null;
         } else {

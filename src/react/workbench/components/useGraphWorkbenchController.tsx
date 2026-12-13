@@ -1,8 +1,8 @@
 "use client";
 
+import { downloadEditorJson, readEditorJsonFile } from "@moenarch/editor-core/browser";
 import * as React from "react";
 
-import { downloadEditorJson, readEditorJsonFile } from "@moenarch/editor-core/browser";
 import {
   normalizeGraphEditorSelection,
   type GraphEditorConnectionInput,
@@ -13,7 +13,21 @@ import {
   type GraphEditorNodeTemplate,
   type GraphEditorSelectionState,
   type GraphEditorViewport,
+  getGraphEditorWireTieByEdgeId,
+  planGraphEditorWireTieForEdges,
 } from "../../../core";
+import { getGraphEditorNodeSize } from "../../../node-metrics";
+import {
+  createGraphEditorAddNodeOperation,
+  createGraphEditorCreateGroupOperation,
+  createGraphEditorDuplicateSelectionOperation,
+  createGraphEditorLayoutOperation,
+  createGraphEditorRemoveSelectionOperation,
+  createGraphEditorUngroupOperation,
+  createGraphEditorUpdateViewportOperation,
+  type GraphEditorOperation,
+  createGraphEditorWireTieOperation,
+} from "../../../operations";
 import {
   applyGraphEditorOperation,
   createGraphEditorRuntime,
@@ -24,22 +38,16 @@ import {
   type GraphEditorRuntimeState,
 } from "../../../runtime";
 import {
-  createGraphEditorAddNodeOperation,
-  createGraphEditorCreateGroupOperation,
-  createGraphEditorDuplicateSelectionOperation,
-  createGraphEditorLayoutOperation,
-  createGraphEditorRemoveSelectionOperation,
-  createGraphEditorUngroupOperation,
-  createGraphEditorUpdateViewportOperation,
-  type GraphEditorOperation,
-} from "../../../operations";
-import { getGraphEditorNodeSize } from "../../../node-metrics";
-import { type GraphWorkbenchCommandId } from "../../workbench-commands";
+  getWorkflowEdgeEndpointPoint,
+  type GraphCanvasNodeData,
+} from "../../graph-canvas/index-core";
+import { planGraphCanvasWireTieFromEndpoints } from "../../graph-canvas/wire-ties";
 import {
   createGraphWorkbenchPaletteCategoryGroups,
   filterGraphWorkbenchPaletteTemplates,
   type GraphWorkbenchPaletteItem,
 } from "../../palette-model";
+import { type GraphWorkbenchCommandId } from "../../workbench-commands";
 import { useGraphWorkbenchActionError } from "../action-error";
 import { useGraphWorkbenchClipboard } from "../clipboard";
 import { createGraphWorkbenchActions } from "../commands";
@@ -55,6 +63,7 @@ import {
   graphWorkbenchDocumentsEqual,
   normalizeGraphWorkbenchDocument,
   selectionFromPasteResult,
+  graphWorkbenchCanvasLayoutOptions,
 } from "../document-helpers";
 import {
   type GraphWorkbenchCommitOptions,
@@ -123,6 +132,7 @@ export function useGraphWorkbenchController<
   const [showPalette, setShowPalette] = React.useState(true);
   const [showInspector, setShowInspector] = React.useState(true);
   const [internalShowMiniMap, setShowMiniMap] = React.useState(showMiniMap);
+  const [wireTieMode, setWireTieMode] = React.useState(false);
   const runtimeState: GraphEditorRuntimeState<TNodeData, TEdgeData, TPortType> =
     controlledRuntime ?? internalRuntime;
   const document: GraphEditorDocument<TNodeData, TEdgeData, TPortType> = runtimeState.document;
@@ -299,8 +309,11 @@ export function useGraphWorkbenchController<
         dragHistoryBaseRef.current = null;
 
         if (baseDocument && !graphWorkbenchDocumentsEqual(baseDocument, normalizedDocument)) {
+          // Back to the drag's start without clearing history, so the drag becomes one undo step
+          // on top of every earlier edit instead of wiping them.
           const baseRuntime = resetGraphEditorRuntime(runtimeState, baseDocument, {
             selection,
+            preserveOperationHistory: true,
           });
           const nextRuntime = applyGraphEditorOperation(
             baseRuntime,
@@ -587,6 +600,56 @@ export function useGraphWorkbenchController<
     );
   }, [dispatch, readOnly, selection]);
 
+  const tieSelection = React.useCallback(() => {
+    if (readOnly || selection.edgeIds.length === 0) {
+      return;
+    }
+    // Placement and slot order come from the same port geometry GraphCanvas draws.
+    const nodeById = new Map(
+      document.nodes.map((node) => [node.id, node as unknown as GraphCanvasNodeData] as const),
+    );
+    const selectedEdgeIds = new Set(selection.edgeIds);
+    const plan = planGraphCanvasWireTieFromEndpoints(
+      document.edges
+        .filter((edge) => selectedEdgeIds.has(edge.id))
+        .map((edge) => ({
+          id: edge.id,
+          source: getWorkflowEdgeEndpointPoint(
+            nodeById,
+            edge,
+            "source",
+            undefined,
+            graphWorkbenchCanvasLayoutOptions,
+          ),
+          target: getWorkflowEdgeEndpointPoint(
+            nodeById,
+            edge,
+            "target",
+            undefined,
+            graphWorkbenchCanvasLayoutOptions,
+          ),
+        })),
+    );
+    const change = plan
+      ? planGraphEditorWireTieForEdges(document.wireTies, plan.edgeIds, plan.position)
+      : null;
+    if (change) {
+      dispatch(createGraphEditorWireTieOperation(change, { selectionBefore: selection }));
+    }
+  }, [dispatch, document, readOnly, selection]);
+
+  const untieSelection = React.useCallback(() => {
+    if (readOnly || selection.edgeIds.length === 0) {
+      return;
+    }
+    dispatch(
+      createGraphEditorWireTieOperation(
+        { type: "untie", edgeIds: [...selection.edgeIds] },
+        { selectionBefore: selection },
+      ),
+    );
+  }, [dispatch, readOnly, selection]);
+
   const autoLayout = React.useCallback(() => {
     if (readOnly) {
       return;
@@ -683,10 +746,13 @@ export function useGraphWorkbenchController<
         autoLayout,
         groupSelection,
         ungroupSelection,
+        tieSelection,
+        untieSelection,
         importJson,
         exportJson,
         runCommand,
       };
+    const tiedEdgeIds = getGraphEditorWireTieByEdgeId(document.wireTies);
     const commands = createGraphWorkbenchActions({
       actions: controllerActions,
       canPaste:
@@ -700,6 +766,8 @@ export function useGraphWorkbenchController<
       readOnly,
       runtime: runtimeState.runtime,
       selectedGroupCount: selection.groupIds?.length ?? 0,
+      selectedEdgeCount: selection.edgeIds.length,
+      selectedTiedEdgeCount: selection.edgeIds.filter((edgeId) => tiedEdgeIds.has(edgeId)).length,
     });
 
     const baseController = {
@@ -737,6 +805,8 @@ export function useGraphWorkbenchController<
         setShowInspector,
         setShowMiniMap,
         setZoom,
+        wireTieMode,
+        setWireTieMode,
       },
       actions: controllerActions,
       commands,
@@ -790,6 +860,9 @@ export function useGraphWorkbenchController<
     selectedGroup,
     undo,
     ungroupSelection,
+    tieSelection,
+    untieSelection,
+    wireTieMode,
   ]);
 
   React.useLayoutEffect(() => {

@@ -3,3 +3,4 @@ export * from "./operations/document";
 export * from "./operations/edge";
 export * from "./operations/node-selection";
 export * from "./operations/types";
+export * from "./operations/wire-tie";

@@ -51,6 +51,7 @@ function recordNotifications(
     connection: 0,
     surfaceGesture: 0,
     pins: 0,
+    wireTie: 0,
   };
   for (const domain of Object.keys(counts) as GraphCanvasInteractionDomain[]) {
     controller.subscribe(domain, () => {
@@ -93,6 +94,7 @@ describe("GraphCanvas interaction controller", () => {
       connection: 0,
       surfaceGesture: 2,
       pins: 0,
+      wireTie: 0,
     });
   });
 
@@ -278,6 +280,7 @@ describe("GraphCanvas interaction controller", () => {
       focusedNodeId: null,
       keyboardTargetNodeId: null,
       hoveredEdgeId: "e1",
+      focusedEdgeId: null,
     });
   });
 
