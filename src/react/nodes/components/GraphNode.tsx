@@ -24,6 +24,7 @@ import {
   type GraphNodeData,
   type GraphNodeProps,
 } from "../index-core";
+import { getGraphEditorNodePortPadding } from "../../../node-metrics";
 import { GraphNodeActions } from "./GraphNodeActions";
 import { GraphNodeBody } from "./GraphNodeBody";
 import { GraphNodeInline } from "./GraphNodeInline";
@@ -31,6 +32,14 @@ import { GraphNodeMenu } from "./GraphNodeMenu";
 import { GraphNodeMinimizeButton } from "./GraphNodeMinimizeButton";
 import { GraphNodeMinimizedPorts } from "./GraphNodeMinimizedPorts";
 import { GraphNodePortColumn } from "./GraphNodePortColumn";
+
+// A stable type tint is decoration, independent of status and its accessible icon.
+function nodeTypeTint(type: string | undefined) {
+  if (!type) return undefined;
+  let hash = 0;
+  for (const character of type) hash = (Math.imul(hash, 31) + character.charCodeAt(0)) >>> 0;
+  return `hsl(${hash % 360} 70% 50% / 22%)`;
+}
 
 /** Width in pixels of the node shell's border (`border`). */
 const graphNodeBorderWidth = 1;
@@ -128,7 +137,10 @@ export function GraphNode({
   const minimizable = node.minimized === undefined || onMinimizedChange !== undefined;
   // An idle status carries no information, so it draws no indicator (#49).
   const statusTone = resolvedNode.tone ?? getGraphNodeToneFromStatus(resolvedNode.status);
-  // The status indicator's shape names the state, so it does not rely on color alone (#159).
+  const tint =
+    statusTone === "neutral" && !resolvedNode.tone
+      ? nodeTypeTint(resolvedNode.kind ?? resolvedNode.category)
+      : undefined;
   const StatusIcon = getGraphNodeStatusIcon(statusTone, resolvedNode.status);
   const chip = showCategory
     ? (resolvedNode.eyebrow ?? resolvedNode.category ?? resolvedNode.kind)
@@ -220,24 +232,19 @@ export function GraphNode({
           !readOnly && "touch-none select-none",
           collapsed
             ? "relative z-10 flex min-w-0 flex-1 items-center rounded-lg px-2 py-1"
-            : "rounded-t-lg border-b px-3 py-2",
+            : "rounded-t-lg border-b px-2 py-1",
           getGraphNodeToneClasses(statusTone),
         )}
-        style={
-          collapsed
-            ? undefined
-            : {
-                // The node's 1px top border is part of the modelled header height, so the port
-                // rows start exactly where the geometry model places them (#47). A fixed height
-                // keeps taller header content from shifting the rows (#48).
-                height: geometry.headerHeight - graphNodeBorderWidth,
-              }
-        }
+        style={{
+          backgroundColor: tint,
+          // Include the shell border in the modelled header height.
+          height: collapsed ? undefined : geometry.headerHeight - graphNodeBorderWidth,
+        }}
       >
         <div
           className={cn(
             "flex justify-between gap-3",
-            collapsed ? "w-full min-w-0 items-center" : "items-start",
+            collapsed ? "w-full min-w-0 items-center" : "items-center",
           )}
         >
           {titleContent !== undefined ? (
@@ -353,10 +360,15 @@ export function GraphNode({
           data-slot="workflow-node-ports"
           data-graph-node-drag="handle"
           data-port-layout={portLayout}
+          style={{ paddingBlock: getGraphEditorNodePortPadding(layoutOptions) / 2 }}
           className={cn(
-            "grid min-h-0 flex-1 gap-3 px-0 py-3 text-xs",
+            "grid min-h-0 flex-1 gap-2 px-0 text-xs",
             !readOnly && "touch-none select-none",
             portLayout === "duplex" ? "grid-cols-2" : "grid-cols-1",
+            // Give composed input controls room while keeping the sockets at the outer edges.
+            portLayout === "duplex" &&
+              !showPortColumnHeaders &&
+              "has-[>div:first-child_[data-slot=graph-node-port-content]]:grid-cols-[3fr_2fr]",
           )}
         >
           {portLayout !== "output-only" ? (

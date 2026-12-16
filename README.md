@@ -783,3 +783,11 @@ persistence backends or persistence UI, sharing UI, collaboration transport, syn
 document-library editor shell. It does provide headless adapter-level persistence helpers over
 `editor-core`; consumers still own storage backends, sharing flows, and product-specific document
 management.
+
+### Dense node faces
+
+Set `showPortColumnHeaders={false}` on the canvas and pass the same option to layout helpers.
+This removes the column captions and reserves 38 px for a simple title, with additional space
+for package labels and descriptions. Composed input rows get more of the available width.
+Idle headers derive a stable tint from `kind` or, if absent, `category`. An explicit tone
+or an active status takes precedence. Tints never add a status icon.

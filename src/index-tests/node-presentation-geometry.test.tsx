@@ -360,3 +360,26 @@ describe("GraphCanvas minimize and restore", () => {
     expect(screen.queryByRole("button", { name: "Minimize Middle" })).toBeNull();
   });
 });
+
+test("one-line headers use one band and kind tints survive renaming without implying status", () => {
+  const node = { ...base, description: undefined, kind: "source" };
+  const options = { showPortColumnHeaders: false };
+  const geometry = getGraphEditorNodeGeometry(node, options);
+  expect(geometry.headerHeight).toBe(38);
+  expect(
+    getGraphEditorNodeGeometry({ ...node, packageLabel: "v1" }, options).headerHeight,
+  ).toBeGreaterThan(geometry.headerHeight);
+  const { container, rerender } = render(<GraphNode node={node} />);
+  const tint = () =>
+    container.querySelector<HTMLElement>('[data-slot="workflow-node-header"]')!.style
+      .backgroundColor;
+  const source = tint();
+  expect(source).toBeTruthy();
+  expect(container.querySelector('[data-slot="graph-node-status-dot"]')).toBeNull();
+  rerender(<GraphNode node={{ ...node, label: "Renamed" }} />);
+  expect(tint()).toBe(source);
+  rerender(<GraphNode node={{ ...node, kind: "sink" }} />);
+  expect(tint()).not.toBe(source);
+  rerender(<GraphNode node={{ ...node, status: "error" }} />);
+  expect(tint()).toBe("");
+});

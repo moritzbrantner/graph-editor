@@ -106,9 +106,12 @@ export const graphEditorNodePortRowHeight = 30;
 export const graphEditorNodePortRowGap = 2;
 /** Vertical padding in pixels around an expanded node's port columns (half above, half below). */
 export const graphEditorNodePortColumnsPaddingY = 24;
+export function getGraphEditorNodePortPadding(options: GraphEditorNodeLayoutOptions) {
+  return options.showPortColumnHeaders === false ? 12 : graphEditorNodePortColumnsPaddingY;
+}
 /** Height in pixels of an expanded node's "Inputs"/"Outputs" column header, when shown. */
 export const graphEditorNodePortColumnLabelHeight = 21;
-const graphEditorNodeHeaderBaseHeight = 72;
+const graphEditorNodeHeaderBaseHeight = 38;
 const graphEditorNodeDescriptionLineHeight = 20;
 const graphEditorNodeDescriptionMaxRows = 4;
 
@@ -155,13 +158,15 @@ function getGraphEditorNodeHeight(
 
   const rows = Math.max(node.inputs?.length ?? 0, node.outputs?.length ?? 0, 1);
   const portsHeight =
-    graphEditorNodePortColumnsPaddingY +
+    getGraphEditorNodePortPadding(options) +
     getGraphEditorNodePortColumnLabelHeight(options) +
     rows * graphEditorNodePortRowHeight +
     Math.max(rows - 1, 0) * graphEditorNodePortRowGap;
 
   return (
-    getGraphEditorNodeHeaderHeight(node) + getGraphEditorNodeBodyHeight(node, options) + portsHeight
+    getGraphEditorNodeHeaderHeight(node, options) +
+    getGraphEditorNodeBodyHeight(node, options) +
+    portsHeight
   );
 }
 
@@ -193,9 +198,9 @@ export function getGraphEditorNodePortCenterOffset<TNodeData = Record<string, un
   }
 
   return (
-    getGraphEditorNodeHeaderHeight(node) +
+    getGraphEditorNodeHeaderHeight(node, options) +
     getGraphEditorNodeBodyHeight(node, options) +
-    graphEditorNodePortColumnsPaddingY / 2 +
+    getGraphEditorNodePortPadding(options) / 2 +
     getGraphEditorNodePortColumnLabelHeight(options) +
     portIndex * (graphEditorNodePortRowHeight + graphEditorNodePortRowGap) +
     graphEditorNodePortRowHeight / 2
@@ -227,7 +232,8 @@ export function getGraphEditorNodeGeometry<TNodeData = Record<string, unknown>>(
     presentation,
     width,
     height,
-    headerHeight: presentation === "default" ? getGraphEditorNodeHeaderHeight(node) : height,
+    headerHeight:
+      presentation === "default" ? getGraphEditorNodeHeaderHeight(node, options) : height,
     bodyHeight: getGraphEditorNodeBodyHeight(node, options),
     inputs: anchors("input"),
     outputs: anchors("output"),
@@ -262,9 +268,16 @@ function getGraphEditorNodeDescriptionRows(node: GraphEditorNodeMetricsInput) {
 }
 
 /** Header height of a `default` node (title, package label and description rows). */
-export function getGraphEditorNodeHeaderHeight(node: GraphEditorNodeMetricsInput) {
+export function getGraphEditorNodeHeaderHeight(
+  node: GraphEditorNodeMetricsInput,
+  options: GraphEditorNodeLayoutOptions = {},
+) {
+  if (options.showPortColumnHeaders !== false)
+    return 72 + getGraphEditorNodeDescriptionRows(node) * graphEditorNodeDescriptionLineHeight;
   return (
     graphEditorNodeHeaderBaseHeight +
+    (node.packageLabel ? 18 : 0) +
+    (node.description ? 8 : 0) +
     getGraphEditorNodeDescriptionRows(node) * graphEditorNodeDescriptionLineHeight
   );
 }

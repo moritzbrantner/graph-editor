@@ -46,7 +46,7 @@ describe("graph editor node metrics", () => {
         { inputs: ports(1), outputs: ports(3) },
         { showPortColumnHeaders: false },
       ),
-    ).toEqual({ width: 310, height: 190 });
+    ).toEqual({ width: 310, height: 144 });
   });
 
   test("keeps compact and minimized sizing independent from normal content growth", () => {
