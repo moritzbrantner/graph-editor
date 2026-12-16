@@ -100,10 +100,11 @@ export function GraphNodePortColumn({
               <div
                 key={`${direction}-${port.id}`}
                 data-slot="graph-node-port-row"
-                className="relative shrink-0"
+                className="relative shrink-0 [&_[data-slot=workflow-node-port-label]]:opacity-0 [&_[data-slot=workflow-node-port-meta]]:opacity-0"
               >
                 {anchor}
-                {/* Content covers the label and metadata but never the anchor gutter at the
+                {/* The underlying text stays accessible without showing through translucent controls.
+                    Leave the anchor gutter at the
                     outer edge, so the socket stays a connection target. */}
                 <div
                   data-slot="graph-node-port-content"
