@@ -150,7 +150,6 @@ export function GraphNode({
   // One action surface, rendered only when it has something to offer (#49).
   const hasActions =
     (actions !== undefined && actions !== null && actions !== false) ||
-    minimizable ||
     menuItems.length > 0 ||
     onMenuItemSelect !== undefined;
 
@@ -243,7 +242,7 @@ export function GraphNode({
       >
         <div
           className={cn(
-            "flex justify-between gap-3",
+            "flex justify-between gap-1",
             collapsed ? "w-full min-w-0 items-center" : "items-center",
           )}
         >
@@ -280,6 +279,13 @@ export function GraphNode({
               ) : null}
             </div>
           )}
+          {minimizable ? (
+            <GraphNodeMinimizeButton
+              node={resolvedNode}
+              minimized={collapsed}
+              onMinimizedChange={changeMinimized}
+            />
+          ) : null}
           {collapsed && minimizedContent ? (
             <div
               data-slot="graph-node-minimized-content"
@@ -294,13 +300,6 @@ export function GraphNode({
             {hasActions ? (
               <GraphNodeActions>
                 {actions}
-                {minimizable ? (
-                  <GraphNodeMinimizeButton
-                    node={resolvedNode}
-                    minimized={collapsed}
-                    onMinimizedChange={changeMinimized}
-                  />
-                ) : null}
                 <GraphNodeMenu
                   node={resolvedNode}
                   items={menuItems}

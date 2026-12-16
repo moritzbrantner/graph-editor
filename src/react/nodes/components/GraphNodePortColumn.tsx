@@ -5,6 +5,7 @@ import * as React from "react";
 import {
   graphEditorNodePortColumnLabelHeight,
   graphEditorNodePortRowGap,
+  getGraphEditorNodePortRowHeight,
 } from "../../../node-metrics";
 import {
   type GraphNodeData,
@@ -53,6 +54,7 @@ export function GraphNodePortColumn({
   /** Connection-gesture states of `ports` by port id (#49). */
   connectionTargets?: Readonly<Record<string, GraphNodePortConnectionTarget>>;
 }) {
+  const rowHeight = getGraphEditorNodePortRowHeight({ showPortColumnHeaders: showHeader });
   const isInput = direction === "input";
 
   return (
@@ -73,7 +75,12 @@ export function GraphNodePortColumn({
         <div style={{ display: "none" }}>{title}</div>
       )}
       {ports.length === 0 ? (
-        <GraphNodePortAnchor direction={direction} node={node} disabled={disabled} />
+        <GraphNodePortAnchor
+          rowHeight={rowHeight}
+          direction={direction}
+          node={node}
+          disabled={disabled}
+        />
       ) : (
         <div
           data-slot="graph-node-port-rows"
@@ -84,6 +91,7 @@ export function GraphNodePortColumn({
             const content = renderPortContent?.(port, direction);
             const anchor = (
               <GraphNodePortAnchor
+                rowHeight={rowHeight}
                 key={`${direction}-${port.id}`}
                 direction={direction}
                 node={node}

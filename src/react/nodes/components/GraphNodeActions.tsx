@@ -7,7 +7,7 @@ export type GraphNodeActionsProps = React.ComponentProps<"div">;
 
 /**
  * A node's one surface for secondary actions (#49): `GraphNode` renders consumer `actions`, the
- * minimize control and the action menu here. It is contextual: visible while the node is hovered,
+ * action menu here. It is contextual: visible while the node is hovered,
  * keyboard-focused or selected, or while one of its menus is open. Otherwise it is transparent but
  * keeps its place and tab stops, so Tab still reaches every action and reveals it.
  *

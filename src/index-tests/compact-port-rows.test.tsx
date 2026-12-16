@@ -37,7 +37,7 @@ describe("compact port row geometry", () => {
     ).toEqual([120, 152]);
     expect(
       getGraphEditorNodePortCenterOffset(node, 2, { showPortColumnHeaders: false }, "input"),
-    ).toBe(123);
+    ).toBe(108);
     expect(getGraphEditorNodePortCenterOffset(node, 1, { nodeBodyHeight: () => 40 }, "input")).toBe(
       192,
     );
@@ -50,7 +50,7 @@ describe("compact port row geometry", () => {
     });
     expect(getGraphEditorNodeSize({ inputs: ports(4) }, { showPortColumnHeaders: false })).toEqual({
       width: 310,
-      height: 38 + 12 + 4 * 30 + 3 * 2,
+      height: 38 + 12 + 4 * 24 + 3 * 2,
     });
     // The last row's center sits half a row plus the bottom padding above the node's bottom edge.
     const node = { inputs: ports(5), outputs: ports(1) };

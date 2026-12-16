@@ -53,12 +53,15 @@ describe("generic node chrome", () => {
     const actions = slot(container, "graph-node-actions")!;
     expect(actions).not.toBeNull();
     expect(container.querySelectorAll('[data-slot="graph-node-actions"]')).toHaveLength(1);
-    // Consumer actions, minimize and the menu share the surface, in that order.
+    // Collapse stays visible while secondary actions are hidden.
+    expect(
+      slot(container, "workflow-node-minimize")!.closest('[data-slot="graph-node-actions"]'),
+    ).toBeNull();
     expect(
       [...actions.querySelectorAll("button")].map(
         (button) => button.dataset.slot ?? button.textContent,
       ),
-    ).toEqual(["Run A", "workflow-node-minimize", "workflow-node-menu-trigger"]);
+    ).toEqual(["Run A", "workflow-node-menu-trigger"]);
     // Transparent until the node is hovered, focused or selected; never removed from the tab order.
     expect(actions.className).toContain("opacity-0");
     expect(actions.className).toContain("group-hover/graph-node:opacity-100");

@@ -278,7 +278,7 @@ all stay fixed. Arranged nodes move along the cross axis to keep clear of fixed 
 more nodes, or a group, are selected. Its `layoutOptions` prop passes options such as
 `pinnedNodeIds` to the built-in layout.
 
-Expanded nodes render one compact row per port: `graphEditorNodePortRowHeight` (30px) tall,
+Expanded nodes use 24px port rows when column captions are hidden and 30px rows otherwise,
 `graphEditorNodePortRowGap` (2px) apart. `getGraphEditorNodeSize` and
 `getGraphEditorNodePortCenterOffset` use the same values as the rendered rows, so edges, snapping
 and bounds match the anchors drawn on the node edge.
@@ -295,8 +295,10 @@ Rendering, edges, snapping, hit testing, selection bounds and the minimap all re
   the line. `minimized` has no effect on a compact node.
 - `minimized` (`minimized: true`): a temporary collapsed form of a normal node, one stable
   230×36 line (`nodeWidth` can widen it) with the label, optional minimized content and the
-  controls. Its ports are edge anchors laid out exactly like a compact node's, so every
-  connection keeps its endpoint, and restoring returns the identical `default` geometry.
+  controls. Each side routes wires to its midpoint. A single port stays directly usable.
+  Multiple ports share a count button. Hover, tap or press Enter to inspect the named ports,
+  then choose one by click, keyboard or dragging a wire into the list. Escape dismisses it.
+  Edges keep their original port IDs and expanding restores each endpoint.
 
 ### Serialization
 
@@ -523,7 +525,7 @@ and geometry:
 - A node's face keeps only what changes the next action: its label, category chip, and a status
   icon for a non-idle status (a distinct shape per success, warning, error, running and info). Secondary actions live in one action surface
   (`GraphNodeActions`, `data-slot="graph-node-actions"`): `renderNodeActions(context)` content
-  (`GraphNode` `actions`), the minimize control and the menu. The surface shows while the node is
+  (`GraphNode` `actions`), and the menu. The collapse chevron stays visible beside the title. The surface shows while the node is
   hovered, keyboard-focused or selected, or its menu is open, and always on touch screens. It
   stays in the tab order otherwise, so Tab from the title reaches every action and reveals it. A
   node without menu items renders no menu trigger.

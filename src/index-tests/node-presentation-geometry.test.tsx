@@ -117,22 +117,25 @@ describe("node presentation contract", () => {
           expect(anchor.y).toBeGreaterThan(0);
           expect(anchor.y).toBeLessThan(geometry.height);
         }
-        // Anchors on one side never overlap and keep port order.
+        // Only minimized ports share a side midpoint.
         for (const side of [geometry.inputs, geometry.outputs]) {
           for (let index = 1; index < side.length; index += 1) {
-            expect(side[index]!.y).toBeGreaterThan(side[index - 1]!.y);
+            if (geometry.presentation === "minimized") expect(side[index]!.y).toBe(18);
+            else expect(side[index]!.y).toBeGreaterThan(side[index - 1]!.y);
           }
         }
       });
     }
   }
 
-  test("one-line presentations spread each side's anchors evenly over the line", () => {
+  test("only compact presentations spread anchors over the line", () => {
     for (const node of [presentations.compact, presentations.minimized]) {
       const geometry = getGraphEditorNodeGeometry(node);
       expect(geometry.headerHeight).toBe(geometry.height);
       expect(geometry.inputs.map((anchor) => anchor.y)).toEqual(
-        [1, 2, 3].map((slot) => (slot / 4) * geometry.height),
+        geometry.presentation === "minimized"
+          ? [18, 18, 18]
+          : [1, 2, 3].map((slot) => (slot / 4) * geometry.height),
       );
       expect(geometry.outputs.map((anchor) => anchor.y)).toEqual([geometry.height / 2]);
     }
@@ -268,7 +271,10 @@ describe("rendered nodes match the model", () => {
         const anchors =
           button.dataset.portDirection === "input" ? geometry.inputs : geometry.outputs;
         const anchor = anchors.find((candidate) => candidate.portId === button.dataset.portId)!;
-        expect(button.style.top).toBe(`${anchor.y - borderWidth}px`);
+        const aggregate = button.closest("[popover]")?.previousElementSibling as
+          | HTMLElement
+          | undefined;
+        expect((aggregate ?? button).style.top).toBe(`${anchor.y - borderWidth}px`);
       }
     });
   }
@@ -339,7 +345,7 @@ describe("GraphCanvas minimize and restore", () => {
     expect(latest[1]!.minimized).toBe(true);
     expect(container.querySelectorAll('[data-slot="workflow-builder-edge"]')).toHaveLength(1);
     expect(edgeEnd(container)).toEqual(anchorOf(latest[1]!));
-    expect(edgeEnd(container).y).toBe(20 + (3 / 4) * graphEditorNodeMinimizedHeight);
+    expect(edgeEnd(container).y).toBe(20 + graphEditorNodeMinimizedHeight / 2);
 
     act(() => {
       fireEvent.click(screen.getByRole("button", { name: "Expand Middle" }));

@@ -102,6 +102,9 @@ const graphEditorNodeDefaultWidth = 310;
  * (port centers, node height, edges, snapping, bounds) read this one value, so they agree.
  */
 export const graphEditorNodePortRowHeight = 30;
+export function getGraphEditorNodePortRowHeight(options: GraphEditorNodeLayoutOptions) {
+  return options.showPortColumnHeaders === false ? 24 : graphEditorNodePortRowHeight;
+}
 /** Vertical gap in pixels between two expanded port rows. */
 export const graphEditorNodePortRowGap = 2;
 /** Vertical padding in pixels around an expanded node's port columns (half above, half below). */
@@ -160,7 +163,7 @@ function getGraphEditorNodeHeight(
   const portsHeight =
     getGraphEditorNodePortPadding(options) +
     getGraphEditorNodePortColumnLabelHeight(options) +
-    rows * graphEditorNodePortRowHeight +
+    rows * getGraphEditorNodePortRowHeight(options) +
     Math.max(rows - 1, 0) * graphEditorNodePortRowGap;
 
   return (
@@ -171,8 +174,8 @@ function getGraphEditorNodeHeight(
 }
 
 /**
- * Vertical offset of a port's anchor from the node's top. One-line presentations (compact and
- * minimized) spread each side's anchors evenly over the node height, so pass the port's
+ * Vertical offset of a port's anchor from the node's top. Minimized ports share one midpoint per side.
+ * Compact nodes spread each side's anchors evenly over the node height, so pass the port's
  * `direction`; without it both sides are spread over the larger port count.
  */
 export function getGraphEditorNodePortCenterOffset<TNodeData = Record<string, unknown>>(
@@ -183,7 +186,8 @@ export function getGraphEditorNodePortCenterOffset<TNodeData = Record<string, un
 ) {
   const presentation = getGraphEditorNodePresentation(node);
 
-  if (presentation !== "default") {
+  if (presentation === "minimized") return graphEditorNodeMinimizedHeight / 2;
+  if (presentation === "compact") {
     const ports = Math.max(
       direction === "input"
         ? (node.inputs?.length ?? 0)
@@ -192,8 +196,7 @@ export function getGraphEditorNodePortCenterOffset<TNodeData = Record<string, un
           : Math.max(node.inputs?.length ?? 0, node.outputs?.length ?? 0),
       1,
     );
-    const height =
-      presentation === "compact" ? graphEditorNodeCompactHeight : graphEditorNodeMinimizedHeight;
+    const height = graphEditorNodeCompactHeight;
     return ((portIndex + 1) / (ports + 1)) * height;
   }
 
@@ -202,8 +205,8 @@ export function getGraphEditorNodePortCenterOffset<TNodeData = Record<string, un
     getGraphEditorNodeBodyHeight(node, options) +
     getGraphEditorNodePortPadding(options) / 2 +
     getGraphEditorNodePortColumnLabelHeight(options) +
-    portIndex * (graphEditorNodePortRowHeight + graphEditorNodePortRowGap) +
-    graphEditorNodePortRowHeight / 2
+    portIndex * (getGraphEditorNodePortRowHeight(options) + graphEditorNodePortRowGap) +
+    getGraphEditorNodePortRowHeight(options) / 2
   );
 }
 
