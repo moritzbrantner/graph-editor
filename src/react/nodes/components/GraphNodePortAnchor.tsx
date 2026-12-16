@@ -76,7 +76,10 @@ export function GraphNodePortAnchor({
   const color = getGraphNodePortColor(port);
   const typeLabel = getGraphNodePortTypeLabel(port);
   const typeText = typeLabel ? formatGraphNodePortKind(typeLabel) : undefined;
-  const metadata = [typeText, port.badge].filter(Boolean).join(" · ");
+  // Keep the full accessible description, even when the visible label already names the type.
+  const metadata = [typeText, port.badge]
+    .filter((text) => text && text.toLowerCase() !== port.label.toLowerCase())
+    .join(" · ");
   const description = [
     typeText,
     port.badge,

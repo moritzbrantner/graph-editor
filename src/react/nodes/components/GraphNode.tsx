@@ -365,10 +365,10 @@ export function GraphNode({
             "grid min-h-0 flex-1 gap-2 px-0 text-xs",
             !readOnly && "touch-none select-none",
             portLayout === "duplex" ? "grid-cols-2" : "grid-cols-1",
-            // Give composed input controls room while keeping the sockets at the outer edges.
+            // Give composed controls room while keeping the sockets at the outer edges.
             portLayout === "duplex" &&
               !showPortColumnHeaders &&
-              "has-[>div:first-child_[data-slot=graph-node-port-content]]:grid-cols-[3fr_2fr]",
+              "has-[>div:first-child_[data-slot=graph-node-port-content]]:grid-cols-[3fr_2fr] has-[>div:last-child_[data-slot=graph-node-port-content]]:grid-cols-[2fr_3fr] has-[>div:first-child:has([data-slot=graph-node-port-content])+div:has([data-slot=graph-node-port-content])]:grid-cols-2",
           )}
         >
           {portLayout !== "output-only" ? (

@@ -788,6 +788,6 @@ management.
 
 Set `showPortColumnHeaders={false}` on the canvas and pass the same option to layout helpers.
 This removes the column captions and reserves 38 px for a simple title, with additional space
-for package labels and descriptions. Composed input rows get more of the available width.
+for package labels and descriptions. Composed rows get more of the available width.
 Idle headers derive a stable tint from `kind` or, if absent, `category`. An explicit tone
 or an active status takes precedence. Tints never add a status icon.
