@@ -110,14 +110,14 @@ export function GraphNodeMinimizedPortStack({
           <>
             <span
               className={cn(
-                "size-3 rounded-full",
+                "size-3 shrink-0 rounded-full",
                 getGraphNodePortConnectionDotClassName(connectionTarget?.state),
               )}
               style={{ backgroundColor: getGraphNodePortColor(port) }}
             />
             {port.label ?? port.id}
             <small className="ml-auto text-muted-foreground">
-              {graphNodePortSummaryLabel(port)}
+              {port.badge ?? graphNodePortSummaryLabel(port)}
             </small>
           </>
         ) : (

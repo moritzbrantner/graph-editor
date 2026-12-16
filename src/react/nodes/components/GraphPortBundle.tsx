@@ -24,6 +24,21 @@ export function GraphPortBundle({
   const dismiss = React.useRef<number | undefined>(undefined);
   const cancelDismiss = () => window.clearTimeout(dismiss.current);
   React.useEffect(() => cancelDismiss, []);
+  // Hover opens the picker without moving focus. Handle Escape before canvas shortcuts.
+  React.useEffect(() => {
+    if (!open) return;
+    const list = panel.current!;
+    const dismissPicker = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || !list.matches(":popover-open")) return;
+      event.stopPropagation();
+      event.preventDefault();
+      const restore = list.contains(document.activeElement);
+      list.hidePopover();
+      if (restore) trigger.current?.focus();
+    };
+    document.addEventListener("keydown", dismissPicker, true);
+    return () => document.removeEventListener("keydown", dismissPicker, true);
+  }, [open]);
   function show() {
     cancelDismiss();
     const list = panel.current!;
@@ -49,13 +64,6 @@ export function GraphPortBundle({
       }}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) panel.current?.hidePopover();
-      }}
-      onKeyDown={(event) => {
-        if (event.key === "Escape" && open) {
-          event.stopPropagation();
-          panel.current?.hidePopover();
-          trigger.current?.focus();
-        }
       }}
     >
       <button
@@ -93,7 +101,7 @@ export function GraphPortBundle({
         role="group"
         aria-label={label}
         onToggle={(event) => setOpen(event.newState === "open")}
-        className="pointer-events-auto fixed inset-auto m-0 max-h-[45vh] max-w-[90vw] overflow-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-lg"
+        className="pointer-events-auto fixed inset-auto m-0 w-max max-h-[45vh] max-w-[90vw] overflow-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-lg"
         onWheel={(event) => event.stopPropagation()}
         onClick={(event) => event.stopPropagation()}
       >

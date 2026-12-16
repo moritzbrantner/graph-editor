@@ -253,6 +253,12 @@ test("collapsed sockets open on touch or keyboard and dismiss without changing e
   else await toggle.click();
   const inputs = page.getByRole("button", { name: "Transform · 3 inputs" });
   const list = page.getByRole("group", { name: "Transform · 3 inputs" });
+  if (!isMobile) {
+    await inputs.hover();
+    await expect(list).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(list).toBeHidden();
+  }
   if (isMobile) await inputs.tap();
   else await inputs.press("Enter");
   await expect(list.getByRole("button")).toHaveCount(3);
