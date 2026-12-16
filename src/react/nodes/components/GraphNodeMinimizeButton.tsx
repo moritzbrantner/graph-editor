@@ -1,6 +1,6 @@
 "use client";
 
-import { Maximize2Icon, Minimize2Icon } from "lucide-react";
+import { ChevronRightIcon, ChevronDownIcon } from "lucide-react";
 
 import { graphNodeControlButtonClassName, type GraphNodeData } from "../index-core";
 
@@ -19,7 +19,8 @@ export function GraphNodeMinimizeButton({
       data-slot="workflow-node-minimize"
       aria-label={minimized ? `Expand ${node.label}` : `Minimize ${node.label}`}
       aria-pressed={minimized}
-      className={graphNodeControlButtonClassName}
+      title={minimized ? "Expand node" : "Collapse node"}
+      className={`${graphNodeControlButtonClassName} order-first shrink-0 border-transparent bg-transparent text-current`}
       onPointerDown={(event) => event.stopPropagation()}
       onMouseDown={(event) => event.stopPropagation()}
       onClick={(event) => {
@@ -28,9 +29,9 @@ export function GraphNodeMinimizeButton({
       }}
     >
       {minimized ? (
-        <Maximize2Icon className="size-3.5" aria-hidden="true" />
+        <ChevronRightIcon className="size-3.5" aria-hidden="true" />
       ) : (
-        <Minimize2Icon className="size-3.5" aria-hidden="true" />
+        <ChevronDownIcon className="size-3.5" aria-hidden="true" />
       )}
     </button>
   );

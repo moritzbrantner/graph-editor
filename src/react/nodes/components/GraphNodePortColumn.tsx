@@ -5,6 +5,7 @@ import * as React from "react";
 import {
   graphEditorNodePortColumnLabelHeight,
   graphEditorNodePortRowGap,
+  getGraphEditorNodePortRowHeight,
 } from "../../../node-metrics";
 import {
   type GraphNodeData,
@@ -53,6 +54,7 @@ export function GraphNodePortColumn({
   /** Connection-gesture states of `ports` by port id (#49). */
   connectionTargets?: Readonly<Record<string, GraphNodePortConnectionTarget>>;
 }) {
+  const rowHeight = getGraphEditorNodePortRowHeight({ showPortColumnHeaders: showHeader });
   const isInput = direction === "input";
 
   return (
@@ -73,7 +75,12 @@ export function GraphNodePortColumn({
         <div style={{ display: "none" }}>{title}</div>
       )}
       {ports.length === 0 ? (
-        <GraphNodePortAnchor direction={direction} node={node} disabled={disabled} />
+        <GraphNodePortAnchor
+          rowHeight={rowHeight}
+          direction={direction}
+          node={node}
+          disabled={disabled}
+        />
       ) : (
         <div
           data-slot="graph-node-port-rows"
@@ -84,6 +91,7 @@ export function GraphNodePortColumn({
             const content = renderPortContent?.(port, direction);
             const anchor = (
               <GraphNodePortAnchor
+                rowHeight={rowHeight}
                 key={`${direction}-${port.id}`}
                 direction={direction}
                 node={node}
@@ -100,10 +108,11 @@ export function GraphNodePortColumn({
               <div
                 key={`${direction}-${port.id}`}
                 data-slot="graph-node-port-row"
-                className="relative shrink-0"
+                className="relative shrink-0 [&_[data-slot=workflow-node-port-label]]:opacity-0 [&_[data-slot=workflow-node-port-meta]]:opacity-0"
               >
                 {anchor}
-                {/* Content covers the label and metadata but never the anchor gutter at the
+                {/* The underlying text stays accessible without showing through translucent controls.
+                    Leave the anchor gutter at the
                     outer edge, so the socket stays a connection target. */}
                 <div
                   data-slot="graph-node-port-content"

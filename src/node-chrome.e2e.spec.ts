@@ -52,9 +52,14 @@ test.describe("desktop pointer", () => {
   }) => {
     await openFixture(page);
     const actions = canvasNode(page, "render").locator("[data-slot='graph-node-actions']");
-    // Idle: the header shows the label only; the actions are transparent but present.
+    // The collapse control stays visible before hover or focus.
+    expect(
+      await page
+        .getByRole("button", { name: "Minimize Render" })
+        .evaluate((button) => button.checkVisibility({ checkOpacity: true })),
+    ).toBe(true);
     await expect.poll(() => opacity(actions)).toBe("0");
-    await expect(actions.getByRole("button")).toHaveCount(2);
+    await expect(actions.getByRole("button")).toHaveCount(1);
 
     // Hover reveals them.
     await canvasNode(page, "render").getByRole("button", { name: "Render", exact: true }).hover();

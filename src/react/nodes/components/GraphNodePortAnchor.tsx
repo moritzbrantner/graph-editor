@@ -25,6 +25,7 @@ import {
  * `::before` box extends the target past the node edge around the anchor dot.
  */
 export function GraphNodePortAnchor({
+  rowHeight = graphEditorNodePortRowHeight,
   direction,
   node,
   port,
@@ -35,6 +36,7 @@ export function GraphNodePortAnchor({
   getAriaLabel,
   connectionTarget,
 }: {
+  rowHeight?: number;
   direction: "input" | "output";
   node: GraphNodeData;
   port?: GraphNodePort;
@@ -66,7 +68,7 @@ export function GraphNodePortAnchor({
           "flex min-h-0 shrink-0 items-center text-xs text-muted-foreground",
           isInput ? "pl-3" : "justify-end pr-3",
         )}
-        style={{ height: graphEditorNodePortRowHeight }}
+        style={{ height: rowHeight }}
       >
         none
       </div>
@@ -76,7 +78,10 @@ export function GraphNodePortAnchor({
   const color = getGraphNodePortColor(port);
   const typeLabel = getGraphNodePortTypeLabel(port);
   const typeText = typeLabel ? formatGraphNodePortKind(typeLabel) : undefined;
-  const metadata = [typeText, port.badge].filter(Boolean).join(" · ");
+  // Keep the full accessible description, even when the visible label already names the type.
+  const metadata = [typeText, port.badge]
+    .filter((text) => text && text.toLowerCase() !== port.label?.toLowerCase())
+    .join(" · ");
   const description = [
     typeText,
     port.badge,
@@ -100,7 +105,7 @@ export function GraphNodePortAnchor({
         connectionState === "compatible" && "bg-primary/10",
         isInput ? "flex-row" : "flex-row-reverse",
       )}
-      style={{ height: graphEditorNodePortRowHeight }}
+      style={{ height: rowHeight }}
     >
       <button
         type="button"

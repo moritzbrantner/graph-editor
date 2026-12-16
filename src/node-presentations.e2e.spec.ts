@@ -104,9 +104,10 @@ async function readFrame(page: Page, zoom: number, clickLabel?: string): Promise
           height: shell.height / zoom,
         };
         for (const port of node.querySelectorAll<HTMLElement>("[data-slot='workflow-node-port']")) {
-          const dot = port
-            .querySelector("[data-slot='workflow-node-port-dot']")!
-            .getBoundingClientRect();
+          const dot = (
+            port.closest("[popover]")?.previousElementSibling ??
+            port.querySelector("[data-slot='workflow-node-port-dot']")!
+          ).getBoundingClientRect();
           frame.dots[
             `${node.dataset.nodeId}:${port.dataset.portDirection}:${port.dataset.portId}`
           ] = toGraph(dot.left + dot.width / 2, dot.top + dot.height / 2);
@@ -211,13 +212,23 @@ test("minimized and compact anchors stay connectable and accessible", async ({
   const target = page.getByRole("button", { name: "Connect to Transform Count" });
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
   await page.mouse.down();
+  const inputs = page.getByRole("button", { name: "Transform · 3 inputs" });
+  await expect(target).toBeHidden();
+  const bundle = (await inputs.boundingBox())!;
+  await page.mouse.move(bundle.x + bundle.width / 2, bundle.y + bundle.height / 2, { steps: 10 });
+  await expect(target).toBeVisible();
   const to = (await target.boundingBox())!;
   await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 });
   await page.mouse.up();
   await expect.poll(async () => (await state(page)).edges.length).toBe(5);
 
   // Keyboard activation right after a completed drag still starts a connection (#174).
-  await page.getByRole("button", { name: "Start Transform Tokens" }).focus();
+  const outputs = page.getByRole("button", { name: "Transform · 2 outputs" });
+  await outputs.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Start Transform Text" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Start Transform Tokens" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("button", { name: "Connect to Join Left" })).toBeEnabled();
   await page.keyboard.press("Escape");
@@ -230,4 +241,33 @@ test("minimized and compact anchors stay connectable and accessible", async ({
       (violation) => violation.impact === "serious" || violation.impact === "critical",
     ),
   ).toEqual([]);
+});
+
+test("collapsed sockets open on touch or keyboard and dismiss without changing edges", async ({
+  page,
+  isMobile,
+}) => {
+  await openFixture(page, 1);
+  const toggle = page.getByRole("button", { name: "Minimize Transform" });
+  if (isMobile) await toggle.tap();
+  else await toggle.click();
+  const inputs = page.getByRole("button", { name: "Transform · 3 inputs" });
+  const list = page.getByRole("group", { name: "Transform · 3 inputs" });
+  if (!isMobile) {
+    await inputs.hover();
+    await expect(list).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(list).toBeHidden();
+  }
+  if (isMobile) await inputs.tap();
+  else await inputs.press("Enter");
+  await expect(list.getByRole("button")).toHaveCount(3);
+  await expect(list).toBeVisible();
+  if (isMobile) await page.touchscreen.tap(10, 10);
+  else {
+    await page.keyboard.press("Escape");
+    await expect(inputs).toBeFocused();
+  }
+  await expect(list).toBeHidden();
+  expect((await state(page)).edges).toEqual(["e1", "e2", "e3", "e4"]);
 });
