@@ -77,6 +77,22 @@ export {
   type GraphCanvasEdgeHitCandidate,
 } from "./edge-drop";
 export {
+  getGraphCanvasSurfaceGesturesFromBindings,
+  graphCanvasDefaultSurfaceGestures,
+  resolveGraphCanvasSurfaceDragAction,
+  resolveGraphCanvasWheelAction,
+  type GraphCanvasBindingModifiers,
+  type GraphCanvasModifierMatch,
+  type GraphCanvasModifierState,
+  type GraphCanvasSurfaceDragAction,
+  type GraphCanvasSurfaceGestureAvailability,
+  type GraphCanvasSurfaceGestureBinding,
+  type GraphCanvasSurfaceGestureRule,
+  type GraphCanvasSurfaceGestures,
+  type GraphCanvasWheelAction,
+  type GraphCanvasWheelZoom,
+} from "./surface-gestures";
+export {
   createGraphCanvasWorkCounters,
   diffGraphCanvasWorkCounters,
   graphCanvasWorkCounterNames,

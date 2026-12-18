@@ -436,6 +436,58 @@ multi-selection moves the whole selection; a click without movement selects only
 Empty-canvas drag pans the viewport, an empty-canvas click clears the selection, and modifier wheel
 zooms around the pointer.
 
+#### Surface gesture bindings
+
+`surfaceGestures` chooses which modifier-and-wheel or modifier-and-drag input starts which
+empty-canvas gesture. `GraphCanvas` still owns every gesture; the host only picks the inputs, as
+plain serializable data (`GraphCanvasSurfaceGestures`):
+
+- `wheel`: ordered rules `{ modifiers?, action }` with `action` one of `none` (the browser
+  scrolls natively), `pan-x`, `pan-y`, `pan` (both axes, for trackpads) or `zoom` (around the
+  pointer). `pan-x` takes the vertical delta when the device reports no horizontal one, so a
+  plain wheel can pan sideways; `pan-y` does the reverse for Shift+wheel.
+- `drag`: ordered rules for a primary-button drag on the empty canvas, `action` one of `pan`,
+  `marquee`, `wire-tie` or `none` (no gesture; a click still clears the selection).
+- `wheelZoom`: `step` (10% per wheel event) or `continuous` (`exp(-deltaY * 0.002)` per pixel).
+  Line deltas count 16 pixels per line and page deltas one visible surface size per page.
+
+`modifiers` maps `ctrl`, `shift`, `alt` and `meta` to `true` (held), `false` (not held) or
+nothing (either). The first rule that matches and whose gesture is enabled wins: `pan` and wheel
+pans need `enablePan`, `marquee` needs `enableMarqueeSelection`, `zoom` needs `enableWheelZoom`,
+and `wire-tie` needs editable wire ties. No match is `none`. An omitted field keeps
+`graphCanvasDefaultSurfaceGestures`, today's mapping: Ctrl/Cmd+wheel zooms in steps, a plain wheel
+scrolls natively, Alt+drag draws a tie stroke, Shift/Ctrl/Cmd+drag draws a marquee and a plain drag
+pans. Touch and keyboard input do not use the mapping: one finger always pans (or draws a marquee
+when panning is off), and wheel over a popover inside the canvas scrolls the popover.
+`resolveGraphCanvasWheelAction` and `resolveGraphCanvasSurfaceDragAction` resolve a mapping
+outside the canvas, for example for hints. `GraphWorkbench` passes `surfaceGestures` through.
+
+A host with an input profile keeps these inputs as shared input bindings and derives the mapping,
+so profile edits and conflict checks stay in `@moritzbrantner/input-bindings`. `GraphCanvas` does
+not depend on that package; the adapter reads `Binding` values structurally:
+
+```tsx
+const surfaceGestures = {
+  ...getGraphCanvasSurfaceGesturesFromBindings(profileBindings, {
+    "canvas.zoom": "zoom", // WheelStroke + ctrl
+    "canvas.pan-horizontal": "pan-x", // WheelStroke, no modifiers
+    "canvas.pan-vertical": "pan-y", // WheelStroke + shift
+    "canvas.marquee": "marquee", // MouseButtonStroke button 0 + shift/ctrl/meta
+    "canvas.pan": "pan", // MouseButtonStroke button 0
+  }),
+  wheelZoom: "continuous",
+};
+
+<GraphCanvas nodes={nodes} edges={edges} surfaceGestures={surfaceGestures} />;
+```
+
+Single-stroke `WheelStroke` (any direction) and primary `MouseButtonStroke` bindings become rules
+for their exact modifiers; other strokes, `when` contexts and priorities are ignored, and on a
+conflict the earlier binding wins. The playground's `?fixture=surface-gestures` shows Workflow
+Editor's mapping built this way (`&mapping=default` shows the built-in one). To add a gesture
+input, add a rule (or a binding and an `actions` entry); a new gesture kind is a new action value
+handled by the canvas.
+
 Connection lifecycle callbacks are split by intent:
 
 ```tsx

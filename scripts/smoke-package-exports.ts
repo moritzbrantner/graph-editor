@@ -60,6 +60,8 @@ const modules = [
       "GraphCanvas",
       "GraphCanvasToolbar",
       "createGraphCanvasWorkCounters",
+      "getGraphCanvasSurfaceGesturesFromBindings",
+      "graphCanvasDefaultSurfaceGestures",
       "describeGraphCanvasConnectionRejection",
       "GraphNode",
       "GraphNodeDragHandle",

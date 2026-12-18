@@ -26,6 +26,7 @@ import {
   type GraphCanvasEdgeDropVerdict,
   type GraphCanvasEdgeMenuItem,
 } from "../graph-canvas/index-core";
+import { type GraphCanvasSurfaceGestures } from "../graph-canvas/surface-gestures";
 import { type InspectorFieldValue, type InspectorPanelSectionData } from "../inspector-panel";
 import {
   type GraphWorkbenchPaletteCategoryGroup,
@@ -177,6 +178,11 @@ export type GraphWorkbenchProps<
   readOnly?: boolean;
   className?: string;
   showMiniMap?: boolean;
+  /**
+   * `GraphCanvas` `surfaceGestures` (#191): which modifier-and-wheel or modifier-and-drag input
+   * pans, zooms or draws a marquee on the empty canvas. Omitted fields keep the defaults.
+   */
+  surfaceGestures?: GraphCanvasSurfaceGestures;
   disableHistory?: boolean;
   initialSelection?: GraphEditorSelectionState | null;
   historyLimit?: number;
