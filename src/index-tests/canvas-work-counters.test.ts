@@ -336,6 +336,11 @@ describe("GraphCanvas work counters", () => {
       }
       // Panning and zooming never touch node geometry.
       expect(work.pan!.nodeIndexUpdates + work.zoom!.nodeIndexUpdates).toBe(0);
+      // Semantic zoom (#160): at minimum zoom every rendered node is an overview without ports;
+      // at zoom 1 every rendered node draws its two ports.
+      expect(work.stress!.nodeDetailPlans).toBeGreaterThan(0);
+      expect(work.stress!.portsRendered).toBe(0);
+      expect(work.mount!.portsRendered).toBe(2 * work.mount!.nodesRendered);
 
       const perPlan = (scenario: GraphCanvasWorkCounters, key: keyof GraphCanvasWorkCounters) =>
         scenario[key] / Math.max(scenario.nodePlans, 1);

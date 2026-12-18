@@ -35,6 +35,7 @@ import {
   type GraphNodePortConnectionTarget,
 } from "../nodes";
 import type { GraphCanvasVirtualization } from "./render-plan";
+import type { GraphCanvasDetailLevel, GraphCanvasSemanticZoom } from "./semantic-zoom";
 import type { GraphCanvasSurfaceGestures } from "./surface-gestures";
 import type { GraphCanvasWorkCounters } from "./work-counters";
 
@@ -374,6 +375,26 @@ type GraphCanvasProps = Omit<React.ComponentProps<"div">, "onChange"> & {
    */
   virtualization?: GraphCanvasVirtualization;
   /**
+   * Semantic zoom (#160): how much of each node is drawn at the current zoom. On by default:
+   * below `labelsZoom` (0.6) nodes show their overview (shell, tone, selection, status and a
+   * legible label), from it labels and ports, and from `fullZoom` (0.75) inline settings too.
+   * `hysteresis` (0.03) keeps the level from flipping on a threshold. Levels never change
+   * geometry, so nothing moves when the level changes. The focused node is always drawn in full
+   * and the nodes of a connection gesture at least with ports. `false` always draws full detail.
+   */
+  semanticZoom?: GraphCanvasSemanticZoom;
+  /**
+   * Per-node detail strategy: the level to draw `node` at when the canvas is at `level`, for
+   * example `full` for a preview node that stays useful at a small zoom. Return `undefined` for
+   * the canvas level. Focus and connection gestures can still raise it.
+   */
+  getNodeDetailLevel?: (
+    node: GraphCanvasNodeData,
+    level: GraphCanvasDetailLevel,
+  ) => GraphCanvasDetailLevel | undefined;
+  /** Called after the canvas detail level changes, with the new level. */
+  onDetailLevelChange?: (level: GraphCanvasDetailLevel) => void;
+  /**
    * Diagnostics: a counter object (`createGraphCanvasWorkCounters()`) that the canvas increments
    * with deterministic work counts (plans, candidates, index maintenance, DOM port measurements,
    * whole-document passes) while it renders and handles interactions. Never affects behavior.
@@ -452,6 +473,8 @@ export type GraphCanvasNodeProps = Omit<React.ComponentProps<"div">, "onSelect">
   renderNodeActions?: GraphCanvasProps["renderNodeActions"];
   /** Connection-gesture states of the node's ports (see `getGraphCanvasConnectionTargets`). */
   connectionTargets?: GraphNodeConnectionTargets;
+  /** How much of the node to draw (default `full`, #160). */
+  detailLevel?: GraphCanvasDetailLevel;
   onNodeSelect?: (node: GraphCanvasNodeData) => void;
   onNodeMinimizedChange?: (nodeId: string, minimized: boolean) => void;
   onStartConnection?: (nodeId: string, portId: string) => void;
@@ -481,6 +504,8 @@ export type GraphCanvasToolbarProps = React.ComponentProps<"div"> & {
   zoom: number;
   minZoom?: number;
   maxZoom?: number;
+  /** The canvas's semantic zoom level, shown next to the zoom (#160). */
+  detailLevel?: GraphCanvasDetailLevel;
   readOnly?: boolean;
   selectedLabel?: string;
   toolbarLabel?: React.ReactNode;

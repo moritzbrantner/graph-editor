@@ -58,6 +58,7 @@ import {
   usePlaygroundShellBindings,
   useStudioColorScheme,
 } from "./shell-preferences-panel";
+import { SemanticZoomFixture } from "./semantic-zoom-fixture";
 import { SurfaceGesturesFixture } from "./surface-gestures-fixture";
 import {
   cloneWorkbenchExampleDocument,
@@ -293,6 +294,10 @@ function App() {
     return <ComposedNodeBodyFixture />;
   }
 
+  if (fixture === "semantic-zoom") {
+    return <SemanticZoomFixture />;
+  }
+
   if (fixture === "large-graph") {
     return <LargeGraphFixture />;
   }
@@ -504,6 +509,8 @@ function LargeGraphFixture() {
   const edgeCount = params.has("edges") ? Number(params.get("edges")) : undefined;
   const virtualization = params.get("virtualization") === "off" ? false : undefined;
   const measurePorts = params.get("measurePorts") === "dom" ? "dom" : undefined;
+  // `?semanticZoom=off` draws full detail at every zoom, as before #160.
+  const semanticZoom = params.get("semanticZoom") === "off" ? false : undefined;
   // Idempotent, because StrictMode runs state initializers twice.
   const [workCounters] = React.useState(
     () => (window.graphCanvasWorkCounters ??= createGraphCanvasWorkCounters()),
@@ -571,6 +578,7 @@ function LargeGraphFixture() {
         surfaceHeight="40rem"
         virtualization={virtualization}
         measurePorts={measurePorts}
+        semanticZoom={semanticZoom}
         workCounters={workCounters}
       />
     </main>

@@ -113,6 +113,57 @@ export type GraphNodeConnectionTargets = {
   output?: Readonly<Record<string, GraphNodePortConnectionTarget>>;
 };
 
+/**
+ * How much of a node is drawn (#160). Semantic zoom picks it from the canvas zoom. It never changes
+ * a node's geometry, so edges, hit testing and bounds stay put when it changes:
+ *
+ * - `overview`: structure and identity. The shell with its tone and selection, the label (scaled to
+ *   stay legible) and the status icon. No port rows, body, chip, menu or controls; the select
+ *   button describes the ports and status to assistive technology instead.
+ * - `labels`: header, labels and ports. Inline settings (body, port content and minimized content)
+ *   are left out; the body keeps its reserved space as an empty placeholder.
+ * - `full`: everything, including inline settings.
+ */
+export type GraphNodeDetailLevel = "overview" | "labels" | "full";
+
+/** Detail levels from least to most detail. */
+export const graphNodeDetailLevels: readonly GraphNodeDetailLevel[] = [
+  "overview",
+  "labels",
+  "full",
+];
+
+/** The more detailed of two levels. */
+export function maxGraphNodeDetailLevel(
+  left: GraphNodeDetailLevel,
+  right: GraphNodeDetailLevel,
+): GraphNodeDetailLevel {
+  return graphNodeDetailLevels.indexOf(left) >= graphNodeDetailLevels.indexOf(right) ? left : right;
+}
+
+/**
+ * What an `overview` node no longer draws, as text: its ports and its status. It is the accessible
+ * description of the overview node's select button, so reduced detail is never only visual.
+ */
+export function describeGraphNodeOverview(node: GraphNodeData) {
+  const portList = (ports: readonly GraphNodePort[]) => ports.map((port) => port.label).join(", ");
+  const parts: string[] = [];
+  if (node.inputs?.length) parts.push(`Inputs: ${portList(node.inputs)}`);
+  if (node.outputs?.length) parts.push(`Outputs: ${portList(node.outputs)}`);
+  if (node.status && node.status !== "idle") parts.push(`Status: ${node.status}`);
+  return parts.length > 0 ? parts.join(". ") : "No ports";
+}
+
+/**
+ * Font size of overview text: about `screenSize` pixels on screen at the canvas zoom, read from the
+ * `--graph-canvas-zoom` variable `GraphCanvas` sets on its viewport, so zooming restyles it without
+ * rerendering. It never exceeds `maxSize` graph pixels, so it stays inside the node. Outside a
+ * canvas it is `screenSize` pixels.
+ */
+export function getGraphNodeOverviewFontSize(maxSize: number, screenSize = 12) {
+  return `min(calc(${screenSize}px / var(--graph-canvas-zoom, 1)), ${Math.max(screenSize, Math.floor(maxSize))}px)`;
+}
+
 export type GraphNodeProps<
   Inputs extends readonly GraphNodePort[] = readonly GraphNodePort[],
   Outputs extends readonly GraphNodePort[] = readonly GraphNodePort[],
@@ -129,6 +180,11 @@ export type GraphNodeProps<
   nodeWidth?: GraphNodeLayoutOptions["nodeWidth"];
   /** @deprecated Minimized nodes are always one line since #48. Accepted and ignored. */
   minimizedLayout?: GraphNodeLayoutOptions["minimizedLayout"];
+  /**
+   * How much of the node to draw (default `full`, #160); see `GraphNodeDetailLevel`. Geometry is
+   * the same at every level. `GraphCanvas` sets it from its semantic zoom.
+   */
+  detailLevel?: GraphNodeDetailLevel;
   /** Composed content between the header and the ports of an expanded node. */
   body?: React.ReactNode;
   /** Compact content inline in a minimized node's header, after its label. */

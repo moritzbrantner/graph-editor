@@ -68,6 +68,7 @@ export function GraphWorkbench<
     onNodeDropOnEdge,
     getEdgeMenuItems,
     surfaceGestures,
+    semanticZoom,
     hotkeys: controlledHotkeys,
     defaultHotkeys = {},
     onHotkeysChange,
@@ -292,6 +293,7 @@ export function GraphWorkbench<
                 onNodeDropOnEdge={onNodeDropOnEdge}
                 getEdgeMenuItems={getEdgeMenuItems}
                 surfaceGestures={surfaceGestures}
+                semanticZoom={semanticZoom}
               />
             </div>
           </EditorPaneMain>

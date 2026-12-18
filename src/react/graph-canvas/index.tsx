@@ -52,6 +52,16 @@ export {
   type GraphCanvasVisibleArea,
 } from "./render-plan";
 export {
+  getGraphCanvasDetailLevel,
+  getGraphCanvasNodeDetailLevel,
+  graphCanvasSemanticZoomDefaults,
+  resolveGraphCanvasSemanticZoom,
+  type GraphCanvasDetailLevel,
+  type GraphCanvasResolvedSemanticZoom,
+  type GraphCanvasSemanticZoom,
+  type GraphCanvasSemanticZoomOptions,
+} from "./semantic-zoom";
+export {
   getGraphCanvasCubicsPath,
   getGraphCanvasEdgeCubics,
   getGraphCanvasRoutedEdgeCurveBounds,
