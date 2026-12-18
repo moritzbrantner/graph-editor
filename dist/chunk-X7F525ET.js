@@ -1978,6 +1978,16 @@ function isGraphCanvasInteractiveTarget(target) {
     )
   );
 }
+function isGraphCanvasOverlayTarget(target, container) {
+  if (!(target instanceof Node)) {
+    return false;
+  }
+  if (container && !container.contains(target)) {
+    return true;
+  }
+  const element = target instanceof Element ? target : target.parentElement;
+  return Boolean(element?.closest("[popover]"));
+}
 function getWorkflowPointer(event) {
   const nativeEvent = event.nativeEvent;
   const x = [nativeEvent.clientX, nativeEvent.pageX, nativeEvent.x, event.clientX].find(
@@ -4016,8 +4026,6 @@ function GraphCanvasEdgeMenu({
             className: "min-w-48",
             "aria-label": menuLabel,
             onKeyDown: (event) => event.stopPropagation(),
-            onPointerDown: (event) => event.stopPropagation(),
-            onMouseDown: (event) => event.stopPropagation(),
             onContextMenu: (event) => {
               event.preventDefault();
               event.stopPropagation();
@@ -6291,6 +6299,7 @@ function GraphCanvas({
     };
   };
   const acceptsInput = (event) => interaction.acceptsInput(event.type, isGraphCanvasPointerEvent(event) ? event : void 0);
+  const acceptsPress = (event) => !isGraphCanvasOverlayTarget(event.target, surfaceRef.current) && acceptsInput(event);
   const handlePointerMove = (event) => {
     if (readOnly || !acceptsInput(event)) {
       return;
@@ -6394,7 +6403,7 @@ function GraphCanvas({
   };
   const handleNodePointerDown = React12.useCallback(
     (event, node) => {
-      if (!interaction.acceptsInput(event.type, isGraphCanvasPointerEvent(event) ? event : void 0)) {
+      if (isGraphCanvasOverlayTarget(event.target, surfaceRef.current) || !interaction.acceptsInput(event.type, isGraphCanvasPointerEvent(event) ? event : void 0)) {
         return;
       }
       interaction.setKeyboardTarget(null);
@@ -6502,7 +6511,7 @@ function GraphCanvas({
     commitSelectionState(nextSelection);
   };
   const handleSurfacePointerDown = (event) => {
-    if (!acceptsInput(event) || event.button !== 0 && event.button !== void 0 || isGraphCanvasInteractiveTarget(event.target) || isGraphCanvasSurfaceChromePress(event)) {
+    if (!acceptsPress(event) || event.button !== 0 && event.button !== void 0 || isGraphCanvasInteractiveTarget(event.target) || isGraphCanvasSurfaceChromePress(event)) {
       return;
     }
     if (readOnly) {
@@ -6590,7 +6599,7 @@ function GraphCanvas({
   };
   const handleWheel = (event) => {
     const surface = event.currentTarget;
-    if (!(surface instanceof HTMLElement) || event.target instanceof Element && event.target.closest("[popover]") || isGraphCanvasChromeTarget(event.target)) {
+    if (!(surface instanceof HTMLElement) || isGraphCanvasOverlayTarget(event.target, surface) || isGraphCanvasChromeTarget(event.target)) {
       return;
     }
     const action = resolveGraphCanvasWheelAction(
@@ -7132,7 +7141,7 @@ function GraphCanvas({
     return true;
   };
   const handleKeyDown = (event) => {
-    if (isGraphCanvasEditableTarget(event.target) || isGraphNodeContentTarget(event.target)) {
+    if (isGraphCanvasEditableTarget(event.target) || isGraphNodeContentTarget(event.target) || isGraphCanvasOverlayTarget(event.target, event.currentTarget)) {
       return;
     }
     const shouldCancel = isCancelKeyboardEvent ? isCancelKeyboardEvent(event) : event.key === "Escape";
@@ -7465,7 +7474,7 @@ function GraphCanvas({
                           onToggle: toggleGroupCollapsed,
                           onFramePointerDown: (event) => {
                             event.stopPropagation();
-                            if (!acceptsInput(event)) {
+                            if (!acceptsPress(event)) {
                               return;
                             }
                             selectItem(
