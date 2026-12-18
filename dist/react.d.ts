@@ -1693,6 +1693,13 @@ declare function GraphCanvasDependencyTraceBar({ description, direction, onDirec
 
 declare const GraphCanvasNode: React.MemoExoticComponent<({ node, selected, hidden, layer, readOnly, pendingConnection, inputsConnectable, showPortColumnHeaders, showNodeCategory, getNodeWidth, minimizedNodeLayout: _minimizedNodeLayout, renderNodeBody, getNodeBodyHeight, renderMinimizedNodeContent, renderPortContent, getNodeMenuItems, nodeMenuLabel, renderNodeTitle, renderNodeActions, connectionTargets, detailLevel, dependencyTrace, onNodeSelect, onNodeMinimizedChange, onStartConnection, onCompleteConnection, onInputPointerUp, onOutputPointerDown, onOutputPointerUp, onNodePointerDown, className, ...props }: GraphCanvasNodeProps) => React.JSX.Element>;
 
+/**
+ * The canvas's single-row toolbar (#224): the title and the zoom controls always show; the other
+ * actions collapse, last first, into a "More actions" menu when the row runs out of width, and the
+ * detail level text then hides from view (it stays announced). Its height never depends on the
+ * width or on the selection, so the canvas below never moves. When even the collapsed row is too
+ * wide, it scrolls horizontally.
+ */
 declare function GraphCanvasToolbar({ zoom, minZoom, maxZoom, detailLevel, readOnly, selectedLabel, toolbarLabel, onZoomChange, onFitView, onDeleteSelection, onFindNode, dependencyTraceDirection, onTraceDependencies, canTraceDependencies, onAddAnnotation, className, ...props }: GraphCanvasToolbarProps): React.JSX.Element;
 
 declare function GraphCanvasMiniMap({ nodes, edges: _edges, selectedNodeId, showPortColumnHeaders, getNodeWidth, minimizedNodeLayout: _minimizedNodeLayout, layoutOptions: canvasLayoutOptions, collapsedGroups, selectedGroupIds, className, ...props }: GraphCanvasMiniMapProps): React.JSX.Element;

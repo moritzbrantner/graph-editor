@@ -3003,7 +3003,7 @@ function resolveGraphCanvasNodeFinder(nodeFinder) {
 
 // src/react/graph-canvas/components/GraphCanvas.tsx
 import { cn as cn18 } from "@moritzbrantner/ui";
-import * as React13 from "react";
+import * as React15 from "react";
 
 // src/react/graph-canvas/group-collapse.ts
 import * as React6 from "react";
@@ -5324,10 +5324,23 @@ function describeGraphCanvasNodeFinderResult(result) {
 }
 
 // src/react/graph-canvas/components/GraphCanvasToolbar.tsx
-import { Badge, Button as Button2, Separator, cn as cn16 } from "@moritzbrantner/ui";
+import {
+  Badge,
+  Button as Button2,
+  DropdownMenu as DropdownMenu4,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent as DropdownMenuContent4,
+  DropdownMenuItem as DropdownMenuItem4,
+  DropdownMenuSeparator as DropdownMenuSeparator2,
+  DropdownMenuShortcut,
+  DropdownMenuTrigger as DropdownMenuTrigger4,
+  Separator,
+  cn as cn16
+} from "@moritzbrantner/ui";
 import {
   ArrowLeftFromLineIcon as ArrowLeftFromLineIcon2,
   ArrowRightFromLineIcon as ArrowRightFromLineIcon2,
+  EllipsisIcon,
   Maximize2Icon,
   MinusIcon,
   PlusIcon,
@@ -5336,12 +5349,88 @@ import {
   Trash2Icon,
   WorkflowIcon
 } from "lucide-react";
-import { Fragment as Fragment4, jsx as jsx25, jsxs as jsxs17 } from "react/jsx-runtime";
+import * as React14 from "react";
+
+// src/react/toolbar-overflow.ts
+import * as React13 from "react";
+var toolbarOverflowTriggerId = "toolbar-overflow-trigger";
+function planToolbarOverflow({
+  available,
+  reserved,
+  gap,
+  items,
+  triggerWidth
+}) {
+  if (!(available > 0)) {
+    return { inline: items.length, overflow: false, fits: true };
+  }
+  for (let inline = items.length; inline >= 0; inline -= 1) {
+    const overflow = items.slice(inline).some((item) => item.menu);
+    let width = reserved + (overflow ? gap + triggerWidth : 0);
+    for (let index = 0; index < inline; index += 1) {
+      width += gap + items[index].width;
+    }
+    if (width <= available + 0.5) {
+      return { inline, overflow, fits: true };
+    }
+  }
+  return { inline: 0, overflow: items.some((item) => item.menu), fits: false };
+}
+var samePlan = (a, b) => a === b || a !== null && b !== null && a.inline === b.inline && a.overflow === b.overflow && a.fits === b.fits;
+function useToolbarOverflow({
+  items,
+  rootRef,
+  measureRef,
+  getReservedWidth
+}) {
+  const [plan, setPlan] = React13.useState(null);
+  const itemsKey = items.map((item) => `${item.id}:${item.menu ? 1 : 0}`).join("|");
+  const itemsRef = React13.useRef(items);
+  itemsRef.current = items;
+  const getReservedWidthRef = React13.useRef(getReservedWidth);
+  getReservedWidthRef.current = getReservedWidth;
+  React13.useLayoutEffect(() => {
+    const root = rootRef.current;
+    const measure = measureRef.current;
+    if (!root || !measure) {
+      return;
+    }
+    const update = () => {
+      const widthOf = (id) => measure.querySelector(`[data-toolbar-overflow-measure="${id}"]`)?.getBoundingClientRect().width ?? 0;
+      const style = getComputedStyle(root);
+      const available = root.clientWidth - (Number.parseFloat(style.paddingLeft) || 0) - (Number.parseFloat(style.paddingRight) || 0);
+      const next = planToolbarOverflow({
+        available,
+        reserved: getReservedWidthRef.current(root),
+        gap: Number.parseFloat(style.columnGap) || 0,
+        items: itemsRef.current.map(({ id, menu }) => ({ id, menu, width: widthOf(id) })),
+        triggerWidth: widthOf(toolbarOverflowTriggerId)
+      });
+      setPlan((current) => samePlan(current, next) ? current : next);
+    };
+    update();
+    if (typeof ResizeObserver === "undefined") {
+      return;
+    }
+    const observer = new ResizeObserver(update);
+    for (const element of [root, ...Array.from(root.children), ...Array.from(measure.children)]) {
+      if (element !== measure) {
+        observer.observe(element);
+      }
+    }
+    return () => observer.disconnect();
+  }, [itemsKey, rootRef, measureRef]);
+  return plan;
+}
+
+// src/react/graph-canvas/components/GraphCanvasToolbar.tsx
+import { Fragment as Fragment5, jsx as jsx25, jsxs as jsxs17 } from "react/jsx-runtime";
 var graphCanvasDetailLevelLabels = {
   overview: "Overview",
   labels: "Labels and ports",
   full: "Full detail"
 };
+var detailLevelItemId = "detail-level";
 function GraphCanvasToolbar({
   zoom,
   minZoom = 0.5,
@@ -5361,133 +5450,335 @@ function GraphCanvasToolbar({
   className,
   ...props
 }) {
-  const traceButton = (direction, label, icon) => {
-    const pressed = dependencyTraceDirection === direction;
-    return /* @__PURE__ */ jsx25(
-      Button2,
-      {
-        type: "button",
-        variant: pressed ? "secondary" : "outline",
-        size: "icon-sm",
-        "aria-label": label,
-        "aria-pressed": pressed,
+  const rootRef = React14.useRef(null);
+  const measureRef = React14.useRef(null);
+  const triggerRef = React14.useRef(null);
+  const actions = [];
+  if (onFindNode) {
+    actions.push({
+      id: "find-node",
+      group: "navigate",
+      label: "Find node",
+      icon: /* @__PURE__ */ jsx25(SearchIcon2, {}),
+      onSelect: onFindNode,
+      keyShortcuts: "Control+F Meta+F",
+      shortcutHint: "Ctrl+F"
+    });
+  }
+  if (onTraceDependencies) {
+    for (const [direction, label, icon] of [
+      ["upstream", "Trace upstream", /* @__PURE__ */ jsx25(ArrowLeftFromLineIcon2, {}, "icon")],
+      ["downstream", "Trace downstream", /* @__PURE__ */ jsx25(ArrowRightFromLineIcon2, {}, "icon")]
+    ]) {
+      const pressed = dependencyTraceDirection === direction;
+      actions.push({
+        id: `trace-${direction}`,
+        group: "navigate",
+        label,
+        icon,
+        pressed,
         disabled: !pressed && !canTraceDependencies,
-        onClick: () => onTraceDependencies?.(pressed ? null : direction),
-        children: icon
-      }
-    );
+        onSelect: () => onTraceDependencies(pressed ? null : direction)
+      });
+    }
+  }
+  if (onAddAnnotation) {
+    actions.push({
+      id: "add-note",
+      group: "edit",
+      label: "Add note",
+      icon: /* @__PURE__ */ jsx25(StickyNoteIcon2, {}),
+      disabled: readOnly,
+      onSelect: onAddAnnotation
+    });
+  }
+  actions.push({
+    id: "delete-selection",
+    group: "edit",
+    label: "Delete selected",
+    icon: /* @__PURE__ */ jsx25(Trash2Icon, {}),
+    disabled: readOnly || !selectedLabel,
+    destructive: true,
+    onSelect: () => onDeleteSelection?.()
+  });
+  const overflowItems = [
+    ...actions.map((action) => ({ id: action.id, menu: true })),
+    ...detailLevel ? [{ id: detailLevelItemId, menu: false }] : []
+  ];
+  const plan = useToolbarOverflow({
+    items: overflowItems,
+    rootRef,
+    measureRef,
+    getReservedWidth: getGraphCanvasToolbarReservedWidth
+  });
+  const inlineCount = plan?.inline ?? overflowItems.length;
+  const inlineIds = new Set(overflowItems.slice(0, inlineCount).map((item) => item.id));
+  const inlineActions = actions.filter((action) => inlineIds.has(action.id));
+  const menuActions = actions.filter((action) => !inlineIds.has(action.id));
+  const showDetailLevel = inlineIds.has(detailLevelItemId);
+  const runFromMenu = (action) => {
+    window.setTimeout(() => {
+      triggerRef.current?.focus({ preventScroll: true });
+      action.onSelect();
+    }, 0);
   };
+  const detailLevelText = detailLevel ? graphCanvasDetailLevelLabels[detailLevel] : null;
   return /* @__PURE__ */ jsxs17(
     "div",
     {
+      ref: rootRef,
       "data-slot": "workflow-builder-toolbar",
+      "data-overflow": plan?.overflow ? "menu" : void 0,
       role: "toolbar",
       "aria-label": "Workflow builder controls",
-      className: cn16("flex flex-wrap items-center justify-between gap-2", className),
+      className: cn16(
+        "relative flex flex-nowrap items-center gap-2",
+        plan && !plan.fits && "overflow-x-auto overscroll-x-contain",
+        className
+      ),
       ...props,
       children: [
-        /* @__PURE__ */ jsxs17("div", { className: "flex items-center gap-2 text-sm font-medium", children: [
-          /* @__PURE__ */ jsx25(WorkflowIcon, { className: "size-4 text-muted-foreground", "aria-hidden": "true" }),
-          toolbarLabel,
-          selectedLabel ? /* @__PURE__ */ jsx25(Badge, { variant: "secondary", children: selectedLabel }) : null
-        ] }),
-        /* @__PURE__ */ jsxs17("div", { className: "flex items-center gap-2", children: [
+        /* @__PURE__ */ jsxs17(
+          "div",
+          {
+            "data-toolbar-overflow-reserve": "",
+            className: "flex shrink-0 items-center gap-2 text-sm font-medium",
+            children: [
+              /* @__PURE__ */ jsx25(WorkflowIcon, { className: "size-4 shrink-0 text-muted-foreground", "aria-hidden": "true" }),
+              /* @__PURE__ */ jsx25("span", { className: "max-w-48 truncate", children: toolbarLabel })
+            ]
+          }
+        ),
+        /* @__PURE__ */ jsx25("div", { className: "flex min-w-0 flex-1 items-center", children: selectedLabel ? /* @__PURE__ */ jsx25(
+          Badge,
+          {
+            variant: "secondary",
+            title: selectedLabel,
+            className: "max-w-full min-w-0 shrink justify-start",
+            children: /* @__PURE__ */ jsx25("span", { className: "truncate", children: selectedLabel })
+          }
+        ) : null }),
+        detailLevel ? (
+          // Announced politely: the level changes only when the zoom crosses a threshold.
           /* @__PURE__ */ jsx25(
-            Button2,
+            "span",
             {
-              type: "button",
-              variant: "outline",
-              size: "icon-sm",
-              "aria-label": "Zoom out",
-              disabled: zoom <= minZoom,
-              onClick: () => onZoomChange?.(zoom - 0.1),
-              children: /* @__PURE__ */ jsx25(MinusIcon, {})
-            }
-          ),
-          /* @__PURE__ */ jsxs17("span", { className: "min-w-12 text-center text-xs text-muted-foreground", children: [
-            Math.round(zoom * 100),
-            "%"
-          ] }),
-          detailLevel ? (
-            // Announced politely: the level changes only when the zoom crosses a threshold.
-            /* @__PURE__ */ jsx25(
-              "span",
-              {
-                "data-slot": "workflow-builder-detail-level",
-                "data-detail-level": detailLevel,
-                role: "status",
-                "aria-live": "polite",
-                className: "text-xs whitespace-nowrap text-muted-foreground",
-                children: graphCanvasDetailLevelLabels[detailLevel]
-              }
-            )
-          ) : null,
-          /* @__PURE__ */ jsx25(
-            Button2,
-            {
-              type: "button",
-              variant: "outline",
-              size: "icon-sm",
-              "aria-label": "Zoom in",
-              disabled: zoom >= maxZoom,
-              onClick: () => onZoomChange?.(zoom + 0.1),
-              children: /* @__PURE__ */ jsx25(PlusIcon, {})
-            }
-          ),
-          /* @__PURE__ */ jsx25(
-            Button2,
-            {
-              type: "button",
-              variant: "outline",
-              size: "icon-sm",
-              "aria-label": "Fit view",
-              onClick: onFitView,
-              children: /* @__PURE__ */ jsx25(Maximize2Icon, {})
-            }
-          ),
-          onFindNode || onTraceDependencies ? /* @__PURE__ */ jsx25(Separator, { orientation: "vertical", className: "h-6" }) : null,
-          onFindNode ? /* @__PURE__ */ jsx25(
-            Button2,
-            {
-              type: "button",
-              variant: "outline",
-              size: "icon-sm",
-              "aria-label": "Find node",
-              "aria-keyshortcuts": "Control+F Meta+F",
-              onClick: onFindNode,
-              children: /* @__PURE__ */ jsx25(SearchIcon2, {})
-            }
-          ) : null,
-          onTraceDependencies ? /* @__PURE__ */ jsxs17(Fragment4, { children: [
-            traceButton("upstream", "Trace upstream", /* @__PURE__ */ jsx25(ArrowLeftFromLineIcon2, {})),
-            traceButton("downstream", "Trace downstream", /* @__PURE__ */ jsx25(ArrowRightFromLineIcon2, {}))
-          ] }) : null,
-          /* @__PURE__ */ jsx25(Separator, { orientation: "vertical", className: "h-6" }),
-          onAddAnnotation ? /* @__PURE__ */ jsx25(
-            Button2,
-            {
-              type: "button",
-              variant: "outline",
-              size: "icon-sm",
-              "aria-label": "Add note",
-              disabled: readOnly,
-              onClick: onAddAnnotation,
-              children: /* @__PURE__ */ jsx25(StickyNoteIcon2, {})
-            }
-          ) : null,
-          /* @__PURE__ */ jsx25(
-            Button2,
-            {
-              type: "button",
-              variant: "outline",
-              size: "icon-sm",
-              "aria-label": "Delete selected",
-              disabled: readOnly || !selectedLabel,
-              onClick: onDeleteSelection,
-              children: /* @__PURE__ */ jsx25(Trash2Icon, {})
+              "data-slot": "workflow-builder-detail-level",
+              "data-detail-level": detailLevel,
+              role: "status",
+              "aria-live": "polite",
+              className: cn16(
+                "shrink-0 text-xs whitespace-nowrap text-muted-foreground",
+                !showDetailLevel && "sr-only"
+              ),
+              children: detailLevelText
             }
           )
-        ] })
+        ) : null,
+        /* @__PURE__ */ jsxs17(
+          "div",
+          {
+            "data-slot": "workflow-builder-zoom-controls",
+            "data-toolbar-overflow-reserve": "",
+            className: "flex shrink-0 items-center gap-2",
+            children: [
+              /* @__PURE__ */ jsx25(
+                Button2,
+                {
+                  type: "button",
+                  variant: "outline",
+                  size: "icon-sm",
+                  "aria-label": "Zoom out",
+                  disabled: zoom <= minZoom,
+                  onClick: () => onZoomChange?.(zoom - 0.1),
+                  children: /* @__PURE__ */ jsx25(MinusIcon, {})
+                }
+              ),
+              /* @__PURE__ */ jsxs17("span", { className: "min-w-12 text-center text-xs text-muted-foreground", children: [
+                Math.round(zoom * 100),
+                "%"
+              ] }),
+              /* @__PURE__ */ jsx25(
+                Button2,
+                {
+                  type: "button",
+                  variant: "outline",
+                  size: "icon-sm",
+                  "aria-label": "Zoom in",
+                  disabled: zoom >= maxZoom,
+                  onClick: () => onZoomChange?.(zoom + 0.1),
+                  children: /* @__PURE__ */ jsx25(PlusIcon, {})
+                }
+              ),
+              /* @__PURE__ */ jsx25(
+                Button2,
+                {
+                  type: "button",
+                  variant: "outline",
+                  size: "icon-sm",
+                  "aria-label": "Fit view",
+                  onClick: onFitView,
+                  children: /* @__PURE__ */ jsx25(Maximize2Icon, {})
+                }
+              )
+            ]
+          }
+        ),
+        inlineActions.map((action, index) => /* @__PURE__ */ jsx25(
+          GraphCanvasToolbarInlineAction,
+          {
+            action,
+            separated: action.group !== (actions[index - 1]?.group ?? null)
+          },
+          action.id
+        )),
+        plan?.overflow ? /* @__PURE__ */ jsxs17(DropdownMenu4, { children: [
+          /* @__PURE__ */ jsx25(DropdownMenuTrigger4, { asChild: true, children: /* @__PURE__ */ jsx25(
+            Button2,
+            {
+              ref: triggerRef,
+              type: "button",
+              variant: "outline",
+              size: "icon-sm",
+              "aria-label": "More actions",
+              "data-slot": "workflow-builder-toolbar-overflow",
+              className: "shrink-0",
+              children: /* @__PURE__ */ jsx25(EllipsisIcon, {})
+            }
+          ) }),
+          /* @__PURE__ */ jsx25(
+            DropdownMenuContent4,
+            {
+              "data-slot": "workflow-builder-toolbar-menu",
+              align: "end",
+              sideOffset: 4,
+              className: "min-w-48",
+              onKeyDown: (event) => event.stopPropagation(),
+              onCloseAutoFocus: (event) => {
+                const active = document.activeElement;
+                if (active && active !== document.body && active !== triggerRef.current) {
+                  event.preventDefault();
+                }
+              },
+              children: menuActions.map((action, index) => {
+                const separated = index > 0 && action.group !== menuActions[index - 1].group;
+                const content = /* @__PURE__ */ jsxs17(Fragment5, { children: [
+                  action.icon,
+                  action.label,
+                  action.shortcutHint ? /* @__PURE__ */ jsx25(DropdownMenuShortcut, { children: action.shortcutHint }) : null
+                ] });
+                return /* @__PURE__ */ jsxs17(React14.Fragment, { children: [
+                  separated ? /* @__PURE__ */ jsx25(DropdownMenuSeparator2, {}) : null,
+                  action.pressed === void 0 ? /* @__PURE__ */ jsx25(
+                    DropdownMenuItem4,
+                    {
+                      "data-item-id": action.id,
+                      disabled: action.disabled,
+                      variant: action.destructive ? "destructive" : "default",
+                      onSelect: () => runFromMenu(action),
+                      children: content
+                    }
+                  ) : (
+                    // A toggle shows its state as a check mark, not only a color (#190).
+                    /* @__PURE__ */ jsx25(
+                      DropdownMenuCheckboxItem,
+                      {
+                        "data-item-id": action.id,
+                        disabled: action.disabled,
+                        checked: action.pressed,
+                        onSelect: () => runFromMenu(action),
+                        children: content
+                      }
+                    )
+                  )
+                ] }, action.id);
+              })
+            }
+          )
+        ] }) : null,
+        /* @__PURE__ */ jsxs17(
+          "div",
+          {
+            ref: measureRef,
+            "aria-hidden": "true",
+            inert: true,
+            className: "pointer-events-none invisible absolute top-0 left-0 flex h-0 w-0 items-center gap-2 overflow-hidden",
+            children: [
+              actions.map((action, index) => /* @__PURE__ */ jsx25(
+                GraphCanvasToolbarInlineAction,
+                {
+                  action,
+                  separated: action.group !== (actions[index - 1]?.group ?? null),
+                  measure: true
+                },
+                action.id
+              )),
+              detailLevelText ? /* @__PURE__ */ jsx25(
+                "span",
+                {
+                  "data-toolbar-overflow-measure": detailLevelItemId,
+                  className: "shrink-0 text-xs whitespace-nowrap",
+                  children: detailLevelText
+                }
+              ) : null,
+              /* @__PURE__ */ jsx25(
+                Button2,
+                {
+                  type: "button",
+                  variant: "outline",
+                  size: "icon-sm",
+                  tabIndex: -1,
+                  "data-toolbar-overflow-measure": toolbarOverflowTriggerId,
+                  className: "shrink-0",
+                  children: /* @__PURE__ */ jsx25(EllipsisIcon, {})
+                }
+              )
+            ]
+          }
+        )
+      ]
+    }
+  );
+}
+function getGraphCanvasToolbarReservedWidth(root) {
+  const gap = Number.parseFloat(getComputedStyle(root).columnGap) || 0;
+  const reserved = Array.from(
+    root.querySelectorAll(":scope > [data-toolbar-overflow-reserve]")
+  );
+  return reserved.reduce((width, element) => width + element.getBoundingClientRect().width, 0) + // One gap after the title, one after the selection slot.
+  gap * reserved.length;
+}
+function GraphCanvasToolbarInlineAction({
+  action,
+  separated,
+  measure = false
+}) {
+  return /* @__PURE__ */ jsxs17(
+    "span",
+    {
+      "data-toolbar-overflow-measure": measure ? action.id : void 0,
+      className: "flex shrink-0 items-center gap-2",
+      children: [
+        separated ? /* @__PURE__ */ jsx25(Separator, { orientation: "vertical", className: "h-6" }) : null,
+        /* @__PURE__ */ jsx25(
+          Button2,
+          {
+            type: "button",
+            variant: action.pressed ? "secondary" : "outline",
+            size: "icon-sm",
+            "aria-label": measure ? void 0 : action.label,
+            "aria-pressed": measure ? void 0 : action.pressed,
+            "aria-keyshortcuts": measure ? void 0 : action.keyShortcuts,
+            tabIndex: measure ? -1 : void 0,
+            disabled: action.disabled,
+            className: cn16(
+              "relative",
+              action.pressed && "after:absolute after:inset-x-2 after:bottom-1 after:h-0.5 after:rounded-full after:bg-current"
+            ),
+            onClick: measure ? void 0 : action.onSelect,
+            children: action.icon
+          }
+        )
       ]
     }
   );
@@ -5496,7 +5787,7 @@ function GraphCanvasToolbar({
 // src/react/graph-canvas/components/GraphCanvasWireTies.tsx
 import { cn as cn17 } from "@moritzbrantner/ui";
 import { XIcon as XIcon3 } from "lucide-react";
-import { Fragment as Fragment5, jsx as jsx26, jsxs as jsxs18 } from "react/jsx-runtime";
+import { Fragment as Fragment6, jsx as jsx26, jsxs as jsxs18 } from "react/jsx-runtime";
 function GraphCanvasWireTieHandle({
   tieId,
   x,
@@ -5634,7 +5925,7 @@ function GraphCanvasWireTieReveal({
   }
   const source = describeEndpoint(nodeById, edge.sourceNodeId, edge.sourcePortId, "output");
   const target = describeEndpoint(nodeById, edge.targetNodeId, edge.targetPortId, "input");
-  return /* @__PURE__ */ jsxs18(Fragment5, { children: [
+  return /* @__PURE__ */ jsxs18(Fragment6, { children: [
     /* @__PURE__ */ jsxs18(
       "svg",
       {
@@ -5753,7 +6044,7 @@ function GraphCanvasWireTieStrokePreview({
 }
 
 // src/react/graph-canvas/components/GraphCanvas.tsx
-import { Fragment as Fragment6, jsx as jsx27, jsxs as jsxs19 } from "react/jsx-runtime";
+import { Fragment as Fragment7, jsx as jsx27, jsxs as jsxs19 } from "react/jsx-runtime";
 var noGroupBounds = [];
 var noWireTies = [];
 var noAnnotations = [];
@@ -5772,7 +6063,7 @@ function getGraphCanvasEdgeGeometry(sourcePoint, targetPoint, route) {
     ...route ? { route } : {}
   };
 }
-var useIsomorphicLayoutEffect = typeof window === "undefined" ? React13.useEffect : React13.useLayoutEffect;
+var useIsomorphicLayoutEffect = typeof window === "undefined" ? React15.useEffect : React15.useLayoutEffect;
 function GraphCanvas({
   nodes,
   edges,
@@ -5872,44 +6163,44 @@ function GraphCanvas({
   className,
   ...props
 }) {
-  const [interaction] = React13.useState(
+  const [interaction] = React15.useState(
     () => createGraphCanvasInteractionController({
       defaultViewport,
       defaultZoom,
       defaultSelection: clearGraphEditorSelection()
     })
   );
-  const [portPoints, setPortPoints] = React13.useState({});
-  const [surfaceArea, setSurfaceArea] = React13.useState(() => ({
+  const [portPoints, setPortPoints] = React15.useState({});
+  const [surfaceArea, setSurfaceArea] = React15.useState(() => ({
     scrollLeft: 0,
     scrollTop: 0,
     width: typeof window === "undefined" ? 0 : window.innerWidth,
     height: typeof window === "undefined" ? 0 : window.innerHeight
   }));
-  const viewportRef = React13.useRef(null);
-  const surfaceRef = React13.useRef(null);
-  const suppressNextPortClickRef = React13.useRef(false);
-  const gestureCaptureRef = React13.useRef(null);
-  const connectionDragHoverRef = React13.useRef(null);
-  const [connectionRejection, setConnectionRejection] = React13.useState(null);
-  const connectionRejectionIdRef = React13.useRef(0);
-  const [wireTieStatus, setWireTieStatus] = React13.useState(
+  const viewportRef = React15.useRef(null);
+  const surfaceRef = React15.useRef(null);
+  const suppressNextPortClickRef = React15.useRef(false);
+  const gestureCaptureRef = React15.useRef(null);
+  const connectionDragHoverRef = React15.useRef(null);
+  const [connectionRejection, setConnectionRejection] = React15.useState(null);
+  const connectionRejectionIdRef = React15.useRef(0);
+  const [wireTieStatus, setWireTieStatus] = React15.useState(
     null
   );
-  const wireTieStatusIdRef = React13.useRef(0);
-  const [annotationStatus, setAnnotationStatus] = React13.useState(null);
-  const annotationStatusIdRef = React13.useRef(0);
+  const wireTieStatusIdRef = React15.useRef(0);
+  const [annotationStatus, setAnnotationStatus] = React15.useState(null);
+  const annotationStatusIdRef = React15.useRef(0);
   const edgeDropEnabled = !readOnly && Boolean(getNodeDropOnEdge || onNodeDropOnEdge);
-  const edgeDropVerdictRef = React13.useRef(null);
-  const [contextMenu, setContextMenu] = React13.useState(null);
-  const contextMenuOpenRef = React13.useRef(null);
-  const menuLongPressRef = React13.useRef(null);
-  const clearConnectionRejection = React13.useCallback(() => setConnectionRejection(null), []);
-  const workRef = React13.useRef(workCounters);
+  const edgeDropVerdictRef = React15.useRef(null);
+  const [contextMenu, setContextMenu] = React15.useState(null);
+  const contextMenuOpenRef = React15.useRef(null);
+  const menuLongPressRef = React15.useRef(null);
+  const clearConnectionRejection = React15.useCallback(() => setConnectionRejection(null), []);
+  const workRef = React15.useRef(workCounters);
   workRef.current = workCounters;
-  const selectionDocument = React13.useMemo(() => ({ nodes, edges, groups }), [edges, groups, nodes]);
+  const selectionDocument = React15.useMemo(() => ({ nodes, edges, groups }), [edges, groups, nodes]);
   const externalSelectionProvided = selectedNodeIds !== void 0 || selectedEdgeIds !== void 0 || selectedGroupIds !== void 0 || selectedNodeId !== void 0 || selectedEdgeId !== void 0 || selectedGroupId !== void 0;
-  const controlledSelection = React13.useMemo(
+  const controlledSelection = React15.useMemo(
     () => externalSelectionProvided ? {
       nodeIds: selectedNodeIds ? [...selectedNodeIds] : selectedNodeId ? [selectedNodeId] : [],
       edgeIds: selectedEdgeIds ? [...selectedEdgeIds] : selectedEdgeId ? [selectedEdgeId] : [],
@@ -5962,7 +6253,7 @@ function GraphCanvas({
     (current) => current.getViewport().zoom
   );
   const requestedSemanticZoom = resolveGraphCanvasSemanticZoom(semanticZoom);
-  const resolvedSemanticZoom = React13.useMemo(
+  const resolvedSemanticZoom = React15.useMemo(
     () => requestedSemanticZoom,
     // Only the resolved values matter, not the identity of an inline options object.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
@@ -5973,13 +6264,13 @@ function GraphCanvas({
       requestedSemanticZoom.hysteresis
     ]
   );
-  const [detailLevelBox] = React13.useState(() => ({
+  const [detailLevelBox] = React15.useState(() => ({
     current: null
   }));
   const canvasDetailLevel = useGraphCanvasInteractionSelector(
     interaction,
     "viewport",
-    React13.useCallback(
+    React15.useCallback(
       (current) => {
         const level = getGraphCanvasDetailLevel(
           current.getViewport().zoom,
@@ -5992,18 +6283,18 @@ function GraphCanvas({
       [detailLevelBox, resolvedSemanticZoom]
     )
   );
-  const canvasDetailLevelRef = React13.useRef(canvasDetailLevel);
+  const canvasDetailLevelRef = React15.useRef(canvasDetailLevel);
   canvasDetailLevelRef.current = canvasDetailLevel;
-  const onDetailLevelChangeRef = React13.useRef(onDetailLevelChange);
+  const onDetailLevelChangeRef = React15.useRef(onDetailLevelChange);
   onDetailLevelChangeRef.current = onDetailLevelChange;
-  const reportedDetailLevelRef = React13.useRef(canvasDetailLevel);
-  React13.useEffect(() => {
+  const reportedDetailLevelRef = React15.useRef(canvasDetailLevel);
+  React15.useEffect(() => {
     if (reportedDetailLevelRef.current !== canvasDetailLevel) {
       reportedDetailLevelRef.current = canvasDetailLevel;
       onDetailLevelChangeRef.current?.(canvasDetailLevel);
     }
   }, [canvasDetailLevel]);
-  const [connectionHoverNodeId, setConnectionHoverNodeId] = React13.useState(null);
+  const [connectionHoverNodeId, setConnectionHoverNodeId] = React15.useState(null);
   const dragState = useGraphCanvasInteractionSelector(
     interaction,
     "nodeDrag",
@@ -6029,7 +6320,7 @@ function GraphCanvas({
     graphCanvasConnectionDragStructuresEqual
   );
   const connectionDragActive = connectionDrag !== null;
-  React13.useEffect(() => {
+  React15.useEffect(() => {
     if (!connectionDragActive) {
       connectionDragHoverRef.current = moveGraphConnectionDragHover(
         connectionDragHoverRef.current,
@@ -6051,18 +6342,18 @@ function GraphCanvas({
     hiddenNodeIds,
     workRef.current
   );
-  const hostHiddenNodeIdSet = React13.useMemo(() => new Set(hiddenNodeIds ?? []), [hiddenNodeIds]);
-  const hiddenNodeIdSet = React13.useMemo(() => {
+  const hostHiddenNodeIdSet = React15.useMemo(() => new Set(hiddenNodeIds ?? []), [hiddenNodeIds]);
+  const hiddenNodeIdSet = React15.useMemo(() => {
     const ids = new Set(hiddenNodeIds ?? []);
     collapseMembership?.hiddenNodeIds.forEach((nodeId) => ids.add(nodeId));
     return ids;
   }, [collapseMembership, hiddenNodeIds]);
-  const hiddenEdgeIdSet = React13.useMemo(() => {
+  const hiddenEdgeIdSet = React15.useMemo(() => {
     const ids = new Set(hiddenEdgeIds ?? []);
     collapseMembership?.hiddenEdgeIds.forEach((edgeId) => ids.add(edgeId));
     return ids;
   }, [collapseMembership, hiddenEdgeIds]);
-  const { visibleEdges, visibleEdgeIds } = React13.useMemo(() => {
+  const { visibleEdges, visibleEdgeIds } = React15.useMemo(() => {
     if (workRef.current) workRef.current.edgeScans += 1;
     const visible = [];
     const ids = /* @__PURE__ */ new Set();
@@ -6074,7 +6365,7 @@ function GraphCanvas({
     }
     return { visibleEdges: visible, visibleEdgeIds: ids };
   }, [edges, hiddenEdgeIdSet]);
-  const edgeDropEdgeById = React13.useMemo(() => {
+  const edgeDropEdgeById = React15.useMemo(() => {
     if (!edgeDropEnabled) {
       return null;
     }
@@ -6084,17 +6375,17 @@ function GraphCanvas({
   const committedWireTies = wireTies ?? noWireTies;
   const committedAnnotations = enableAnnotations ? annotations ?? noAnnotations : noAnnotations;
   const canEditAnnotations = enableAnnotations && !readOnly && Boolean(onAnnotationsChange);
-  const tieRoutes = React13.useMemo(
+  const tieRoutes = React15.useMemo(
     () => getGraphCanvasWireTieRoutes(committedWireTies, visibleEdgeIds),
     [committedWireTies, visibleEdgeIds]
   );
   const draggedTieId = wireTieDrag?.tieId ?? null;
-  const draggedTieMemberIds = React13.useMemo(
+  const draggedTieMemberIds = React15.useMemo(
     () => draggedTieId ? committedWireTies.find((tie) => tie.id === draggedTieId)?.edgeIds ?? noEdgeIds : noEdgeIds,
     [committedWireTies, draggedTieId]
   );
   const draggedTiePosition = wireTieDrag?.moved ? wireTieDrag.position : null;
-  const draggedTieRoutes = React13.useMemo(() => {
+  const draggedTieRoutes = React15.useMemo(() => {
     if (!draggedTieId || !draggedTiePosition) {
       return null;
     }
@@ -6110,11 +6401,11 @@ function GraphCanvas({
     draggedTiePosition?.y,
     visibleEdgeIds
   ]);
-  const nodeById = React13.useMemo(() => {
+  const nodeById = React15.useMemo(() => {
     if (workRef.current) workRef.current.nodeScans += 1;
     return new Map(nodes.map((node) => [node.id, node]));
   }, [nodes]);
-  const layoutOptions = React13.useMemo(
+  const layoutOptions = React15.useMemo(
     () => ({
       showPortColumnHeaders,
       ...renderNodeBody && getNodeBodyHeight ? { nodeBodyHeight: getNodeBodyHeight } : {},
@@ -6123,11 +6414,11 @@ function GraphCanvas({
     [getNodeBodyHeight, getNodeWidth, renderNodeBody, showPortColumnHeaders]
   );
   const selectedNode = currentSelectedNodeId ? nodeById.get(currentSelectedNodeId) : void 0;
-  const selectedEdge = React13.useMemo(
+  const selectedEdge = React15.useMemo(
     () => edges.find((edge) => edge.id === currentSelectedEdgeId),
     [currentSelectedEdgeId, edges]
   );
-  const nodeBounds = React13.useMemo(() => {
+  const nodeBounds = React15.useMemo(() => {
     if (workRef.current) workRef.current.nodeScans += 1;
     return new Map(
       nodes.map((node) => {
@@ -6145,11 +6436,11 @@ function GraphCanvas({
     nodeBounds,
     graphNodeSizeFallback
   );
-  const edgePortPoints = React13.useMemo(
+  const edgePortPoints = React15.useMemo(
     () => collapsedPortPoints ? { ...portPoints, ...collapsedPortPoints } : portPoints,
     [collapsedPortPoints, portPoints]
   );
-  const groupBounds = React13.useMemo(() => {
+  const groupBounds = React15.useMemo(() => {
     if (groups.length === 0) {
       return noGroupBounds;
     }
@@ -6168,7 +6459,7 @@ function GraphCanvas({
     }) : bounds;
   }, [collapseProjection, groups.length, hiddenNodeIds, nodeBounds, selectionDocument]);
   const requestedVirtualization = resolveGraphCanvasVirtualization(virtualization);
-  const resolvedVirtualization = React13.useMemo(
+  const resolvedVirtualization = React15.useMemo(
     () => requestedVirtualization,
     // Only the resolved values matter, not the identity of an inline options object.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
@@ -6179,9 +6470,9 @@ function GraphCanvas({
     ]
   );
   const cullingEligible = shouldGraphCanvasCullNodes(nodes.length, resolvedVirtualization);
-  const nodeBoundsRef = React13.useRef(nodeBounds);
+  const nodeBoundsRef = React15.useRef(nodeBounds);
   nodeBoundsRef.current = nodeBounds;
-  const nodeIndexTracker = React13.useMemo(
+  const nodeIndexTracker = React15.useMemo(
     () => createGraphCanvasNodeIndexTracker(
       (node) => nodeBoundsRef.current.get(node.id) ?? {
         x: node.x,
@@ -6191,7 +6482,7 @@ function GraphCanvas({
     ),
     [layoutOptions]
   );
-  const nodeIndex = React13.useMemo(
+  const nodeIndex = React15.useMemo(
     () => nodeIndexTracker.sync(nodes, workRef.current),
     [nodeIndexTracker, nodes]
   );
@@ -6200,11 +6491,11 @@ function GraphCanvas({
     "viewport",
     (current) => cullingEligible ? current.getViewport() : null
   );
-  const visibleGraphBounds = React13.useMemo(
+  const visibleGraphBounds = React15.useMemo(
     () => cullingViewport ? getGraphCanvasVisibleGraphBounds({ viewport: cullingViewport, ...surfaceArea }) : null,
     [cullingViewport, surfaceArea]
   );
-  const pinnedNodeIds = React13.useMemo(
+  const pinnedNodeIds = React15.useMemo(
     () => getGraphCanvasInteractionPinnedNodeIds({
       nodeDrag: dragState,
       focusedNodeId,
@@ -6214,7 +6505,7 @@ function GraphCanvas({
     }),
     [connectionDrag, dragState, focusedNodeId, keyboardTargetNodeId, pendingConnection]
   );
-  const renderPlan = React13.useMemo(() => {
+  const renderPlan = React15.useMemo(() => {
     const plan = planGraphCanvasNodeRender({
       nodes,
       hiddenNodeIds: hiddenNodeIdSet,
@@ -6243,11 +6534,11 @@ function GraphCanvas({
     visibleGraphBounds
   ]);
   const renderedNodeIds = renderPlan.renderedNodeIds;
-  const nodeLayerIndex = React13.useMemo(() => {
+  const nodeLayerIndex = React15.useMemo(() => {
     if (workRef.current) workRef.current.nodeScans += 1;
     return new Map(nodes.map((node, index) => [node.id, index + 1]));
   }, [nodes]);
-  const renderedNodes = React13.useMemo(() => {
+  const renderedNodes = React15.useMemo(() => {
     if (!renderedNodeIds) {
       if (!collapseMembership) {
         return nodes;
@@ -6258,7 +6549,7 @@ function GraphCanvas({
     if (workRef.current) workRef.current.nodeScans += 1;
     return nodes.filter((node) => renderedNodeIds.has(node.id));
   }, [collapseMembership, nodes, renderedNodeIds]);
-  const revealedNodeLevels = React13.useMemo(() => {
+  const revealedNodeLevels = React15.useMemo(() => {
     const levels = /* @__PURE__ */ new Map();
     for (const nodeId of getGraphCanvasInteractionPinnedNodeIds({
       nodeDrag: null,
@@ -6273,7 +6564,7 @@ function GraphCanvas({
     if (focusedNodeId) levels.set(focusedNodeId, "full");
     return levels;
   }, [connectionDrag, connectionHoverNodeId, focusedNodeId, pendingConnection]);
-  const nodeDetailLevels = React13.useMemo(() => {
+  const nodeDetailLevels = React15.useMemo(() => {
     const levels = /* @__PURE__ */ new Map();
     let ports = 0;
     for (const node of renderedNodes) {
@@ -6293,12 +6584,12 @@ function GraphCanvas({
     }
     return levels;
   }, [canvasDetailLevel, getNodeDetailLevel, renderedNodes, revealedNodeLevels]);
-  const renderedGroupBounds = React13.useMemo(() => {
+  const renderedGroupBounds = React15.useMemo(() => {
     const queryBounds = renderPlan.queryBounds;
     return queryBounds ? groupBounds.filter((group) => boundsIntersect(group.bounds, queryBounds)) : groupBounds;
   }, [groupBounds, renderPlan.queryBounds]);
   const finderOptions = resolveGraphCanvasNodeFinder(nodeFinder);
-  const [internalFinderOpen, setInternalFinderOpen] = React13.useState(false);
+  const [internalFinderOpen, setInternalFinderOpen] = React15.useState(false);
   const finderOpen = finderOptions.enabled && (nodeFinderOpen ?? internalFinderOpen);
   const setFinderOpen = (open) => {
     if (nodeFinderOpen === void 0) {
@@ -6307,7 +6598,7 @@ function GraphCanvas({
     onNodeFinderOpenChange?.(open);
   };
   const getNodeSearchText = finderOptions.getNodeSearchText;
-  const nodeSearch = React13.useMemo(() => {
+  const nodeSearch = React15.useMemo(() => {
     if (!finderOpen) {
       return null;
     }
@@ -6332,7 +6623,7 @@ function GraphCanvas({
     nodes
   ]);
   const finderLimit = finderOptions.limit;
-  const searchNodes = React13.useCallback(
+  const searchNodes = React15.useCallback(
     (query) => {
       const results = nodeSearch?.search(query, { limit: finderLimit }) ?? noNodeSearchResults;
       const work = workRef.current;
@@ -6344,9 +6635,9 @@ function GraphCanvas({
     },
     [finderLimit, nodeSearch]
   );
-  const [pendingNodeFocus, setPendingNodeFocus] = React13.useState(null);
-  const [pendingNodeReveal, setPendingNodeReveal] = React13.useState(null);
-  const [internalDependencyTrace, setInternalDependencyTrace] = React13.useState(
+  const [pendingNodeFocus, setPendingNodeFocus] = React15.useState(null);
+  const [pendingNodeReveal, setPendingNodeReveal] = React15.useState(null);
+  const [internalDependencyTrace, setInternalDependencyTrace] = React15.useState(
     defaultDependencyTrace ?? null
   );
   const requestedTrace = dependencyTrace === void 0 ? internalDependencyTrace : dependencyTrace;
@@ -6359,7 +6650,7 @@ function GraphCanvas({
   const traceRootKey = requestedTrace ? requestedTrace.nodeIds.filter((nodeId) => nodeById.has(nodeId)).join("\0") : "";
   const traceDirection = requestedTrace?.direction ?? "upstream";
   const traceActive = traceRootKey !== "";
-  const traceAdjacency = React13.useMemo(
+  const traceAdjacency = React15.useMemo(
     () => {
       if (!traceActive) {
         return null;
@@ -6376,7 +6667,7 @@ function GraphCanvas({
     // oxlint-disable-next-line react-hooks/exhaustive-deps
     [traceActive, edges, nodes.length]
   );
-  const traceResult = React13.useMemo(() => {
+  const traceResult = React15.useMemo(() => {
     if (!traceAdjacency || !traceRootKey) {
       return null;
     }
@@ -6396,13 +6687,13 @@ function GraphCanvas({
     traceResult,
     traceResult.rootNodeIds.length === 1 ? nodeById.get(traceResult.rootNodeIds[0])?.label ?? traceResult.rootNodeIds[0] : `${traceResult.rootNodeIds.length} nodes`
   ) : "";
-  const nodeByIdRef = React13.useRef(nodeById);
+  const nodeByIdRef = React15.useRef(nodeById);
   nodeByIdRef.current = nodeById;
-  const tieRoutesRef = React13.useRef(tieRoutes);
+  const tieRoutesRef = React15.useRef(tieRoutes);
   tieRoutesRef.current = tieRoutes;
-  const collapsedPortPointsRef = React13.useRef(collapsedPortPoints);
+  const collapsedPortPointsRef = React15.useRef(collapsedPortPoints);
   collapsedPortPointsRef.current = collapsedPortPoints;
-  const edgeIndexTracker = React13.useMemo(
+  const edgeIndexTracker = React15.useMemo(
     () => cullingEligible ? createGraphCanvasEdgeIndexTracker(
       (edge) => getGraphCanvasRoutedEdgeCurveBounds(
         getWorkflowEdgeEndpointPoint(
@@ -6426,11 +6717,11 @@ function GraphCanvas({
     // oxlint-disable-next-line react-hooks/exhaustive-deps
     [collapsedPortPoints, cullingEligible, layoutOptions]
   );
-  const edgeIndex = React13.useMemo(
+  const edgeIndex = React15.useMemo(
     () => edgeIndexTracker?.sync(visibleEdges, nodes, workRef.current, tieRoutes) ?? null,
     [edgeIndexTracker, nodes, tieRoutes, visibleEdges]
   );
-  const pinnedEdgeIds = React13.useMemo(
+  const pinnedEdgeIds = React15.useMemo(
     () => getGraphCanvasInteractionPinnedEdgeIds(
       currentSelectedEdgeIds,
       hoveredEdgeId,
@@ -6439,7 +6730,7 @@ function GraphCanvas({
     ),
     [connectionDrag, currentSelectedEdgeIds, draggedTieMemberIds, focusedEdgeId, hoveredEdgeId]
   );
-  const edgeRenderPlan = React13.useMemo(() => {
+  const edgeRenderPlan = React15.useMemo(() => {
     const plan = planGraphCanvasEdgeRender({
       edges: visibleEdges,
       index: edgeIndex,
@@ -6455,14 +6746,14 @@ function GraphCanvas({
     return plan;
   }, [edgeIndex, pinnedEdgeIds, renderPlan.queryBounds, visibleEdgeIds, visibleEdges]);
   const renderedEdgeIds = edgeRenderPlan.renderedEdgeIds;
-  const renderedEdges = React13.useMemo(() => {
+  const renderedEdges = React15.useMemo(() => {
     if (!renderedEdgeIds) {
       return visibleEdges;
     }
     if (workRef.current) workRef.current.edgeScans += 1;
     return visibleEdges.filter((edge) => renderedEdgeIds.has(edge.id));
   }, [renderedEdgeIds, visibleEdges]);
-  const edgeGeometry = React13.useMemo(() => {
+  const edgeGeometry = React15.useMemo(() => {
     if (workRef.current) workRef.current.edgeGeometry += renderedEdges.length;
     return new Map(
       renderedEdges.map((edge) => [
@@ -6475,7 +6766,7 @@ function GraphCanvas({
       ])
     );
   }, [edgePortPoints, layoutOptions, nodeById, renderedEdges, tieRoutes]);
-  const draggedEdgeGeometry = React13.useMemo(() => {
+  const draggedEdgeGeometry = React15.useMemo(() => {
     if (!draggedTieRoutes) {
       return null;
     }
@@ -6551,7 +6842,7 @@ function GraphCanvas({
     interaction.setEdgeDropCandidate(candidate);
     return candidate;
   };
-  const tiedEdgeById = React13.useMemo(() => {
+  const tiedEdgeById = React15.useMemo(() => {
     const byId = /* @__PURE__ */ new Map();
     if (tieRoutes.size === 0) {
       return byId;
@@ -6564,7 +6855,7 @@ function GraphCanvas({
     }
     return byId;
   }, [tieRoutes, visibleEdges]);
-  const renderedWireTies = React13.useMemo(() => {
+  const renderedWireTies = React15.useMemo(() => {
     if (committedWireTies.length === 0) {
       return [];
     }
@@ -6584,7 +6875,7 @@ function GraphCanvas({
     (edgeId) => Boolean(edgeId && tieRoutes.has(edgeId))
   );
   const revealedEdge = revealedEdgeId ? tiedEdgeById.get(revealedEdgeId) : void 0;
-  const [internalEditingAnnotationId, setInternalEditingAnnotationId] = React13.useState(null);
+  const [internalEditingAnnotationId, setInternalEditingAnnotationId] = React15.useState(null);
   const currentEditingAnnotationId = canEditAnnotations ? editingAnnotationId !== void 0 ? editingAnnotationId : internalEditingAnnotationId : null;
   const setEditingAnnotation = (annotationId) => {
     if (editingAnnotationId === void 0) {
@@ -6593,21 +6884,21 @@ function GraphCanvas({
     onEditingAnnotationIdChange?.(annotationId);
   };
   const editingAnnotationMissing = currentEditingAnnotationId !== null && !committedAnnotations.some((annotation) => annotation.id === currentEditingAnnotationId);
-  const setEditingAnnotationRef = React13.useRef(setEditingAnnotation);
+  const setEditingAnnotationRef = React15.useRef(setEditingAnnotation);
   setEditingAnnotationRef.current = setEditingAnnotation;
-  React13.useEffect(() => {
+  React15.useEffect(() => {
     if (editingAnnotationMissing) {
       setEditingAnnotationRef.current(null);
     }
   }, [editingAnnotationMissing]);
-  const [focusedAnnotationId, setFocusedAnnotationId] = React13.useState(null);
+  const [focusedAnnotationId, setFocusedAnnotationId] = React15.useState(null);
   const draggedAnnotationId = useGraphCanvasInteractionSelector(
     interaction,
     "annotation",
     (current) => current.getState().annotation.drag?.annotationId ?? null
   );
   const annotationsIconOnly = canvasDetailLevel === "overview";
-  const renderedAnnotations = React13.useMemo(
+  const renderedAnnotations = React15.useMemo(
     () => getGraphCanvasRenderedAnnotations(committedAnnotations, {
       hiddenNodeIds: hiddenNodeIdSet,
       queryBounds: renderPlan.queryBounds,
@@ -6650,7 +6941,7 @@ function GraphCanvas({
     observer.observe(surface);
     return () => observer.disconnect();
   }, [cullingEligible]);
-  React13.useEffect(() => () => interaction.dispose(), [interaction]);
+  React15.useEffect(() => () => interaction.dispose(), [interaction]);
   const commitZoom = (nextZoom) => {
     const surface = surfaceRef.current;
     const { zoom: zoom2 } = interaction.getViewport();
@@ -6666,7 +6957,7 @@ function GraphCanvas({
       nextZoom / zoom2
     );
   };
-  const getCanvasSelection = React13.useCallback(
+  const getCanvasSelection = React15.useCallback(
     (selection) => {
       const primary = selection.primary ?? (selection.nodeIds.at(-1) ? { type: "node", id: selection.nodeIds.at(-1) } : selection.edgeIds.at(-1) ? { type: "edge", id: selection.edgeIds.at(-1) } : selection.groupIds?.at(-1) ? { type: "group", id: selection.groupIds.at(-1) } : null);
       if (!primary) {
@@ -6686,19 +6977,19 @@ function GraphCanvas({
   );
   const commitSelectionState = interaction.commitSelection;
   const getSelectionModeFromEvent = (event) => selectionMode === "multi" && (event.ctrlKey || event.metaKey) ? "toggle" : selectionMode === "multi" && event.shiftKey ? "extend" : "replace";
-  const selectItem = React13.useCallback(
+  const selectItem = React15.useCallback(
     (item, mode = "replace", selection = currentSelection) => {
       commitSelectionState(updateGraphEditorSelection(selectionDocument, selection, item, mode));
     },
     [commitSelectionState, currentSelection, selectionDocument]
   );
-  const selectEdge = React13.useCallback(
+  const selectEdge = React15.useCallback(
     (edge, mode = "replace") => {
       selectItem({ type: "edge", id: edge.id }, mode);
     },
     [selectItem]
   );
-  const getNodePointerSelectionItem = React13.useCallback(
+  const getNodePointerSelectionItem = React15.useCallback(
     (node) => {
       const pointerSelection = onNodePointerSelect?.(node.id);
       if (pointerSelection === void 0) {
@@ -6708,7 +6999,7 @@ function GraphCanvas({
     },
     [onNodePointerSelect]
   );
-  const selectNodeFromKeyboard = React13.useCallback(
+  const selectNodeFromKeyboard = React15.useCallback(
     (node) => {
       commitSelectionState(
         replaceGraphEditorSelection(selectionDocument, getNodePointerSelectionItem(node))
@@ -6727,7 +7018,7 @@ function GraphCanvas({
       commitSelectionState(clearGraphEditorSelection());
     }
   };
-  const getConnectionValidity = React13.useCallback(
+  const getConnectionValidity = React15.useCallback(
     (connection, ignoreEdgeId) => isConnectionValid({
       nodes,
       edges,
@@ -6736,7 +7027,7 @@ function GraphCanvas({
     }),
     [edges, isConnectionValid, nodes]
   );
-  const formatConnectionRejection = React13.useCallback(
+  const formatConnectionRejection = React15.useCallback(
     (rejection) => getConnectionRejectionMessage?.(rejection) ?? describeGraphCanvasConnectionRejection({
       nodes: nodeById,
       connection: rejection.connection,
@@ -6744,7 +7035,7 @@ function GraphCanvas({
     }),
     [getConnectionRejectionMessage, nodeById]
   );
-  const reportConnectionRejection = React13.useCallback(
+  const reportConnectionRejection = React15.useCallback(
     (rejection) => {
       const nextRejection = { ...rejection, message: formatConnectionRejection(rejection) };
       connectionRejectionIdRef.current += 1;
@@ -6753,7 +7044,7 @@ function GraphCanvas({
     },
     [formatConnectionRejection, onConnectionReject]
   );
-  const describeConnectionDragRejection = React13.useCallback(
+  const describeConnectionDragRejection = React15.useCallback(
     (drag) => {
       const validity = drag.targetValidity;
       if (!drag.targetNodeId || !drag.targetPortId || !validity || validity.valid) {
@@ -6774,7 +7065,7 @@ function GraphCanvas({
   const gestureSourcePortId = connectionDrag?.type === "new" ? connectionDrag.sourcePortId : pendingConnection?.sourcePortId;
   const gestureEdge = connectionDrag && connectionDrag.type !== "new" ? connectionDrag.edge : null;
   const gestureInput = connectionDrag ? "pointer" : "keyboard";
-  const connectionTargets = React13.useMemo(() => {
+  const connectionTargets = React15.useMemo(() => {
     const gesture = readOnly || !gestureType ? null : gestureType === "new" ? gestureSourceNodeId !== void 0 && gestureSourcePortId !== void 0 ? { type: "new", sourceNodeId: gestureSourceNodeId, sourcePortId: gestureSourcePortId } : null : gestureEdge ? { type: gestureType, edge: gestureEdge } : null;
     if (!gesture) {
       return graphCanvasNoConnectionTargets;
@@ -6806,7 +7097,7 @@ function GraphCanvas({
     readOnly,
     renderedNodes
   ]);
-  const addConnection = React13.useCallback(
+  const addConnection = React15.useCallback(
     (connection, input) => {
       const validity = getConnectionValidity(connection);
       if (!validity.valid) {
@@ -6836,7 +7127,7 @@ function GraphCanvas({
       reportConnectionRejection
     ]
   );
-  const rewireConnection = React13.useCallback(
+  const rewireConnection = React15.useCallback(
     (edge, connection, input) => {
       const validity = getConnectionValidity(connection, edge.id);
       if (!validity.valid) {
@@ -7246,7 +7537,7 @@ function GraphCanvas({
       );
     }
   };
-  const handleNodePointerDown = React13.useCallback(
+  const handleNodePointerDown = React15.useCallback(
     (event, node) => {
       if (isGraphCanvasOverlayTarget(event.target, surfaceRef.current) || !interaction.acceptsInput(event.type, isGraphCanvasPointerEvent(event) ? event : void 0)) {
         return;
@@ -7478,9 +7769,9 @@ function GraphCanvas({
     }
     interaction.panBy(getGraphCanvasWheelPan(action, delta));
   };
-  const handleWheelRef = React13.useRef(handleWheel);
+  const handleWheelRef = React15.useRef(handleWheel);
   handleWheelRef.current = handleWheel;
-  React13.useEffect(() => {
+  React15.useEffect(() => {
     const surface = surfaceRef.current;
     if (!surface) {
       return;
@@ -7489,7 +7780,7 @@ function GraphCanvas({
     surface.addEventListener("wheel", listener, { passive: false });
     return () => surface.removeEventListener("wheel", listener);
   }, []);
-  const completeConnection = React13.useCallback(
+  const completeConnection = React15.useCallback(
     (targetNodeId, targetPortId) => {
       const pending = interaction.getState().connection.pending;
       if (!pending || readOnly) {
@@ -7510,7 +7801,7 @@ function GraphCanvas({
     },
     [addConnection, interaction, readOnly]
   );
-  const completeConnectionDragOnPort = React13.useCallback(
+  const completeConnectionDragOnPort = React15.useCallback(
     (direction, nodeId, portId) => {
       const connectionDrag2 = interaction.getState().connection.drag;
       if (!connectionDrag2 || readOnly) {
@@ -7730,11 +8021,11 @@ function GraphCanvas({
     }));
     return true;
   };
-  const closeContextMenu = React13.useCallback(() => {
+  const closeContextMenu = React15.useCallback(() => {
     contextMenuOpenRef.current = null;
     setContextMenu((current) => current?.open ? { ...current, open: false } : current);
   }, []);
-  const restoreContextMenuFocus = React13.useCallback((menu) => {
+  const restoreContextMenuFocus = React15.useCallback((menu) => {
     const surface = surfaceRef.current;
     const slot = menu.kind === "edge" ? "workflow-builder-edge-hit" : menu.returnFocus === "trigger" ? "workflow-builder-group-menu-trigger" : "workflow-builder-group";
     const element = [
@@ -7751,7 +8042,7 @@ function GraphCanvas({
       menuLongPressRef.current = null;
     }
   };
-  React13.useEffect(
+  React15.useEffect(
     () => () => {
       const press = menuLongPressRef.current;
       if (press) clearTimeout(press.timer);
@@ -7880,11 +8171,11 @@ function GraphCanvas({
     });
     return true;
   };
-  const miniMapNodes = React13.useMemo(
+  const miniMapNodes = React15.useMemo(
     () => collapseMembership ? nodes.filter((node) => !collapseMembership.hiddenNodeIds.has(node.id)) : nodes,
     [collapseMembership, nodes]
   );
-  const toggleGroupCollapsed = React13.useCallback(
+  const toggleGroupCollapsed = React15.useCallback(
     (groupId, collapsed) => onGroupCollapsedChange?.(groupId, collapsed),
     [onGroupCollapsedChange]
   );
@@ -7899,7 +8190,7 @@ function GraphCanvas({
     );
     Array.from(frames ?? []).find((frame) => frame.dataset.groupId === groupId)?.focus();
   }, [collapseMembership, focusedNodeId, interaction]);
-  const changeNodeMinimized = React13.useCallback(
+  const changeNodeMinimized = React15.useCallback(
     (nodeId, minimized) => {
       onNodesChange?.(nodes.map((node) => node.id === nodeId ? { ...node, minimized } : node));
     },
@@ -7951,11 +8242,11 @@ function GraphCanvas({
       viewport: interaction.getViewport()
     }) : null;
   };
-  const viewportControl = React13.useRef({ zoomTo: commitZoom, fitView, getVisibleGraphBounds });
+  const viewportControl = React15.useRef({ zoomTo: commitZoom, fitView, getVisibleGraphBounds });
   viewportControl.current.zoomTo = commitZoom;
   viewportControl.current.fitView = fitView;
   viewportControl.current.getVisibleGraphBounds = getVisibleGraphBounds;
-  React13.useImperativeHandle(
+  React15.useImperativeHandle(
     viewportControlRef,
     () => ({
       zoomTo: (nextZoom) => viewportControl.current.zoomTo(nextZoom),
@@ -8051,7 +8342,7 @@ function GraphCanvas({
     ].find((element) => element.dataset.nodeId === nodeId);
     (nodeElement?.querySelector("[data-slot='workflow-node-select']") ?? nodeElement)?.focus({ preventScroll: true });
   };
-  const focusFoundNodeElementRef = React13.useRef(focusFoundNodeElement);
+  const focusFoundNodeElementRef = React15.useRef(focusFoundNodeElement);
   focusFoundNodeElementRef.current = focusFoundNodeElement;
   const openFinder = () => {
     if (finderOpen) {
@@ -8068,8 +8359,8 @@ function GraphCanvas({
     }
     focusFoundNode(result.nodeId);
   };
-  const [pendingAnnotationFocus, setPendingAnnotationFocus] = React13.useState(null);
-  React13.useEffect(() => {
+  const [pendingAnnotationFocus, setPendingAnnotationFocus] = React15.useState(null);
+  React15.useEffect(() => {
     if (!pendingAnnotationFocus) {
       return;
     }
@@ -8085,16 +8376,16 @@ function GraphCanvas({
     const target = returnFocusTo instanceof HTMLElement && returnFocusTo.isConnected && returnFocusTo !== returnFocusTo.ownerDocument.body ? returnFocusTo : surfaceRef.current;
     target?.focus({ preventScroll: true });
   };
-  const focusFoundNodeRef = React13.useRef(focusFoundNode);
+  const focusFoundNodeRef = React15.useRef(focusFoundNode);
   focusFoundNodeRef.current = focusFoundNode;
-  React13.useEffect(() => {
+  React15.useEffect(() => {
     if (!pendingNodeReveal || pendingNodeReveal.membership === collapseMembership) {
       return;
     }
     setPendingNodeReveal(null);
     focusFoundNodeRef.current(pendingNodeReveal.nodeId, false);
   }, [collapseMembership, pendingNodeReveal]);
-  React13.useEffect(() => {
+  React15.useEffect(() => {
     if (!pendingNodeFocus) {
       return;
     }
@@ -8201,7 +8492,7 @@ function GraphCanvas({
       deleteSelection();
     }
   };
-  const handleStartConnection = React13.useCallback(
+  const handleStartConnection = React15.useCallback(
     (sourceNodeId, sourcePortId) => {
       if (suppressNextPortClickRef.current) {
         suppressNextPortClickRef.current = false;
@@ -8217,13 +8508,13 @@ function GraphCanvas({
     },
     [clearConnectionRejection, interaction, onConnectionStart, pendingConnection]
   );
-  const handleInputPointerUp = React13.useCallback(
+  const handleInputPointerUp = React15.useCallback(
     (_event, nodeId, portId) => {
       completeConnectionDragOnPort("input", nodeId, portId);
     },
     [completeConnectionDragOnPort]
   );
-  const handleOutputPointerDown = React13.useCallback(
+  const handleOutputPointerDown = React15.useCallback(
     (event, nodeId, portId) => {
       if (readOnly || event.button !== 0 && event.button !== void 0) {
         return;
@@ -8256,13 +8547,13 @@ function GraphCanvas({
     },
     [clearConnectionRejection, interaction, onConnectionStart, readOnly]
   );
-  const handleOutputPointerUp = React13.useCallback(
+  const handleOutputPointerUp = React15.useCallback(
     (_event, nodeId, portId) => {
       completeConnectionDragOnPort("output", nodeId, portId);
     },
     [completeConnectionDragOnPort]
   );
-  React13.useEffect(() => {
+  React15.useEffect(() => {
     if (measurePorts !== "dom") {
       setPortPoints(
         (currentPortPoints) => Object.keys(currentPortPoints).length === 0 ? currentPortPoints : {}
@@ -8651,7 +8942,7 @@ function GraphCanvas({
                                       style: edgeStroke ? { stroke: edgeStroke } : void 0
                                     }
                                   ),
-                                  showEndpointHandles ? /* @__PURE__ */ jsxs19(Fragment6, { children: [
+                                  showEndpointHandles ? /* @__PURE__ */ jsxs19(Fragment7, { children: [
                                     collapseMembership?.hiddenNodeIds.has(edge.sourceNodeId) ? null : /* @__PURE__ */ jsx27(
                                       GraphCanvasEdgeHandle,
                                       {
@@ -9176,7 +9467,7 @@ function getGraphPalettePinnedStyle(placement) {
 }
 
 // src/react/inspector-panel.tsx
-import * as React14 from "react";
+import * as React16 from "react";
 import { CheckIcon, ChevronDownIcon as ChevronDownIcon3, RotateCcwIcon } from "lucide-react";
 import {
   Badge as Badge2,
@@ -9234,7 +9525,7 @@ function ExactNumberInput({
 }
 
 // src/react/inspector-panel.tsx
-import { Fragment as Fragment7, jsx as jsx29, jsxs as jsxs20 } from "react/jsx-runtime";
+import { Fragment as Fragment8, jsx as jsx29, jsxs as jsxs20 } from "react/jsx-runtime";
 function InspectorPanel({
   title = "Inspector",
   description,
@@ -9250,7 +9541,7 @@ function InspectorPanel({
   className,
   ...props
 }) {
-  const normalizedSections = React14.useMemo(
+  const normalizedSections = React16.useMemo(
     () => sections?.length ? sections : [
       {
         id: "properties",
@@ -9261,14 +9552,14 @@ function InspectorPanel({
     ],
     [fields, sections]
   );
-  const initialValues = React14.useMemo(
+  const initialValues = React16.useMemo(
     () => ({
       ...collectInspectorFieldValues(normalizedSections),
       ...defaultValues
     }),
     [defaultValues, normalizedSections]
   );
-  const [edited, setEdited] = React14.useState(() => ({
+  const [edited, setEdited] = React16.useState(() => ({
     base: initialValues,
     values: initialValues
   }));
@@ -9347,7 +9638,7 @@ function InspectorPanelSection({
   className,
   ...props
 }) {
-  const [open, setOpen] = React14.useState(defaultOpen);
+  const [open, setOpen] = React16.useState(defaultOpen);
   return /* @__PURE__ */ jsxs20(
     "section",
     {
@@ -9372,7 +9663,7 @@ function InspectorPanelSection({
             ]
           }
         ),
-        open ? /* @__PURE__ */ jsxs20(Fragment7, { children: [
+        open ? /* @__PURE__ */ jsxs20(Fragment8, { children: [
           /* @__PURE__ */ jsx29(Separator2, {}),
           /* @__PURE__ */ jsx29("div", { className: "p-3", children })
         ] }) : null
@@ -9423,7 +9714,7 @@ function InspectorFieldEditor({
 }) {
   const id = `inspector-${field.id}`;
   if (field.type === "custom") {
-    return /* @__PURE__ */ jsx29(Fragment7, { children: field.render?.(value, (nextValue) => !disabled && onValueChange?.(nextValue)) });
+    return /* @__PURE__ */ jsx29(Fragment8, { children: field.render?.(value, (nextValue) => !disabled && onValueChange?.(nextValue)) });
   }
   if (field.type === "boolean") {
     return /* @__PURE__ */ jsxs20("label", { className: "flex h-8 items-center gap-2 rounded-md border px-2 text-sm", children: [
@@ -9848,14 +10139,14 @@ function createGraphWorkbenchHotkeyCommands(commands) {
 }
 
 // src/react/workbench/connections.ts
-import * as React15 from "react";
+import * as React17 from "react";
 import { createUniqueEditorId } from "@moenarch/editor-core/entities";
 function useGraphWorkbenchConnections({
   connectionValidationOptions,
   createEdge,
   connectDocument: customConnectDocument
 }) {
-  const getConnectionValidity = React15.useCallback(
+  const getConnectionValidity = React17.useCallback(
     (sourceDocument, connection, options = {}) => validateGraphEditorConnection(
       sourceDocument,
       connection,
@@ -9863,7 +10154,7 @@ function useGraphWorkbenchConnections({
     ),
     [connectionValidationOptions]
   );
-  const connectDocument = React15.useCallback(
+  const connectDocument = React17.useCallback(
     (sourceDocument, connection, options = {}) => {
       const validity = getConnectionValidity(sourceDocument, connection, options);
       if (!validity.valid) {
@@ -10073,7 +10364,7 @@ function createGraphWorkbenchNodeId(baseId, document2) {
 }
 
 // src/react/workbench/hotkeys.ts
-import * as React16 from "react";
+import * as React18 from "react";
 import {
   isEditorEditableTarget,
   matchesEditorHotkey
@@ -10084,7 +10375,7 @@ function useGraphWorkbenchHotkeys({
   allowEditableTargets = false,
   scopeRef
 }) {
-  React16.useEffect(() => {
+  React18.useEffect(() => {
     if (disabled || typeof document === "undefined") {
       return;
     }
@@ -10313,17 +10604,17 @@ function optionalString(value) {
 
 // src/react/workbench/components/useGraphWorkbenchController.tsx
 import { downloadEditorJson, readEditorJsonFile } from "@moenarch/editor-core/browser";
-import * as React20 from "react";
+import * as React22 from "react";
 
 // src/react/workbench/action-error.ts
-import * as React17 from "react";
+import * as React19 from "react";
 function useGraphWorkbenchActionError(onActionError) {
-  const [actionError, setActionError] = React17.useState(null);
-  const actionErrorIdRef = React17.useRef(0);
-  const clearActionError = React17.useCallback(() => {
+  const [actionError, setActionError] = React19.useState(null);
+  const actionErrorIdRef = React19.useRef(0);
+  const clearActionError = React19.useCallback(() => {
     setActionError(null);
   }, []);
-  const reportActionError = React17.useCallback(
+  const reportActionError = React19.useCallback(
     (code, error, fallbackMessage) => {
       const nextError = {
         id: `${code}-${++actionErrorIdRef.current}`,
@@ -10353,7 +10644,7 @@ import {
   readEditorClipboardJson,
   writeEditorClipboardJson
 } from "@moenarch/editor-core/browser";
-import * as React18 from "react";
+import * as React20 from "react";
 function useGraphWorkbenchClipboard({
   readLatest,
   readOnly,
@@ -10364,10 +10655,10 @@ function useGraphWorkbenchClipboard({
   clearActionError,
   reportActionError
 }) {
-  const [clipboardPayload, setClipboardPayload] = React18.useState(null);
-  const clipboardPayloadRef = React18.useRef(null);
-  const clipboardTextFallbackRef = React18.useRef({});
-  const copySelection = React18.useCallback(async () => {
+  const [clipboardPayload, setClipboardPayload] = React20.useState(null);
+  const clipboardPayloadRef = React20.useRef(null);
+  const clipboardTextFallbackRef = React20.useRef({});
+  const copySelection = React20.useCallback(async () => {
     try {
       const { document: document2, selection } = readLatest();
       const payload = customCopySelection?.(document2, selection) ?? copyGraphEditorSelection(document2, selection);
@@ -10393,7 +10684,7 @@ function useGraphWorkbenchClipboard({
       reportActionError("copy-selection", error, "Copy failed");
     }
   }, [clearActionError, customCopySelection, readLatest, reportActionError]);
-  const readClipboardPayload = React18.useCallback(async () => {
+  const readClipboardPayload = React20.useCallback(async () => {
     const payload = await readEditorClipboardJson({
       fallback: clipboardTextFallbackRef.current
     });
@@ -10402,7 +10693,7 @@ function useGraphWorkbenchClipboard({
     }
     return clipboardPayloadRef.current ?? clipboardPayload;
   }, [clipboardPayload, pasteClipboardPayload]);
-  const pasteSelection = React18.useCallback(async () => {
+  const pasteSelection = React20.useCallback(async () => {
     if (readOnly) {
       return;
     }
@@ -10458,16 +10749,16 @@ function isGraphWorkbenchReadableClipboardPayload(payload, acceptsCustomPayload)
 }
 
 // src/react/workbench/latest-state.ts
-import * as React19 from "react";
+import * as React21 from "react";
 function useGraphWorkbenchLatestState(rendered) {
-  const renderedRef = React19.useRef(rendered);
+  const renderedRef = React21.useRef(rendered);
   renderedRef.current = rendered;
-  const proposalRef = React19.useRef(null);
-  const read = React19.useCallback(() => {
+  const proposalRef = React21.useRef(null);
+  const read = React21.useCallback(() => {
     const proposal = proposalRef.current;
     return proposal && proposal.base === renderedRef.current.runtime ? proposal.state : renderedRef.current;
   }, []);
-  const propose = React19.useCallback((runtime) => {
+  const propose = React21.useCallback((runtime) => {
     const document2 = runtime.document;
     const proposal = {
       base: renderedRef.current.runtime,
@@ -10538,7 +10829,7 @@ function useGraphWorkbenchController({
   commands: customCommands,
   enableAnnotations = true
 }) {
-  const [internalRuntime, setInternalRuntime] = React20.useState(
+  const [internalRuntime, setInternalRuntime] = React22.useState(
     () => createGraphEditorRuntime({
       initialDocument: controlledRuntime?.document ?? (controlledDocument && normalizeGraphWorkbenchDocument(controlledDocument, normalizeDocument)) ?? emptyDocument,
       initialSelection,
@@ -10548,40 +10839,40 @@ function useGraphWorkbenchController({
       connectionValidationOptions
     })
   );
-  const [searchValue, setSearchValue] = React20.useState("");
-  const [showPalette, setShowPalette] = React20.useState(true);
-  const [showInspector, setShowInspector] = React20.useState(true);
-  const [internalShowMiniMap, setShowMiniMap] = React20.useState(showMiniMap);
-  const [wireTieMode, setWireTieMode] = React20.useState(false);
-  const [editingAnnotationId, setEditingAnnotationId] = React20.useState(null);
-  const [nodeFinderOpen, setNodeFinderOpen] = React20.useState(false);
-  const [dependencyTrace, setDependencyTrace] = React20.useState(
+  const [searchValue, setSearchValue] = React22.useState("");
+  const [showPalette, setShowPalette] = React22.useState(true);
+  const [showInspector, setShowInspector] = React22.useState(true);
+  const [internalShowMiniMap, setShowMiniMap] = React22.useState(showMiniMap);
+  const [wireTieMode, setWireTieMode] = React22.useState(false);
+  const [editingAnnotationId, setEditingAnnotationId] = React22.useState(null);
+  const [nodeFinderOpen, setNodeFinderOpen] = React22.useState(false);
+  const [dependencyTrace, setDependencyTrace] = React22.useState(
     null
   );
   const hostRuntimeState = controlledRuntime ?? internalRuntime;
   const document2 = hostRuntimeState.document;
-  const dragHistoryBaseRef = React20.useRef(null);
+  const dragHistoryBaseRef = React22.useRef(null);
   const externalSelectionProvided = selectedNodeIds !== void 0 || selectedEdgeIds !== void 0 || selectedGroupIds !== void 0;
   const externalSelectionKey = externalSelectionProvided ? JSON.stringify([selectedNodeIds ?? [], selectedEdgeIds ?? [], selectedGroupIds ?? []]) : null;
-  const externalSelection = React20.useMemo(() => {
+  const externalSelection = React22.useMemo(() => {
     if (externalSelectionKey === null) {
       return null;
     }
     const [nodeIds, edgeIds, groupIds] = JSON.parse(externalSelectionKey);
     return { nodeIds, edgeIds, ...groupIds?.length ? { groupIds } : {} };
   }, [externalSelectionKey]);
-  const selection = React20.useMemo(
+  const selection = React22.useMemo(
     () => foldGraphEditorSelectionIntoCollapsedGroups(
       normalizeGraphEditorSelection(document2, externalSelection ?? hostRuntimeState.selection),
       getGraphEditorCollapsedGroupMembership(document2)
     ),
     [document2, externalSelection, hostRuntimeState.selection]
   );
-  const runtimeState = React20.useMemo(
+  const runtimeState = React22.useMemo(
     () => externalSelection && !graphWorkbenchSelectionIdsEqual(hostRuntimeState.selection, selection) ? setGraphEditorRuntimeSelection(hostRuntimeState, selection) : hostRuntimeState,
     [externalSelection, hostRuntimeState, selection]
   );
-  const layoutSelectionNodeIds = React20.useMemo(
+  const layoutSelectionNodeIds = React22.useMemo(
     () => getGraphWorkbenchLayoutSelectionNodeIds(document2, selection),
     [document2, selection]
   );
@@ -10591,26 +10882,26 @@ function useGraphWorkbenchController({
     (group) => group.id === selection.groupIds?.at(-1)
   );
   const diagnostics = runtimeState.diagnostics;
-  const selectedDiagnostics = React20.useMemo(
+  const selectedDiagnostics = React22.useMemo(
     () => diagnostics.filter(
       (diagnostic) => selectedNode && (diagnostic.nodeId === selectedNode.id || diagnostic.sourceNodeId === selectedNode.id || diagnostic.targetNodeId === selectedNode.id) || selectedEdge && diagnostic.edgeId === selectedEdge.id || selectedGroup && diagnostic.groupId === selectedGroup.id
     ),
     [diagnostics, selectedEdge, selectedGroup, selectedNode]
   );
-  const filteredItems = React20.useMemo(
+  const filteredItems = React22.useMemo(
     () => filterGraphWorkbenchPaletteTemplates(nodeTemplates, searchValue),
     [nodeTemplates, searchValue]
   );
-  const groups = React20.useMemo(
+  const groups = React22.useMemo(
     () => createGraphWorkbenchPaletteCategoryGroups(filteredItems),
     [filteredItems]
   );
-  const hostDocument = React20.useMemo(
+  const hostDocument = React22.useMemo(
     () => controlledRuntime || !controlledDocument ? null : normalizeGraphWorkbenchDocument(controlledDocument, normalizeDocument),
     [controlledDocument, controlledRuntime, normalizeDocument]
   );
-  const hostDocumentSyncRef = React20.useRef(null);
-  React20.useEffect(() => {
+  const hostDocumentSyncRef = React22.useRef(null);
+  React22.useEffect(() => {
     if (!hostDocument) {
       hostDocumentSyncRef.current = null;
       return;
@@ -10629,7 +10920,7 @@ function useGraphWorkbenchController({
     hostDocumentSyncRef.current = { source: hostDocument, synced: nextRuntime.document };
     setInternalRuntime(nextRuntime);
   }, [externalSelection, hostDocument, internalRuntime]);
-  React20.useEffect(() => {
+  React22.useEffect(() => {
     setShowMiniMap(showMiniMap);
   }, [showMiniMap]);
   const { actionError, clearActionError, reportActionError } = useGraphWorkbenchActionError(onActionError);
@@ -10638,7 +10929,7 @@ function useGraphWorkbenchController({
     document: document2,
     selection
   });
-  const commitSelection = React20.useCallback(
+  const commitSelection = React22.useCallback(
     (nextSelection) => {
       const { runtime } = readLatest();
       const normalized = normalizeGraphEditorSelection(runtime.document, nextSelection);
@@ -10659,7 +10950,7 @@ function useGraphWorkbenchController({
       readLatest
     ]
   );
-  const commitRuntime = React20.useCallback(
+  const commitRuntime = React22.useCallback(
     (nextRuntime) => {
       const { runtime: previousRuntime } = readLatest();
       proposeRuntime(nextRuntime);
@@ -10683,13 +10974,13 @@ function useGraphWorkbenchController({
       readLatest
     ]
   );
-  const dispatch = React20.useCallback(
+  const dispatch = React22.useCallback(
     (operation, options = {}) => {
       commitRuntime(applyGraphEditorOperation(readLatest().runtime, operation, options));
     },
     [commitRuntime, readLatest]
   );
-  const commitDocument = React20.useCallback(
+  const commitDocument = React22.useCallback(
     (nextDocument, options = {}) => {
       const { runtime: runtimeState2, document: document3, selection: selection2 } = readLatest();
       const normalizedDocument = normalizeGraphWorkbenchDocument(nextDocument, normalizeDocument);
@@ -10738,7 +11029,7 @@ function useGraphWorkbenchController({
     },
     [commitRuntime, dispatch, normalizeDocument, readLatest]
   );
-  const getViewportCenterPosition = React20.useCallback(() => {
+  const getViewportCenterPosition = React22.useCallback(() => {
     const viewport = readLatest().document.viewport ?? {
       x: 0,
       y: 0,
@@ -10749,7 +11040,7 @@ function useGraphWorkbenchController({
       y: Math.round((180 - viewport.y) / Math.max(viewport.zoom, 0.1))
     };
   }, [readLatest]);
-  const addTemplateNode = React20.useCallback(
+  const addTemplateNode = React22.useCallback(
     (template, position = getViewportCenterPosition()) => {
       if (readOnly) {
         return;
@@ -10766,7 +11057,7 @@ function useGraphWorkbenchController({
     },
     [dispatch, getViewportCenterPosition, readLatest, readOnly]
   );
-  const updateViewport = React20.useCallback(
+  const updateViewport = React22.useCallback(
     (viewport) => {
       dispatch(
         createGraphEditorUpdateViewportOperation(viewport, {
@@ -10783,7 +11074,7 @@ function useGraphWorkbenchController({
     createEdge,
     connectDocument: customConnectDocument
   });
-  const appendTemplateNode = React20.useCallback(
+  const appendTemplateNode = React22.useCallback(
     (template, sourceNodeId) => {
       if (readOnly) {
         return;
@@ -10843,7 +11134,7 @@ function useGraphWorkbenchController({
       readOnly
     ]
   );
-  const exportJson = React20.useCallback(() => {
+  const exportJson = React22.useCallback(() => {
     const { document: document3 } = readLatest();
     onExportDocument?.(document3);
     if (onExportDocument || typeof document3 === "undefined" || typeof window === "undefined") {
@@ -10851,8 +11142,8 @@ function useGraphWorkbenchController({
     }
     downloadEditorJson(document3, { filename: "graph-editor-document.json" });
   }, [onExportDocument, readLatest]);
-  const latestImportJsonRef = React20.useRef(null);
-  const importJson = React20.useCallback(
+  const latestImportJsonRef = React22.useRef(null);
+  const importJson = React22.useCallback(
     async (file) => {
       if (readOnly) {
         return;
@@ -10882,7 +11173,7 @@ function useGraphWorkbenchController({
       reportActionError
     ]
   );
-  React20.useLayoutEffect(() => {
+  React22.useLayoutEffect(() => {
     latestImportJsonRef.current = importJson;
   }, [importJson]);
   const { clipboardPayload, copySelection, pasteSelection } = useGraphWorkbenchClipboard({
@@ -10895,7 +11186,7 @@ function useGraphWorkbenchController({
     clearActionError,
     reportActionError
   });
-  const duplicateSelection = React20.useCallback(() => {
+  const duplicateSelection = React22.useCallback(() => {
     const { document: document3, selection: selection2 } = readLatest();
     if (readOnly || selection2.nodeIds.length === 0) {
       return;
@@ -10909,8 +11200,8 @@ function useGraphWorkbenchController({
     }
     dispatch(createGraphEditorDuplicateSelectionOperation(selection2));
   }, [commitDocument, customDuplicateSelection, dispatch, readLatest, readOnly]);
-  const viewportControlRef = React20.useRef(null);
-  const fitView = React20.useCallback(() => {
+  const viewportControlRef = React22.useRef(null);
+  const fitView = React22.useCallback(() => {
     if (viewportControlRef.current) {
       viewportControlRef.current.fitView();
       return;
@@ -10923,9 +11214,9 @@ function useGraphWorkbenchController({
     };
     updateViewport(viewport);
   }, [readLatest, updateViewport]);
-  const findNode = React20.useCallback(() => setNodeFinderOpen(true), []);
-  const clearDependencyTrace = React20.useCallback(() => setDependencyTrace(null), []);
-  const traceSelection = React20.useCallback(
+  const findNode = React22.useCallback(() => setNodeFinderOpen(true), []);
+  const clearDependencyTrace = React22.useCallback(() => setDependencyTrace(null), []);
+  const traceSelection = React22.useCallback(
     (direction) => {
       const { nodeIds } = readLatest().selection;
       if (nodeIds.length === 0) {
@@ -10937,7 +11228,7 @@ function useGraphWorkbenchController({
     },
     [readLatest]
   );
-  const setZoom = React20.useCallback(
+  const setZoom = React22.useCallback(
     (zoom) => {
       if (viewportControlRef.current) {
         viewportControlRef.current.zoomTo(zoom);
@@ -10952,7 +11243,7 @@ function useGraphWorkbenchController({
     },
     [maxZoom, minZoom, readLatest, updateViewport]
   );
-  const deleteSelection = React20.useCallback(() => {
+  const deleteSelection = React22.useCallback(() => {
     if (readOnly) {
       return;
     }
@@ -10963,7 +11254,7 @@ function useGraphWorkbenchController({
     }
     dispatch(createGraphEditorRemoveSelectionOperation(selection2));
   }, [commitDocument, dispatch, readLatest, readOnly, removeSelection]);
-  const groupSelection = React20.useCallback(() => {
+  const groupSelection = React22.useCallback(() => {
     const { document: document3, selection: selection2 } = readLatest();
     if (readOnly || selection2.nodeIds.length < 1) {
       return;
@@ -10988,7 +11279,7 @@ function useGraphWorkbenchController({
       createGraphEditorCreateGroupOperation(selection2.nodeIds, { selectionBefore: selection2 })
     );
   }, [commitDocument, createGroup, dispatch, readLatest, readOnly]);
-  const ungroupSelection = React20.useCallback(() => {
+  const ungroupSelection = React22.useCallback(() => {
     const { selection: selection2 } = readLatest();
     if (readOnly || !selection2.groupIds?.length) {
       return;
@@ -11000,7 +11291,7 @@ function useGraphWorkbenchController({
       })
     );
   }, [dispatch, readLatest, readOnly]);
-  const tieSelection = React20.useCallback(() => {
+  const tieSelection = React22.useCallback(() => {
     const { document: document3, selection: selection2 } = readLatest();
     if (readOnly || selection2.edgeIds.length === 0) {
       return;
@@ -11033,7 +11324,7 @@ function useGraphWorkbenchController({
       dispatch(createGraphEditorWireTieOperation(change, { selectionBefore: selection2 }));
     }
   }, [dispatch, readLatest, readOnly]);
-  const untieSelection = React20.useCallback(() => {
+  const untieSelection = React22.useCallback(() => {
     const { selection: selection2 } = readLatest();
     if (readOnly || selection2.edgeIds.length === 0) {
       return;
@@ -11045,7 +11336,7 @@ function useGraphWorkbenchController({
       )
     );
   }, [dispatch, readLatest, readOnly]);
-  const changeAnnotations = React20.useCallback(
+  const changeAnnotations = React22.useCallback(
     (change) => {
       if (readOnly || !enableAnnotations) {
         return;
@@ -11055,7 +11346,7 @@ function useGraphWorkbenchController({
     },
     [dispatch, enableAnnotations, readLatest, readOnly]
   );
-  const addNote = React20.useCallback(() => {
+  const addNote = React22.useCallback(() => {
     if (readOnly || !enableAnnotations) {
       return;
     }
@@ -11104,7 +11395,7 @@ function useGraphWorkbenchController({
     );
     setEditingAnnotationId(annotation.id);
   }, [dispatch, enableAnnotations, readLatest, readOnly]);
-  const setGroupsCollapsed = React20.useCallback(
+  const setGroupsCollapsed = React22.useCallback(
     (groupIds, collapsed) => {
       if (readOnly || groupIds.length === 0) {
         return;
@@ -11127,15 +11418,15 @@ function useGraphWorkbenchController({
     },
     [dispatch, readLatest, readOnly]
   );
-  const collapseSelection = React20.useCallback(() => {
+  const collapseSelection = React22.useCallback(() => {
     const { document: document3, selection: selection2 } = readLatest();
     setGroupsCollapsed(getGraphEditorGroupCollapseTargets(document3, selection2, true), true);
   }, [readLatest, setGroupsCollapsed]);
-  const expandSelection = React20.useCallback(() => {
+  const expandSelection = React22.useCallback(() => {
     const { document: document3, selection: selection2 } = readLatest();
     setGroupsCollapsed(getGraphEditorGroupCollapseTargets(document3, selection2, false), false);
   }, [readLatest, setGroupsCollapsed]);
-  const revealNodes = React20.useCallback(
+  const revealNodes = React22.useCallback(
     (nodeIds) => {
       const { document: document3, selection: selection2 } = readLatest();
       const nodeSelection = {
@@ -11157,7 +11448,7 @@ function useGraphWorkbenchController({
     },
     [commitSelection, dispatch, readLatest, readOnly]
   );
-  const autoLayout = React20.useCallback(() => {
+  const autoLayout = React22.useCallback(() => {
     if (readOnly) {
       return;
     }
@@ -11180,7 +11471,7 @@ function useGraphWorkbenchController({
       })
     );
   }, [commitDocument, dispatch, layoutDocument, layoutOptions, readLatest, readOnly]);
-  const alignSelection = React20.useCallback(
+  const alignSelection = React22.useCallback(
     (mode) => {
       if (readOnly) {
         return;
@@ -11206,22 +11497,22 @@ function useGraphWorkbenchController({
     },
     [dispatch, layoutOptions?.pinnedNodeIds, readLatest, readOnly]
   );
-  const undo = React20.useCallback(() => {
+  const undo = React22.useCallback(() => {
     const { runtime } = readLatest();
     if (readOnly || !runtime.canUndo) {
       return;
     }
     commitRuntime(undoGraphEditorRuntime(runtime));
   }, [commitRuntime, readLatest, readOnly]);
-  const redo = React20.useCallback(() => {
+  const redo = React22.useCallback(() => {
     const { runtime } = readLatest();
     if (readOnly || !runtime.canRedo) {
       return;
     }
     commitRuntime(redoGraphEditorRuntime(runtime));
   }, [commitRuntime, readLatest, readOnly]);
-  const actionsRef = React20.useRef({});
-  const runCommand = React20.useCallback(
+  const actionsRef = React22.useRef({});
+  const runCommand = React22.useCallback(
     (commandId) => {
       onCommand?.(commandId);
       try {
@@ -11238,7 +11529,7 @@ function useGraphWorkbenchController({
     },
     [onCommand, reportActionError]
   );
-  const controller = React20.useMemo(() => {
+  const controller = React22.useMemo(() => {
     const controllerActions = {
       addTemplateNode,
       appendTemplateNode,
@@ -11415,7 +11706,7 @@ function useGraphWorkbenchController({
     enableAnnotations,
     editingAnnotationId
   ]);
-  React20.useLayoutEffect(() => {
+  React22.useLayoutEffect(() => {
     actionsRef.current = Object.fromEntries(
       controller.commands.map((command) => [command.id, command.run])
     );
@@ -11452,7 +11743,7 @@ function pickGraphWorkbenchJsonFile() {
 }
 
 // src/react/workbench/components/GraphWorkbench.tsx
-import * as React24 from "react";
+import * as React26 from "react";
 import {
   formatEditorShortcutLabel,
   isEditorEditableTarget as isEditorEditableTarget3,
@@ -11469,7 +11760,7 @@ import {
 
 // src/react/workbench/components/GraphWorkbenchCanvas.tsx
 import { isEditorEditableTarget as isEditorEditableTarget2, matchesEditorHotkey as matchesEditorHotkey2 } from "@moenarch/editor-core/hotkeys";
-import * as React22 from "react";
+import * as React24 from "react";
 
 // src/react/workbench/components/GraphWorkbenchContextPad.tsx
 import {
@@ -11483,7 +11774,7 @@ import {
   StickyNoteIcon as StickyNoteIcon3,
   Trash2Icon as Trash2Icon2
 } from "lucide-react";
-import * as React21 from "react";
+import * as React23 from "react";
 
 // src/react/workbench/components/GraphWorkbenchIconButton.tsx
 import { Button as Button4 } from "@moritzbrantner/ui";
@@ -11531,12 +11822,12 @@ function GraphWorkbenchCommandButton({
 // src/react/workbench/components/GraphWorkbenchAlignMenu.tsx
 import {
   Button as Button5,
-  DropdownMenu as DropdownMenu4,
-  DropdownMenuContent as DropdownMenuContent4,
-  DropdownMenuItem as DropdownMenuItem4,
-  DropdownMenuSeparator as DropdownMenuSeparator2,
-  DropdownMenuShortcut,
-  DropdownMenuTrigger as DropdownMenuTrigger4,
+  DropdownMenu as DropdownMenu5,
+  DropdownMenuContent as DropdownMenuContent5,
+  DropdownMenuItem as DropdownMenuItem5,
+  DropdownMenuSeparator as DropdownMenuSeparator3,
+  DropdownMenuShortcut as DropdownMenuShortcut2,
+  DropdownMenuTrigger as DropdownMenuTrigger5,
   EditorToolbarButton
 } from "@moritzbrantner/ui";
 import {
@@ -11549,7 +11840,7 @@ import {
   AlignStartVerticalIcon,
   AlignVerticalSpaceAroundIcon
 } from "lucide-react";
-import { Fragment as Fragment8, jsx as jsx32, jsxs as jsxs21 } from "react/jsx-runtime";
+import { Fragment as Fragment9, jsx as jsx32, jsxs as jsxs21 } from "react/jsx-runtime";
 var alignModeIcons = {
   "align-left": AlignStartVerticalIcon,
   "align-center-x": AlignCenterVerticalIcon,
@@ -11571,8 +11862,8 @@ function GraphWorkbenchAlignMenu({ controller, variant }) {
   const label = "Align and distribute";
   const disabled = commands.every(({ command }) => command.disabled);
   const icon = /* @__PURE__ */ jsx32(AlignStartVerticalIcon, {});
-  return /* @__PURE__ */ jsxs21(DropdownMenu4, { modal: false, children: [
-    /* @__PURE__ */ jsx32(DropdownMenuTrigger4, { asChild: true, children: variant === "toolbar" ? /* @__PURE__ */ jsx32(
+  return /* @__PURE__ */ jsxs21(DropdownMenu5, { modal: false, children: [
+    /* @__PURE__ */ jsx32(DropdownMenuTrigger5, { asChild: true, children: variant === "toolbar" ? /* @__PURE__ */ jsx32(
       EditorToolbarButton,
       {
         label,
@@ -11594,7 +11885,7 @@ function GraphWorkbenchAlignMenu({ controller, variant }) {
       }
     ) }),
     /* @__PURE__ */ jsx32(
-      DropdownMenuContent4,
+      DropdownMenuContent5,
       {
         "data-slot": "graph-workbench-align-menu",
         align: "start",
@@ -11605,7 +11896,7 @@ function GraphWorkbenchAlignMenu({ controller, variant }) {
         children: commands.map(({ mode, command }) => {
           const Icon = alignModeIcons[mode];
           return /* @__PURE__ */ jsx32(MenuItemGroup, { separated: mode === "distribute-horizontal", children: /* @__PURE__ */ jsxs21(
-            DropdownMenuItem4,
+            DropdownMenuItem5,
             {
               "data-align-mode": mode,
               disabled: command.disabled,
@@ -11613,7 +11904,7 @@ function GraphWorkbenchAlignMenu({ controller, variant }) {
               children: [
                 /* @__PURE__ */ jsx32(Icon, { className: "size-4", "aria-hidden": "true" }),
                 command.label,
-                command.shortcut ? /* @__PURE__ */ jsx32(DropdownMenuShortcut, { children: command.shortcut }) : null
+                command.shortcut ? /* @__PURE__ */ jsx32(DropdownMenuShortcut2, { children: command.shortcut }) : null
               ]
             }
           ) }, mode);
@@ -11623,8 +11914,8 @@ function GraphWorkbenchAlignMenu({ controller, variant }) {
   ] });
 }
 function MenuItemGroup({ separated, children }) {
-  return /* @__PURE__ */ jsxs21(Fragment8, { children: [
-    separated ? /* @__PURE__ */ jsx32(DropdownMenuSeparator2, {}) : null,
+  return /* @__PURE__ */ jsxs21(Fragment9, { children: [
+    separated ? /* @__PURE__ */ jsx32(DropdownMenuSeparator3, {}) : null,
     children
   ] });
 }
@@ -11632,13 +11923,13 @@ function MenuItemGroup({ separated, children }) {
 // src/react/workbench/components/GraphWorkbenchContextPad.tsx
 import { jsx as jsx33, jsxs as jsxs22 } from "react/jsx-runtime";
 function GraphWorkbenchContextPad({ controller }) {
-  const padRef = React21.useRef(null);
-  const [padSize, setPadSize] = React21.useState(graphWorkbenchContextPadFallbackSize);
-  const [containerSize, setContainerSize] = React21.useState(
+  const padRef = React23.useRef(null);
+  const [padSize, setPadSize] = React23.useState(graphWorkbenchContextPadFallbackSize);
+  const [containerSize, setContainerSize] = React23.useState(
     () => getInitialGraphWorkbenchContextPadContainerSize()
   );
   const node = controller.selectedNode;
-  React21.useLayoutEffect(() => {
+  React23.useLayoutEffect(() => {
     const pad = padRef.current;
     if (!pad) {
       return;
@@ -11767,7 +12058,7 @@ function GraphWorkbenchCanvas({
   semanticZoom,
   nodeFinder
 }) {
-  const containerRef = React22.useRef(null);
+  const containerRef = React24.useRef(null);
   const canvasNodes = controller.document.nodes;
   const canvasEdges = controller.document.edges;
   const canvasGroups = controller.document.groups ?? [];
@@ -12349,12 +12640,12 @@ import {
   SplineIcon,
   UnlinkIcon as UnlinkIcon2
 } from "lucide-react";
-import * as React23 from "react";
-import { Fragment as Fragment9, jsx as jsx39, jsxs as jsxs27 } from "react/jsx-runtime";
-var GraphWorkbenchPaneIdsContext = React23.createContext(null);
+import * as React25 from "react";
+import { Fragment as Fragment10, jsx as jsx39, jsxs as jsxs27 } from "react/jsx-runtime";
+var GraphWorkbenchPaneIdsContext = React25.createContext(null);
 function GraphWorkbenchToolbar({ controller }) {
-  const importInputRef = React23.useRef(null);
-  const paneIds = React23.useContext(GraphWorkbenchPaneIdsContext);
+  const importInputRef = React25.useRef(null);
+  const paneIds = React25.useContext(GraphWorkbenchPaneIdsContext);
   const zoom = controller.document.viewport?.zoom ?? 1;
   const actionError = controller.status.actionError;
   const commandButton = (commandId, icon) => {
@@ -12475,7 +12766,7 @@ function GraphWorkbenchToolbar({ controller }) {
             commandButton("expand-groups", /* @__PURE__ */ jsx39(ChevronsUpDownIcon, {}))
           ] }),
           /* @__PURE__ */ jsx39(Separator3, { orientation: "vertical", className: "h-6" }),
-          controller.readOnly ? null : /* @__PURE__ */ jsxs27(Fragment9, { children: [
+          controller.readOnly ? null : /* @__PURE__ */ jsxs27(Fragment10, { children: [
             /* @__PURE__ */ jsx39(EditorToolbarGroup, { "aria-label": "Arrange", children: /* @__PURE__ */ jsx39(GraphWorkbenchAlignMenu, { controller, variant: "toolbar" }) }),
             /* @__PURE__ */ jsx39(Separator3, { orientation: "vertical", className: "h-6" })
           ] }),
@@ -12494,7 +12785,7 @@ function GraphWorkbenchToolbar({ controller }) {
             commandButton("untie-edges", /* @__PURE__ */ jsx39(UnlinkIcon2, {}))
           ] }),
           /* @__PURE__ */ jsx39(Separator3, { orientation: "vertical", className: "h-6" }),
-          controller.view.annotationsEnabled ? /* @__PURE__ */ jsxs27(Fragment9, { children: [
+          controller.view.annotationsEnabled ? /* @__PURE__ */ jsxs27(Fragment10, { children: [
             /* @__PURE__ */ jsx39(EditorToolbarGroup, { "aria-label": "Notes", children: commandButton("add-note", /* @__PURE__ */ jsx39(StickyNoteIcon4, {})) }),
             /* @__PURE__ */ jsx39(Separator3, { orientation: "vertical", className: "h-6" })
           ] }) : null,
@@ -12602,14 +12893,14 @@ function GraphWorkbench(props) {
     onHotkeysChange
   } = props;
   const controller = useGraphWorkbenchController(props);
-  const [internalHotkeyOverrides, setInternalHotkeyOverrides] = React24.useState(() => ({ ...defaultHotkeys }));
+  const [internalHotkeyOverrides, setInternalHotkeyOverrides] = React26.useState(() => ({ ...defaultHotkeys }));
   const hotkeyOverrides = controlledHotkeys ?? internalHotkeyOverrides;
-  const resolvedHotkeys = React24.useMemo(
+  const resolvedHotkeys = React26.useMemo(
     () => resolveGraphEditorHotkeys(hotkeyOverrides),
     [hotkeyOverrides]
   );
-  const workbenchRef = React24.useRef(null);
-  const commitHotkeyOverrides = React24.useCallback(
+  const workbenchRef = React26.useRef(null);
+  const commitHotkeyOverrides = React26.useCallback(
     (next) => {
       if (controlledHotkeys === void 0) {
         setInternalHotkeyOverrides(next);
@@ -12618,13 +12909,13 @@ function GraphWorkbench(props) {
     },
     [controlledHotkeys, onHotkeysChange]
   );
-  const setHotkeyBindings = React24.useCallback(
+  const setHotkeyBindings = React26.useCallback(
     (id, bindings) => {
       commitHotkeyOverrides({ ...hotkeyOverrides, [id]: [...bindings] });
     },
     [commitHotkeyOverrides, hotkeyOverrides]
   );
-  const resetHotkey = React24.useCallback(
+  const resetHotkey = React26.useCallback(
     (id) => {
       const next = { ...hotkeyOverrides };
       delete next[id];
@@ -12632,15 +12923,15 @@ function GraphWorkbench(props) {
     },
     [commitHotkeyOverrides, hotkeyOverrides]
   );
-  const resetAllHotkeys = React24.useCallback(() => {
+  const resetAllHotkeys = React26.useCallback(() => {
     commitHotkeyOverrides({});
   }, [commitHotkeyOverrides]);
-  const [presentation, setPresentation] = React24.useState("docked");
-  const [paletteDrawerOpen, setPaletteDrawerOpen] = React24.useState(false);
-  const [inspectorDrawerOpen, setInspectorDrawerOpen] = React24.useState(false);
+  const [presentation, setPresentation] = React26.useState("docked");
+  const [paletteDrawerOpen, setPaletteDrawerOpen] = React26.useState(false);
+  const [inspectorDrawerOpen, setInspectorDrawerOpen] = React26.useState(false);
   const overlay = presentation === "overlay";
-  const paneIdPrefix = React24.useId().replaceAll(":", "");
-  const paneIds = React24.useMemo(
+  const paneIdPrefix = React26.useId().replaceAll(":", "");
+  const paneIds = React26.useMemo(
     () => ({
       palette: `graph-workbench-${paneIdPrefix}-palette`,
       inspector: `graph-workbench-${paneIdPrefix}-inspector`,
@@ -12648,12 +12939,12 @@ function GraphWorkbench(props) {
     }),
     [paneIdPrefix, presentation]
   );
-  const handlePresentationChange = React24.useCallback((next) => {
+  const handlePresentationChange = React26.useCallback((next) => {
     setPresentation(next);
     setPaletteDrawerOpen(false);
     setInspectorDrawerOpen(false);
   }, []);
-  const configuredController = React24.useMemo(
+  const configuredController = React26.useMemo(
     () => ({
       ...controller,
       view: overlay ? {
@@ -12673,7 +12964,7 @@ function GraphWorkbench(props) {
     }),
     [controller, inspectorDrawerOpen, overlay, paletteDrawerOpen, resolvedHotkeys]
   );
-  const paletteController = React24.useMemo(
+  const paletteController = React26.useMemo(
     () => overlay ? {
       ...configuredController,
       actions: {
@@ -12688,7 +12979,7 @@ function GraphWorkbench(props) {
   );
   const liveController = useLiveGraphWorkbenchController(configuredController);
   const livePaletteController = useLiveGraphWorkbenchController(paletteController);
-  const hotkeyCommands = React24.useMemo(
+  const hotkeyCommands = React26.useMemo(
     () => createGraphWorkbenchHotkeyCommands(configuredController.commands).map((command) => ({
       ...command,
       hotkeys: resolvedHotkeys[command.id] ?? command.hotkeys
@@ -12700,7 +12991,7 @@ function GraphWorkbench(props) {
     commands: hotkeyCommands,
     scopeRef: workbenchRef
   });
-  const handleKeyDown = React24.useCallback(
+  const handleKeyDown = React26.useCallback(
     (event) => {
       if (event.defaultPrevented || isEditorEditableTarget3(event.target)) {
         return;
@@ -12846,21 +13137,21 @@ function GraphWorkbench(props) {
   );
 }
 function useLiveGraphWorkbenchController(controller) {
-  const latestRef = React24.useRef(controller);
+  const latestRef = React26.useRef(controller);
   latestRef.current = controller;
-  const [live] = React24.useState(
+  const [live] = React26.useState(
     () => new Proxy({}, {
       get: (_target, key) => Reflect.get(latestRef.current, key)
     })
   );
   return live;
 }
-var GraphWorkbenchPaletteRegion = React24.memo(function GraphWorkbenchPaletteRegion2({
+var GraphWorkbenchPaletteRegion = React26.memo(function GraphWorkbenchPaletteRegion2({
   controller
 }) {
   return /* @__PURE__ */ jsx40(GraphWorkbenchPalette, { controller });
 });
-var GraphWorkbenchInspectorRegion = React24.memo(function GraphWorkbenchInspectorRegion2({
+var GraphWorkbenchInspectorRegion = React26.memo(function GraphWorkbenchInspectorRegion2({
   controller,
   inspectorSchema
 }) {
