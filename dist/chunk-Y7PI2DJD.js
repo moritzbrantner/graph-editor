@@ -8161,22 +8161,24 @@ function InspectorPanel({
     }),
     [defaultValues, normalizedSections]
   );
-  const [internalValues, setInternalValues] = React13.useState(initialValues);
+  const [edited, setEdited] = React13.useState(() => ({
+    base: initialValues,
+    values: initialValues
+  }));
+  let internalValues = edited.values;
+  if (!areInspectorValuesEqual(edited.base, initialValues)) {
+    internalValues = rebaseInspectorValues(edited.values, edited.base, initialValues);
+    setEdited({ base: initialValues, values: internalValues });
+  }
   const currentValues = values ?? internalValues;
   const dirty = !areInspectorValuesEqual(currentValues, initialValues);
-  React13.useEffect(() => {
-    if (values) {
-      return;
-    }
-    setInternalValues((current) => ({ ...initialValues, ...current }));
-  }, [initialValues, values]);
   const commitValue = (fieldId, value) => {
     const nextValues = { ...currentValues, [fieldId]: value };
-    setInternalValues(nextValues);
+    setEdited({ base: initialValues, values: nextValues });
     onValuesChange?.(nextValues, !areInspectorValuesEqual(nextValues, initialValues));
   };
   const resetValues = () => {
-    setInternalValues(initialValues);
+    setEdited({ base: initialValues, values: initialValues });
     onValuesChange?.(initialValues, false);
     onReset?.();
   };
@@ -8521,6 +8523,17 @@ function collectInspectorFieldValues(sections) {
 }
 function areInspectorValuesEqual(left, right) {
   return JSON.stringify(left) === JSON.stringify(right);
+}
+function rebaseInspectorValues(values, previousBase, nextBase) {
+  const rebased = { ...values };
+  for (const fieldId of /* @__PURE__ */ new Set([...Object.keys(previousBase), ...Object.keys(nextBase)])) {
+    if (!(fieldId in nextBase)) {
+      delete rebased[fieldId];
+    } else if (!(fieldId in previousBase) || JSON.stringify(previousBase[fieldId]) !== JSON.stringify(nextBase[fieldId])) {
+      rebased[fieldId] = nextBase[fieldId];
+    }
+  }
+  return rebased;
 }
 
 // src/react/workbench/commands.ts

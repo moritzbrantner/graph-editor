@@ -1095,6 +1095,12 @@ overrides when the default UI is too generic:
 />
 ```
 
+The inspector follows the selected item's document data. When it changes without a new selection
+(undo, redo, a host or collaborator update), every field whose value changed shows the new value;
+unapplied edits of the other fields stay, including an unfinished draft in the focused field. A
+standalone uncontrolled `InspectorPanel` follows changed `field.value`s and `defaultValues` the
+same way.
+
 Built-in import, copy, paste, and command failures are exposed through
 `controller.status.actionError` and `onActionError`. The default toolbar renders a dismissible
 `role="alert"` message.

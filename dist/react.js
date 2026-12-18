@@ -95,7 +95,7 @@ import {
   resolveGraphCanvasVirtualization,
   resolveGraphCanvasWheelAction,
   useGraphWorkbenchController
-} from "./chunk-ONLD62RI.js";
+} from "./chunk-Y7PI2DJD.js";
 import "./chunk-VC4VVABX.js";
 import {
   getGraphEditorCommandFromKeyboardEvent,
