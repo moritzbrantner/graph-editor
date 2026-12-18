@@ -29,6 +29,7 @@ export const GraphCanvasNode = React.memo(function GraphCanvasNode({
   renderNodeActions,
   connectionTargets,
   detailLevel = "full",
+  dependencyTrace,
   onNodeSelect,
   onNodeMinimizedChange,
   onStartConnection,
@@ -75,12 +76,25 @@ export const GraphCanvasNode = React.memo(function GraphCanvasNode({
       data-selected={selected ? "true" : undefined}
       data-hidden={hidden ? "true" : undefined}
       data-status={node.status}
+      data-dependency-trace={dependencyTrace}
       aria-hidden={hidden ? true : undefined}
       className={cn(
         "absolute",
         !readOnly &&
           onOutputPointerDown &&
           "[&_[data-slot=workflow-node-port][data-port-direction=output]]:touch-none",
+        // Dependency trace (#161): off-path nodes fade; on-path nodes get an outline whose shape
+        // (dashed, or double for a root) tells them from the solid selection border, and which
+        // keeps at least 2 screen pixels at any zoom.
+        dependencyTrace === "dimmed" && "opacity-30",
+        dependencyTrace &&
+          dependencyTrace !== "dimmed" &&
+          "rounded-xl outline-info [outline-offset:max(4px,calc(4px/var(--graph-canvas-zoom,1)))]",
+        dependencyTrace === "root"
+          ? "outline-double [outline-width:max(5px,calc(5px/var(--graph-canvas-zoom,1)))]"
+          : dependencyTrace &&
+              dependencyTrace !== "dimmed" &&
+              "outline-dashed [outline-width:max(2px,calc(2px/var(--graph-canvas-zoom,1)))]",
         className,
       )}
       style={{

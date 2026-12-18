@@ -32,6 +32,7 @@ export function GraphCanvasWireTieHandle({
   memberLabels,
   dragging,
   editable,
+  dimmed = false,
   zIndex,
   onPointerDown,
   onMove,
@@ -44,6 +45,8 @@ export function GraphCanvasWireTieHandle({
   memberLabels: readonly string[];
   dragging: boolean;
   editable: boolean;
+  /** Off every path of the active dependency trace (#161): drawn faded. */
+  dimmed?: boolean;
   zIndex: number;
   onPointerDown: (event: React.PointerEvent<HTMLDivElement>) => void;
   onMove: (dx: number, dy: number) => void;
@@ -56,7 +59,8 @@ export function GraphCanvasWireTieHandle({
   return (
     <div
       data-slot="workflow-builder-wire-tie-frame"
-      className="group pointer-events-none absolute"
+      data-dependency-trace={dimmed ? "dimmed" : undefined}
+      className={cn("group pointer-events-none absolute", dimmed && "opacity-30")}
       style={{
         left: x - size.width / 2,
         top: y - size.height / 2,

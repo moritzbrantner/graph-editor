@@ -745,6 +745,52 @@ labels and ports, then inline settings:
   counters `nodeDetailPlans` and `portsRendered` record it. `?fixture=semantic-zoom` shows a mixed
   graph at every level.
 
+#### Finding nodes and tracing dependencies
+
+Large graphs are navigated without hunting: find an existing node, bring it into view, and
+trace what it depends on or what depends on it. Neither edits the document, adds history or
+changes execution; both work read-only.
+
+- **Find** (`nodeFinder`, on by default, also on `GraphWorkbench`). Ctrl/Cmd+F on the canvas, or
+  the toolbar's **Find node**, opens a search field over the existing node instances (a palette
+  search finds templates to create instead). Results match the label, id, category and group,
+  ranked exact label, label prefix, word prefix, then any other match, and each shows a
+  disambiguating line (detail, `in <group>`, id) so repeated labels stay apart. Arrow keys move,
+  Enter chooses (the best match by default), Escape closes and returns focus without changing
+  anything. Choosing selects the node and, unless it already sits in view, centers its full
+  bounds at `focusZoom` (1) or the current closer zoom, zooming out as far as it needs to fit,
+  within `minZoom` and `maxZoom`. Focus then moves to the node, so it draws in full detail and
+  the keyboard continues from it. Hidden nodes are never results.
+- **Host text** (`nodeFinder={{ getNodeSearchText(node) }}`) returns a result title, a detail
+  line and extra keywords. A host that collapses nested content into one visible node lists the
+  hidden nodes' text as that node's keywords, so finding a nested node reveals its container:
+  no second graph index is involved. `limit` (50) caps the listed results; the status says how
+  many more match.
+- **Trace** (`dependencyTrace` and `onDependencyTraceChange`, controlled, or
+  `defaultDependencyTrace`). A trace is root node ids and a direction: `upstream` (what the
+  roots depend on), `downstream` (what depends on them) or `both`. Nodes and edges on its paths
+  keep full strength, traced edges draw heavier, and everything else fades. Shape tells the trace
+  from selection: roots get a double outline and path nodes a dashed one, while selection keeps
+  its solid border. Every branch and parallel edge stays on the path, edges through wire ties
+  keep their trace (a tie with no traced member fades), and cycles end. A bar announces the
+  trace politely ("Upstream of Merge: 4 nodes, 5 connections"), switches the direction and
+  clears it; Escape clears the trace before it clears the selection. The canvas toolbar's
+  **Trace upstream**/**Trace downstream** trace the selection.
+- **GraphWorkbench** adds the commands `find-node` (`Mod+F`), `trace-upstream` and
+  `trace-downstream` (rebindable, unbound by default) to its toolbar's Navigate group, the
+  selected node's context pad and the hotkey settings, with `controller.view.nodeFinderOpen`,
+  `controller.view.dependencyTrace` and `controller.actions.findNode`, `traceSelection` and
+  `clearDependencyTrace` for custom chrome.
+- **Headless.** `createGraphEditorNodeSearch(nodes, { groups, getNodeSearchText,
+  excludeNodeIds })` and `traceGraphEditorDependencies(context, rootNodeIds, direction)` (over a
+  `createGraphEditorDocumentContext`) are the same logic without React, and
+  `getGraphCanvasViewportForBounds` is the placement that Fit view and focusing share.
+- **Bounded work.** The finder builds its entries only while open and tests each node once per
+  query (`nodeSearches`, `nodeSearchCandidates`). A trace walks only the edges of the traced
+  nodes (`dependencyTraces`, `dependencyTraceVisits`), and moving nodes never retraces. The
+  playground fixture `?fixture=find-and-trace` is a dense branching pipeline with repeated
+  labels and an off-screen node.
+
 #### Theme tokens
 
 The React layer draws its nodes, ports, edges and canvas chrome only from the semantic tokens of

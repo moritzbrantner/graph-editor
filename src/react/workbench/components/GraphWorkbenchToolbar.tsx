@@ -1,7 +1,16 @@
 "use client";
 
-import * as React from "react";
 import {
+  Badge,
+  EditorToolbar,
+  EditorToolbarButton,
+  EditorToolbarGroup,
+  Separator,
+  cn,
+} from "@moritzbrantner/ui";
+import {
+  ArrowLeftFromLineIcon,
+  ArrowRightFromLineIcon,
   ClipboardPasteIcon,
   CopyIcon,
   DownloadIcon,
@@ -16,6 +25,7 @@ import {
   PlusIcon,
   Redo2Icon,
   Rows3Icon,
+  SearchIcon,
   Trash2Icon,
   Undo2Icon,
   WorkflowIcon,
@@ -24,15 +34,7 @@ import {
   SplineIcon,
   UnlinkIcon,
 } from "lucide-react";
-
-import {
-  Badge,
-  EditorToolbar,
-  EditorToolbarButton,
-  EditorToolbarGroup,
-  Separator,
-  cn,
-} from "@moritzbrantner/ui";
+import * as React from "react";
 
 import type { GraphWorkbenchCommandId } from "../../workbench-commands";
 import { graphWorkbenchJsonFileAccept } from "../document-helpers";
@@ -65,6 +67,22 @@ export function GraphWorkbenchToolbar<
         shortcut={command?.shortcut}
         disabled={command?.disabled}
         onClick={() => void command?.run()}
+      />
+    );
+  };
+  // A pressed trace button clears its trace even after the selection moved on (#161).
+  const traceButton = (direction: "upstream" | "downstream", icon: React.ReactNode) => {
+    const commandId = direction === "upstream" ? "trace-upstream" : "trace-downstream";
+    const command = controller.commands.find((candidate) => candidate.id === commandId);
+    const pressed = controller.view.dependencyTrace?.direction === direction;
+    return (
+      <EditorToolbarButton
+        label={String(command?.label ?? commandId)}
+        icon={icon}
+        shortcut={command?.shortcut}
+        pressed={pressed}
+        disabled={!pressed && command?.disabled}
+        onClick={() => (pressed ? controller.actions.clearDependencyTrace() : void command?.run())}
       />
     );
   };
@@ -151,6 +169,12 @@ export function GraphWorkbenchToolbar<
           />
           {commandButton("tie-edges", <CableIcon />)}
           {commandButton("untie-edges", <UnlinkIcon />)}
+        </EditorToolbarGroup>
+        <Separator orientation="vertical" className="h-6" />
+        <EditorToolbarGroup aria-label="Navigate">
+          {commandButton("find-node", <SearchIcon />)}
+          {traceButton("upstream", <ArrowLeftFromLineIcon />)}
+          {traceButton("downstream", <ArrowRightFromLineIcon />)}
         </EditorToolbarGroup>
         <Separator orientation="vertical" className="h-6" />
         <EditorToolbarGroup aria-label="View">

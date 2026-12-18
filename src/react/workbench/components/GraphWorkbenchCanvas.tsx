@@ -37,6 +37,7 @@ import {
   nudgeGraphCanvasNodes,
   type GraphCanvasKeyboardDirection,
 } from "../../graph-canvas/index-core";
+import { isGraphCanvasChromeTarget } from "../../graph-canvas/node-finder";
 import { isGraphCanvasWireTieKeyboardEvent } from "../../graph-canvas/wire-ties";
 import type {
   GraphWorkbenchCommitOptions,
@@ -70,6 +71,7 @@ export function GraphWorkbenchCanvas<
   getEdgeMenuItems,
   surfaceGestures,
   semanticZoom,
+  nodeFinder,
 }: {
   controller: GraphWorkbenchController<TNodeData, TEdgeData, TPortType>;
   hotkeys?: GraphEditorHotkeyMap;
@@ -121,7 +123,12 @@ export function GraphWorkbenchCanvas<
   ) => boolean | void;
 } & Pick<
   GraphWorkbenchProps<TNodeData, TEdgeData, TPortType>,
-  "getNodeDropOnEdge" | "onNodeDropOnEdge" | "getEdgeMenuItems" | "surfaceGestures" | "semanticZoom"
+  | "getNodeDropOnEdge"
+  | "onNodeDropOnEdge"
+  | "getEdgeMenuItems"
+  | "surfaceGestures"
+  | "semanticZoom"
+  | "nodeFinder"
 >) {
   const containerRef = React.useRef<HTMLDivElement | null>(null);
   const canvasNodes = controller.document.nodes as unknown as GraphCanvasNodeData[];
@@ -166,6 +173,8 @@ export function GraphWorkbenchCanvas<
     if (
       isEditorEditableTarget(event.target) ||
       isGraphCanvasWireTieKeyboardEvent(event) ||
+      // The node finder and the trace bar (#161) own their keys.
+      isGraphCanvasChromeTarget(event.target) ||
       // A portaled menu (node or Edge actions) owns its keys; Delete there deletes nothing.
       !(event.target instanceof Node && event.currentTarget.contains(event.target))
     ) {
@@ -315,6 +324,11 @@ export function GraphWorkbenchCanvas<
         showMiniMap={showMiniMap}
         surfaceGestures={surfaceGestures}
         semanticZoom={semanticZoom}
+        nodeFinder={nodeFinder}
+        nodeFinderOpen={controller.view.nodeFinderOpen}
+        onNodeFinderOpenChange={controller.view.setNodeFinderOpen}
+        dependencyTrace={controller.view.dependencyTrace}
+        onDependencyTraceChange={controller.view.setDependencyTrace}
         showToolbar={false}
         showPortColumnHeaders={false}
         viewport={controller.document.viewport}

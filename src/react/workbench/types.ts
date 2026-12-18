@@ -5,6 +5,7 @@ import {
   type GraphEditorConnectionInput,
   type GraphEditorConnectionValidationOptions,
   type GraphEditorConnectionValidity,
+  type GraphEditorDependencyDirection,
   type GraphEditorDocument,
   type GraphEditorDocumentDiagnostic,
   type GraphEditorEdge,
@@ -19,6 +20,8 @@ import { type GraphEditorOperation } from "../../operations";
 import { type GraphEditorRuntimeState } from "../../runtime";
 import {
   type GraphCanvasConnectionDrop,
+  type GraphCanvasDependencyTrace,
+  type GraphCanvasNodeFinderOptions,
   type GraphCanvasConnectionRejection,
   type GraphCanvasEdge,
   type GraphCanvasEdgeDrop,
@@ -114,6 +117,12 @@ export type GraphWorkbenchController<
     /** Tie tool (#83): the next surface drag draws a tie stroke across connections. */
     wireTieMode: boolean;
     setWireTieMode: (enabled: boolean) => void;
+    /** Node finder open state (#161). */
+    nodeFinderOpen: boolean;
+    setNodeFinderOpen: (open: boolean) => void;
+    /** The dependency trace shown on the canvas, or `null` (#161). */
+    dependencyTrace: GraphCanvasDependencyTrace | null;
+    setDependencyTrace: (trace: GraphCanvasDependencyTrace | null) => void;
   };
   actions: {
     addTemplateNode: (
@@ -144,6 +153,14 @@ export type GraphWorkbenchController<
     tieSelection: () => void;
     /** Takes the selected connections out of their ties; the connections stay. */
     untieSelection: () => void;
+    /** Opens the node finder (#161). */
+    findNode: () => void;
+    /**
+     * Traces the selected nodes upstream or downstream (#161). Tracing the same nodes the same
+     * way again clears the trace. Never edits the document.
+     */
+    traceSelection: (direction: GraphEditorDependencyDirection) => void;
+    clearDependencyTrace: () => void;
     /**
      * Imports `file`. Without a file (as the built-in "Import JSON" command runs it), opens the
      * browser's file picker for one JSON file first; cancelling the picker changes nothing.
@@ -189,6 +206,11 @@ export type GraphWorkbenchProps<
    * (overview, labels and ports, full). On by default; `false` always draws full detail.
    */
   semanticZoom?: GraphCanvasSemanticZoom;
+  /**
+   * `GraphCanvas` `nodeFinder` (#161): finding existing nodes (Ctrl/Cmd+F, the toolbar) and the
+   * host text they are found by, such as `getNodeSearchText`. On by default; `false` turns it off.
+   */
+  nodeFinder?: boolean | GraphCanvasNodeFinderOptions;
   disableHistory?: boolean;
   initialSelection?: GraphEditorSelectionState | null;
   historyLimit?: number;

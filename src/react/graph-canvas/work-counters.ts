@@ -54,6 +54,17 @@ export type GraphCanvasWorkCounters = {
   edgeHitQueries: number;
   /** Edges tested by those hit tests: spatial-index candidates, or the rendered edges. */
   edgeHitCandidates: number;
+  /** Node finder queries (#161). */
+  nodeSearches: number;
+  /** Search entries tested by node finder queries: every searchable node once per query. */
+  nodeSearchCandidates: number;
+  /** Dependency traces computed (#161). */
+  dependencyTraces: number;
+  /**
+   * Edge-list entries visited by dependency traces: bounded by the edges of the traced nodes,
+   * never by the document size.
+   */
+  dependencyTraceVisits: number;
   /** `measurePorts="dom"` measurement passes. */
   portMeasurementPasses: number;
   /** Port elements measured in the DOM, summed over passes. */
@@ -90,6 +101,10 @@ export const graphCanvasWorkCounterNames: readonly GraphCanvasWorkCounter[] = [
   "marqueeCandidates",
   "edgeHitQueries",
   "edgeHitCandidates",
+  "nodeSearches",
+  "nodeSearchCandidates",
+  "dependencyTraces",
+  "dependencyTraceVisits",
   "portMeasurementPasses",
   "portMeasurements",
   "nodeScans",

@@ -6,6 +6,7 @@ import * as React from "react";
 import {
   normalizeGraphEditorSelection,
   type GraphEditorConnectionInput,
+  type GraphEditorDependencyDirection,
   type GraphEditorDocument,
   type GraphEditorDocumentDiagnostic,
   type GraphEditorEdge,
@@ -39,6 +40,7 @@ import {
 } from "../../../runtime";
 import {
   getWorkflowEdgeEndpointPoint,
+  type GraphCanvasDependencyTrace,
   type GraphCanvasNodeData,
 } from "../../graph-canvas/index-core";
 import { planGraphCanvasWireTieFromEndpoints } from "../../graph-canvas/wire-ties";
@@ -133,6 +135,11 @@ export function useGraphWorkbenchController<
   const [showInspector, setShowInspector] = React.useState(true);
   const [internalShowMiniMap, setShowMiniMap] = React.useState(showMiniMap);
   const [wireTieMode, setWireTieMode] = React.useState(false);
+  // Navigation view state (#161): never part of the document or its history.
+  const [nodeFinderOpen, setNodeFinderOpen] = React.useState(false);
+  const [dependencyTrace, setDependencyTrace] = React.useState<GraphCanvasDependencyTrace | null>(
+    null,
+  );
   const hostRuntimeState: GraphEditorRuntimeState<TNodeData, TEdgeData, TPortType> =
     controlledRuntime ?? internalRuntime;
   const document: GraphEditorDocument<TNodeData, TEdgeData, TPortType> = hostRuntimeState.document;
@@ -580,6 +587,25 @@ export function useGraphWorkbenchController<
     updateViewport(viewport);
   }, [document, updateViewport]);
 
+  const findNode = React.useCallback(() => setNodeFinderOpen(true), []);
+  const clearDependencyTrace = React.useCallback(() => setDependencyTrace(null), []);
+  const traceSelection = React.useCallback(
+    (direction: GraphEditorDependencyDirection) => {
+      if (selection.nodeIds.length === 0) {
+        return;
+      }
+      setDependencyTrace((current) =>
+        current &&
+        current.direction === direction &&
+        current.nodeIds.length === selection.nodeIds.length &&
+        current.nodeIds.every((nodeId, index) => nodeId === selection.nodeIds[index])
+          ? null
+          : { nodeIds: [...selection.nodeIds], direction },
+      );
+    },
+    [selection.nodeIds],
+  );
+
   const setZoom = React.useCallback(
     (zoom: number) => {
       const safeZoom = Math.min(Math.max(zoom, 0.5), 1.75);
@@ -786,6 +812,9 @@ export function useGraphWorkbenchController<
           });
         },
         fitView,
+        findNode,
+        traceSelection,
+        clearDependencyTrace,
         autoLayout,
         groupSelection,
         ungroupSelection,
@@ -850,6 +879,10 @@ export function useGraphWorkbenchController<
         setZoom,
         wireTieMode,
         setWireTieMode,
+        nodeFinderOpen,
+        setNodeFinderOpen,
+        dependencyTrace,
+        setDependencyTrace,
       },
       actions: controllerActions,
       commands,
@@ -906,6 +939,11 @@ export function useGraphWorkbenchController<
     tieSelection,
     untieSelection,
     wireTieMode,
+    nodeFinderOpen,
+    dependencyTrace,
+    findNode,
+    traceSelection,
+    clearDependencyTrace,
   ]);
 
   React.useLayoutEffect(() => {
