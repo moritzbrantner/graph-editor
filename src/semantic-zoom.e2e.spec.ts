@@ -284,9 +284,13 @@ test("keyboard: focus stays visible at overview, and fit view returns to the sam
   // Fit view, then step back in: the middle of the view stays on the same graph point (each
   // of the four steps rounds the translation to a whole pixel).
   await zoomByToolbar(page, "in", 6);
+  const before = (await state(page)).viewport;
   await page.getByRole("button", { name: "Fit view" }).click();
-  await expect(surface(page)).toHaveAttribute("data-detail-level", "overview");
+  await expect.poll(async () => (await state(page)).viewport).not.toEqual(before);
+  // Fit view fits the visible surface (#206), so its zoom, and the detail level drawn at it,
+  // depend on the device: a phone fits at the minimum zoom, a desktop closer in.
   const fitted = (await state(page)).viewport;
+  expect(fitted.zoom).toBeLessThan(before.zoom);
   const box = (await surface(page).boundingBox())!;
   const middle = await surface(page).evaluate((element) => ({
     x: element.clientWidth / 2,
@@ -299,7 +303,7 @@ test("keyboard: focus stays visible at overview, and fit view returns to the sam
   await zoomByToolbar(page, "in", 4);
   const zoomed = (await state(page)).viewport;
   expect(zoomed.zoom).toBeGreaterThan(fitted.zoom);
-  await expect(surface(page)).toHaveAttribute("data-detail-level", "full");
+  await expect(surface(page)).not.toHaveAttribute("data-detail-level", "overview");
   expect(Math.abs(zoomed.x + graphMiddle.x * zoomed.zoom - middle.x)).toBeLessThanOrEqual(2);
   expect(Math.abs(zoomed.y + graphMiddle.y * zoomed.zoom - middle.y)).toBeLessThanOrEqual(2);
   expect(box.width).toBeGreaterThan(0);

@@ -283,7 +283,8 @@ describe("node finder", () => {
         },
       ),
     ).toEqual({ x: 300, y: 150, zoom: 1 });
-    // The fit zoom caps the preferred zoom, and maxZoom caps the fit.
+    // The fit zoom caps the preferred zoom, and maxZoom caps the fit. The padding (48 screen
+    // pixels on each side) comes off the area at any zoom (#206).
     expect(
       getGraphCanvasViewportForBounds(
         bounds,
@@ -294,7 +295,7 @@ describe("node finder", () => {
           zoom: 1,
         },
       ).zoom,
-    ).toBeCloseTo(250 / 296);
+    ).toBeCloseTo((250 - 96) / 200);
     expect(
       getGraphCanvasViewportForBounds(
         bounds,

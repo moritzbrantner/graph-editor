@@ -187,7 +187,7 @@ export function GraphWorkbenchToolbar<
           <EditorToolbarButton
             label="Zoom out"
             icon={<MinusIcon />}
-            disabled={zoom <= 0.5}
+            disabled={zoom <= controller.view.minZoom}
             onClick={() => controller.view.setZoom(zoom - 0.1)}
           />
           <span className="min-w-10 text-center text-xs text-muted-foreground [font-variant-numeric:tabular-nums]">
@@ -196,7 +196,7 @@ export function GraphWorkbenchToolbar<
           <EditorToolbarButton
             label="Zoom in"
             icon={<PlusIcon />}
-            disabled={zoom >= 1.75}
+            disabled={zoom >= controller.view.maxZoom}
             onClick={() => controller.view.setZoom(zoom + 0.1)}
           />
         </EditorToolbarGroup>

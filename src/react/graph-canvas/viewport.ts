@@ -3,8 +3,27 @@ import type { GraphEditorBounds } from "../../core";
 /**
  * Viewport placement for graph bounds. `GraphCanvas` fits the whole graph (Fit view) and brings a
  * found node into view (#161) through this one helper, so both respect the same zoom limits and
- * padding rules.
+ * padding rules. Host chrome such as `GraphWorkbench`'s toolbar reaches the canvas's own zoom and
+ * Fit view through `GraphCanvasViewportControl` (#206) instead of placing the viewport itself.
  */
+
+/**
+ * The canvas's viewport commands, handed to a host through `GraphCanvas` `viewportControlRef`.
+ * Both commit through the canvas's one viewport transition, so a controlled host receives them in
+ * `onViewportChange` like a pan or wheel zoom.
+ */
+export type GraphCanvasViewportControl = {
+  /**
+   * Zooms to `zoom` (clamped to `minZoom`/`maxZoom`), keeping the graph point at the middle of the
+   * visible surface in place, as the canvas toolbar's zoom buttons do.
+   */
+  zoomTo: (zoom: number) => void;
+  /**
+   * Fits the visible graph (nodes, group frames or collapsed group cards, and wire ties) into the
+   * visible surface with padding, within `minZoom` and `maxZoom`, as the canvas toolbar's Fit view.
+   */
+  fitView: () => void;
+};
 
 /** The visible part of the canvas surface, in surface pixels (the scroll offset included). */
 export type GraphCanvasViewportArea = {
@@ -28,6 +47,25 @@ export type GraphCanvasViewportForBoundsOptions = {
   align?: "start" | "center";
 };
 
+/** The smallest bounds holding every one of `boxes`, or `null` when there are none. */
+export function getGraphCanvasBoundsUnion(
+  boxes: Iterable<GraphEditorBounds>,
+): GraphEditorBounds | null {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const box of boxes) {
+    minX = Math.min(minX, box.x);
+    minY = Math.min(minY, box.y);
+    maxX = Math.max(maxX, box.x + box.width);
+    maxY = Math.max(maxY, box.y + box.height);
+  }
+  return minX <= maxX && minY <= maxY
+    ? { x: minX, y: minY, width: maxX - minX, height: maxY - minY }
+    : null;
+}
+
 /** The default padding of `getGraphCanvasViewportForBounds`. */
 export const graphCanvasViewportPadding = 48;
 
@@ -47,9 +85,10 @@ export function getGraphCanvasViewportForBounds(
     align = "start",
   }: GraphCanvasViewportForBoundsOptions,
 ) {
+  // `padding` is in screen pixels at every zoom, so it comes off the area, not onto the bounds.
   const fitZoom = Math.min(
-    area.width / Math.max(bounds.width + padding * 2, 1),
-    area.height / Math.max(bounds.height + padding * 2, 1),
+    Math.max(area.width - padding * 2, 1) / Math.max(bounds.width, 1),
+    Math.max(area.height - padding * 2, 1) / Math.max(bounds.height, 1),
   );
   const nextZoom = Math.min(
     maxZoom,
