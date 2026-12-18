@@ -1,4 +1,5 @@
 export * from "./operations/align";
+export * from "./operations/annotation";
 export * from "./operations/clipboard";
 export * from "./operations/document";
 export * from "./operations/edge";

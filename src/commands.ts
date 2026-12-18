@@ -49,6 +49,7 @@ export type GraphEditorCommandId =
   | "trace-downstream"
   | "collapse-groups"
   | "expand-groups"
+  | "add-note"
   | GraphEditorAlignMode;
 
 export type GraphEditorCommand = EditorResolvedCommandDefinition<GraphEditorCommandId>;
@@ -100,6 +101,7 @@ export const graphEditorCommandShortcuts: EditorHotkeyMap<GraphEditorCommandId> 
   "trace-downstream": [],
   "collapse-groups": ["Mod+ArrowUp"],
   "expand-groups": ["Mod+ArrowDown"],
+  "add-note": ["Shift+N"],
   // Align and distribute (#217) are unbound by default: Alt+letter shortcuts type characters on
   // macOS keyboards. Bind them in the hotkey settings or with `hotkeys`.
   "align-left": [],
@@ -227,6 +229,8 @@ function createGraphEditorCommandDefinitions<
       canRun: () =>
         getGraphEditorGroupCollapseTargets(options.context.document, selection, false).length > 0,
     }),
+    // A note (#218) can always be added to an editable document; hosts without notes disable it.
+    command("add-note", options, hotkeys, { canRun: () => true }),
     // Selected nodes and selected groups (each one item) align; 2 items to align, 3 to distribute.
     ...graphEditorAlignModes.map((mode) =>
       command(mode, options, hotkeys, {
@@ -302,5 +306,6 @@ const graphEditorCommandLabels: Record<GraphEditorCommandId, string> = {
   "trace-downstream": "Trace downstream",
   "collapse-groups": "Collapse group",
   "expand-groups": "Expand group",
+  "add-note": "Add note",
   ...graphEditorAlignModeLabels,
 };

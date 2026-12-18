@@ -9,6 +9,7 @@ offers an interactive workflow-graph workbench and diagram builders. Its existin
 test fixtures can also be explored directly: `?fixture=large-graph` exercises a
 5,000-node graph (add `&virtualization=off` for comparison, or `&ties=200` for wire ties),
 `?example=wire-tie-bundle` opens four crossing edges to bundle with wire ties,
+`?example=canvas-notes` shows free-standing and attached canvas notes,
 `?fixture=canvas-connection-validation` exercises connection validation, and
 `?fixture=composed-node-body` exercises custom controls in graph nodes.
 `?fixture=react-flow-comparison` renders one small graph in `GraphCanvas` and in a pinned,
@@ -74,6 +75,10 @@ _Avoid_: Folder, nested graph, subgraph (for a collapsed group)
 **Wire Tie**:
 Persisted layout metadata that routes existing edges through one movable point in graph coordinates, so a dense bundle reads as one cable. A wire tie references stable edge ids; it is not a node, port, edge or connection, never changes connectivity, and each member edge stays independently selectable, rewirable and removable. An edge belongs to at most one wire tie.
 _Avoid_: Reroute node, bus, junction, multi-edge
+
+**Note** (annotation):
+Persisted presentation metadata holding plain text in a box on the canvas, optionally attached to a node or group that it follows. A note is not a node, port or edge and never changes connectivity; deleting its target detaches it.
+_Avoid_: Comment node, sticky node, label
 
 **Graph Selection**:
 A graph-specific selection projection containing selected nodes, edges, and optional groups.
@@ -1061,6 +1066,52 @@ To add a mode, extend `GraphEditorAlignMode` and handle it in `alignGraphEditorI
 the hotkey settings row, the menu item, the operation and the operation-log validation all read
 `graphEditorAlignModes` and `graphEditorAlignModeLabels`.
 
+#### Canvas notes
+
+Notes are free-standing plain-text boxes on the canvas (#218), saved in `document.annotations`:
+`{ id, text, x, y, width, height, attachedTo?, data? }` in graph units. Like wire ties and the
+collapse state they are presentation metadata: never a node, port or Edge, so validation of the
+graph, layout semantics and anything compiled from the document are the same with or without them.
+Try it with `?example=canvas-notes`.
+
+- Create: "Add note" (`add-note` command, default `Shift+N`, on the toolbar and the selected
+  node's context pad; `GraphCanvas` has its own toolbar button). With a node or group selected the
+  note is attached to it and placed beside it; otherwise it is centered in the view. Its editor
+  opens at once. All entry points share `createGraphEditorAnnotation`.
+- Edit: double-click, Enter or F2 on a focused note, or its pencil control, opens an in-place
+  plain-text editor. Ctrl/Cmd+Enter or leaving the field saves, Escape discards.
+- Move and resize: drag the note, or its bottom-right corner; on a focused note the arrow keys move
+  it (Alt: 1 unit) and Shift+arrows resize it. Escape cancels a drag preview.
+- Attach: the note's link control lists the nearest nodes and groups, and "Detach". An attached note
+  follows its target's drags, nudges, align and auto layout. Deleting the target (or ungrouping a
+  group) keeps the note in place, detached.
+- Delete: the note's delete control, or Delete/Backspace on a focused note.
+- Every completed gesture, key press or menu choice is one `GraphEditorAnnotationChange` and one
+  undoable `graph.annotation` operation (`createGraphEditorAnnotationOperation`), replayable from
+  operation logs.
+- Semantic zoom: at the `overview` level a note is drawn as an icon at its corner. Culling: notes
+  outside the rendered area are not mounted, except the focused, edited or dragged note. A note
+  attached to a hidden node is hidden with it.
+- Find: the node finder also finds notes by any line of their text (`createGraphEditorNodeSearch`
+  `annotations`; results have `kind: "annotation"`). Choosing one brings it into view and focuses
+  it.
+- Gestures belong to the canvas's interaction controller (`annotation` domain), so a note drag never
+  runs beside a pan, marquee or node drag. The editor marks itself with `graphCanvasOverlayAttribute`,
+  so presses, wheels and keys inside it are overlay input (#214) and never reach canvas gestures or
+  shortcuts. A focused note owns its arrows, Enter and Delete (`isGraphCanvasAnnotationKeyboardEvent`
+  for hosts that capture hotkeys above the canvas).
+- Turn notes off with `enableAnnotations={false}` on `GraphCanvas` or `GraphWorkbench` (existing
+  notes stay in the document, undrawn), or disable `add-note` in `createGraphEditorCommands`.
+
+`GraphCanvas` reports edits through `onAnnotationsChange(next, change)`; without it notes are
+read-only. The editor's open state is controllable (`editingAnnotationId`,
+`onEditingAnnotationIdChange`), so a host that creates a note can open its editor. Hosts that move
+nodes themselves keep notes and ties attached with `followGraphEditorAttachmentsToNodes(document,
+previousNodes)`; removals detach notes in `removeGraphEditorNode`, `removeGraphEditorSelection` and
+`ungroupGraphEditorGroup` (`detachGraphEditorAnnotationsFromMissingTargets` for other removals).
+To support another kind of target, extend `GraphEditorAnnotationTarget` and its delta rule in
+`followGraphEditorAnnotationsToNodes`; changes, validation, the operation and the canvas read it.
+
 `GraphWorkbench` exposes the same selection state through its controller and default UI. Consumers
 can add host-specific commands with the `commands` prop and can customize group inspection with
 `inspectorSchema.getGroupSections` and `inspectorSchema.applyGroupValues`.
@@ -1189,6 +1240,9 @@ graph unit. Keyboard movement is disabled in `readOnly` mode.
 - Wire ties must have unique non-empty ids, finite `x`/`y`, and at least one member; members must
   be existing edge IDs, and an edge may belong to at most one tie. Normalization drops members
   that no longer exist and ties left without members.
+- Notes (`annotations`) must have unique non-empty ids, string `text`, finite `x`/`y` and positive
+  `width`/`height`; an `attachedTo` must name an existing node or group. Normalization clamps sizes
+  and drops a dangling attachment while keeping the note.
 - `normalizeGraphEditorDocument(document, { mode: "repair" })` drops recoverably invalid edges and
   groups while preserving valid nodes.
 - Clipboard payloads use `@moritzbrantner/graph-editor/clipboard` with version `1`; consumers should

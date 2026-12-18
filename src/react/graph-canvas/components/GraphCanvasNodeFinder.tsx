@@ -137,12 +137,14 @@ export function GraphCanvasNodeFinder({
           const selected = result === active;
           return (
             <li
-              key={result.nodeId}
+              key={`${result.kind}:${result.nodeId}`}
               id={`${id}-option-${index}`}
               role="option"
               aria-selected={selected}
               data-slot="workflow-builder-node-finder-result"
-              data-node-id={result.nodeId}
+              data-node-id={result.kind === "node" ? result.nodeId : undefined}
+              data-annotation-id={result.kind === "annotation" ? result.nodeId : undefined}
+              data-result-kind={result.kind}
               className={cn(
                 "flex cursor-pointer flex-col rounded-sm px-2 py-1.5 text-sm",
                 selected ? "bg-muted text-foreground" : "hover:bg-muted/60",

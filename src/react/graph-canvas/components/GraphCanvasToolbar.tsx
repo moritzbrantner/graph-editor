@@ -8,6 +8,7 @@ import {
   MinusIcon,
   PlusIcon,
   SearchIcon,
+  StickyNoteIcon,
   Trash2Icon,
   WorkflowIcon,
 } from "lucide-react";
@@ -38,6 +39,7 @@ export function GraphCanvasToolbar({
   dependencyTraceDirection,
   onTraceDependencies,
   canTraceDependencies = false,
+  onAddAnnotation,
   className,
   ...props
 }: GraphCanvasToolbarProps) {
@@ -141,6 +143,18 @@ export function GraphCanvasToolbar({
           </>
         ) : null}
         <Separator orientation="vertical" className="h-6" />
+        {onAddAnnotation ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="icon-sm"
+            aria-label="Add note"
+            disabled={readOnly}
+            onClick={onAddAnnotation}
+          >
+            <StickyNoteIcon />
+          </Button>
+        ) : null}
         <Button
           type="button"
           variant="outline"

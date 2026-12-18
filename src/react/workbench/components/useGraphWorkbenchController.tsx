@@ -4,7 +4,12 @@ import { downloadEditorJson, readEditorJsonFile } from "@moenarch/editor-core/br
 import * as React from "react";
 
 import {
+  createGraphEditorAnnotation,
   foldGraphEditorSelectionIntoCollapsedGroups,
+  getGraphEditorGroupBounds,
+  type GraphEditorAnnotationChange,
+  type GraphEditorAnnotationTarget,
+  type GraphEditorBounds,
   getGraphEditorCollapsedGroupIdsForNodes,
   getGraphEditorCollapsedGroupMembership,
   getGraphEditorGroupCollapseTargets,
@@ -31,6 +36,7 @@ import {
 import {
   createGraphEditorAddNodeOperation,
   createGraphEditorAlignOperation,
+  createGraphEditorAnnotationOperation,
   createGraphEditorCollapseGroupsOperation,
   createGraphEditorCreateGroupOperation,
   createGraphEditorDuplicateSelectionOperation,
@@ -131,6 +137,7 @@ export function useGraphWorkbenchController<
   removeSelection,
   createGroup,
   commands: customCommands,
+  enableAnnotations = true,
 }: GraphWorkbenchProps<TNodeData, TEdgeData, TPortType>) {
   const [internalRuntime, setInternalRuntime] = React.useState(() =>
     createGraphEditorRuntime<TNodeData, TEdgeData, TPortType>({
@@ -151,6 +158,8 @@ export function useGraphWorkbenchController<
   const [showInspector, setShowInspector] = React.useState(true);
   const [internalShowMiniMap, setShowMiniMap] = React.useState(showMiniMap);
   const [wireTieMode, setWireTieMode] = React.useState(false);
+  // The note whose editor is open (#218): view state, never part of the document or history.
+  const [editingAnnotationId, setEditingAnnotationId] = React.useState<string | null>(null);
   // Navigation view state (#161): never part of the document or its history.
   const [nodeFinderOpen, setNodeFinderOpen] = React.useState(false);
   const [dependencyTrace, setDependencyTrace] = React.useState<GraphCanvasDependencyTrace | null>(
@@ -774,6 +783,68 @@ export function useGraphWorkbenchController<
     );
   }, [dispatch, readLatest, readOnly]);
 
+  const changeAnnotations = React.useCallback(
+    (change: GraphEditorAnnotationChange) => {
+      if (readOnly || !enableAnnotations) {
+        return;
+      }
+      const { selection } = readLatest();
+      dispatch(createGraphEditorAnnotationOperation(change, { selectionBefore: selection }));
+    },
+    [dispatch, enableAnnotations, readLatest, readOnly],
+  );
+
+  const addNote = React.useCallback(() => {
+    if (readOnly || !enableAnnotations) {
+      return;
+    }
+    const { document, selection } = readLatest();
+    // Beside the primary selected node or group (attached to it), else in the middle of the view.
+    const primary = selection.primary;
+    let target: GraphEditorAnnotationTarget | undefined;
+    let targetBounds: GraphEditorBounds | undefined;
+    if (primary?.type === "node") {
+      const node = document.nodes.find((candidate) => candidate.id === primary.id);
+      if (node) {
+        target = { type: "node", id: node.id };
+        targetBounds = {
+          x: node.x,
+          y: node.y,
+          ...getGraphEditorNodeSize(node, graphWorkbenchCanvasLayoutOptions),
+        };
+      }
+    } else if (primary?.type === "group") {
+      const bounds = getGraphEditorGroupBounds(document, (node) => ({
+        x: node.x,
+        y: node.y,
+        ...getGraphEditorNodeSize(node, graphWorkbenchCanvasLayoutOptions),
+      })).find((group) => group.groupId === primary.id)?.bounds;
+      if (bounds) {
+        target = { type: "group", id: primary.id };
+        targetBounds = bounds;
+      }
+    }
+    const viewport = document.viewport ?? { x: 0, y: 0, zoom: graphWorkbenchDefaultZoom };
+    const zoom = Math.max(viewport.zoom, 0.1);
+    const visibleBounds = viewportControlRef.current?.getVisibleBounds?.() ?? {
+      x: -viewport.x / zoom,
+      y: -viewport.y / zoom,
+      width: 480 / zoom,
+      height: 360 / zoom,
+    };
+    const annotation = createGraphEditorAnnotation(document.annotations, {
+      ...(target ? { target, targetBounds } : {}),
+      visibleBounds,
+    });
+    dispatch(
+      createGraphEditorAnnotationOperation(
+        { type: "create", annotation },
+        { selectionBefore: selection },
+      ),
+    );
+    setEditingAnnotationId(annotation.id);
+  }, [dispatch, enableAnnotations, readLatest, readOnly]);
+
   const setGroupsCollapsed = React.useCallback(
     (groupIds: readonly string[], collapsed: boolean) => {
       if (readOnly || groupIds.length === 0) {
@@ -964,6 +1035,8 @@ export function useGraphWorkbenchController<
         setGroupsCollapsed,
         revealNodes,
         alignSelection,
+        addNote,
+        changeAnnotations,
         importJson,
         exportJson,
         runCommand,
@@ -987,6 +1060,7 @@ export function useGraphWorkbenchController<
       collapsibleGroupCount: getGraphEditorGroupCollapseTargets(document, selection, true).length,
       expandableGroupCount: getGraphEditorGroupCollapseTargets(document, selection, false).length,
       alignItemCount: getGraphEditorAlignItems(document, selection).length,
+      annotationsEnabled: enableAnnotations,
     });
 
     const baseController = {
@@ -1033,6 +1107,9 @@ export function useGraphWorkbenchController<
         setNodeFinderOpen,
         dependencyTrace,
         setDependencyTrace,
+        annotationsEnabled: enableAnnotations,
+        editingAnnotationId,
+        setEditingAnnotationId,
       },
       actions: controllerActions,
       commands,
@@ -1102,6 +1179,10 @@ export function useGraphWorkbenchController<
     findNode,
     traceSelection,
     clearDependencyTrace,
+    addNote,
+    changeAnnotations,
+    enableAnnotations,
+    editingAnnotationId,
   ]);
 
   React.useLayoutEffect(() => {

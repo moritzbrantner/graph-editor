@@ -34,6 +34,8 @@ import type {
  * - `edgeDrop`: the Edge a dragged node or drag-and-drop payload would be inserted into, with the
  *   host's verdict (#200). It is a preview of the node drag or payload drag, never a gesture of
  *   its own: ending, cancelling or escaping that drag clears it.
+ * - `annotation`: the note being moved or resized (#218). Like every other gesture it lives here,
+ *   so a note gesture never runs beside a marquee, pan, node drag or tie gesture.
  */
 export type GraphCanvasInteractionDomain =
   | "viewport"
@@ -43,7 +45,8 @@ export type GraphCanvasInteractionDomain =
   | "surfaceGesture"
   | "pins"
   | "wireTie"
-  | "edgeDrop";
+  | "edgeDrop"
+  | "annotation";
 
 /** The Edge under a dragged node or payload, and the host's verdict on inserting it there. */
 export type GraphCanvasEdgeDropCandidate = {
@@ -60,6 +63,23 @@ export type GraphCanvasWireTieDrag = {
   startPointer: GraphCanvasPoint;
   origin: GraphCanvasPoint;
   position: GraphCanvasPoint;
+  /** True once the pointer passed the drag threshold; a press that never moves is a tap. */
+  moved: boolean;
+};
+
+/** A note box in graph coordinates. */
+export type GraphCanvasAnnotationRect = { x: number; y: number; width: number; height: number };
+
+/**
+ * A note being moved (its body is dragged) or resized (its corner handle is dragged): `origin` and
+ * `rect` are graph coordinates, the start pointer is screen pixels (#218).
+ */
+export type GraphCanvasAnnotationDrag = {
+  annotationId: string;
+  mode: "move" | "resize";
+  startPointer: GraphCanvasPoint;
+  origin: GraphCanvasAnnotationRect;
+  rect: GraphCanvasAnnotationRect;
   /** True once the pointer passed the drag threshold; a press that never moves is a tap. */
   moved: boolean;
 };
@@ -94,6 +114,9 @@ export type GraphCanvasInteractionState = {
   };
   edgeDrop: {
     candidate: GraphCanvasEdgeDropCandidate | null;
+  };
+  annotation: {
+    drag: GraphCanvasAnnotationDrag | null;
   };
 };
 
@@ -154,6 +177,7 @@ const graphCanvasInteractionDomains: readonly GraphCanvasInteractionDomain[] = [
   "pins",
   "wireTie",
   "edgeDrop",
+  "annotation",
 ];
 
 const emptySelection: GraphEditorSelectionState = { nodeIds: [], edgeIds: [] };
@@ -200,6 +224,7 @@ export function createGraphCanvasInteractionController(
     },
     wireTie: { drag: null, stroke: null },
     edgeDrop: { candidate: null },
+    annotation: { drag: null },
   };
   const listeners = new Map<GraphCanvasInteractionDomain, Set<() => void>>(
     graphCanvasInteractionDomains.map((domain) => [domain, new Set()]),
@@ -705,6 +730,84 @@ export function createGraphCanvasInteractionController(
       return stroke;
     },
 
+    // Notes ------------------------------------------------------------------------------------
+
+    /**
+     * Starts moving or resizing a note from `origin` (graph coordinates) with the pointer at
+     * `startPointer`. It replaces any surface gesture, so only one gesture owns the press.
+     */
+    beginAnnotationDrag(
+      annotationId: string,
+      mode: GraphCanvasAnnotationDrag["mode"],
+      startPointer: GraphCanvasPoint,
+      origin: GraphCanvasAnnotationRect,
+    ) {
+      surfacePress = null;
+      update({
+        surfaceGesture:
+          state.surfaceGesture.marquee || state.surfaceGesture.pan
+            ? { marquee: null, pan: null }
+            : state.surfaceGesture,
+        annotation: {
+          drag: { annotationId, mode, startPointer, origin, rect: origin, moved: false },
+        },
+      });
+    },
+    /**
+     * Follows `pointer` (screen pixels) at `zoom` in whole graph units: a move shifts the box, a
+     * resize grows or shrinks it from its bottom-right corner, never below `minSize`. Returns false
+     * when no note drag is active.
+     */
+    updateAnnotationDrag(
+      pointer: GraphCanvasPoint,
+      zoom: number,
+      options: { threshold?: number; minSize?: { width: number; height: number } } = {},
+    ) {
+      const drag = state.annotation.drag;
+      if (!drag) {
+        return false;
+      }
+      const dx = pointer.x - drag.startPointer.x;
+      const dy = pointer.y - drag.startPointer.y;
+      const moved = drag.moved || Math.hypot(dx, dy) >= (options.threshold ?? 3);
+      const scale = zoom > 0 ? zoom : 1;
+      const { origin } = drag;
+      const rect = !moved
+        ? origin
+        : drag.mode === "move"
+          ? {
+              ...origin,
+              x: Math.round(origin.x + dx / scale),
+              y: Math.round(origin.y + dy / scale),
+            }
+          : {
+              ...origin,
+              width: Math.max(options.minSize?.width ?? 1, Math.round(origin.width + dx / scale)),
+              height: Math.max(
+                options.minSize?.height ?? 1,
+                Math.round(origin.height + dy / scale),
+              ),
+            };
+      if (
+        moved !== drag.moved ||
+        rect.x !== drag.rect.x ||
+        rect.y !== drag.rect.y ||
+        rect.width !== drag.rect.width ||
+        rect.height !== drag.rect.height
+      ) {
+        update({ annotation: { drag: { ...drag, moved, rect } } });
+      }
+      return true;
+    },
+    /** Ends an active note drag and returns it, so the caller commits one move or resize. */
+    endAnnotationDrag(): GraphCanvasAnnotationDrag | null {
+      const drag = state.annotation.drag;
+      if (drag) {
+        update({ annotation: { drag: null } });
+      }
+      return drag;
+    },
+
     // Edge drop preview -------------------------------------------------------------------------
 
     /**
@@ -756,6 +859,8 @@ export function createGraphCanvasInteractionController(
         // A tie move or stroke in progress is a preview: cancelling restores the committed tie.
         wireTie:
           state.wireTie.drag || state.wireTie.stroke ? { drag: null, stroke: null } : state.wireTie,
+        // So is a note move or resize: cancelling keeps the committed note.
+        annotation: state.annotation.drag ? { drag: null } : state.annotation,
       });
     },
 

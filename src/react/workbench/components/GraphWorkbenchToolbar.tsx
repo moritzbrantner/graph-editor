@@ -28,6 +28,7 @@ import {
   Redo2Icon,
   Rows3Icon,
   SearchIcon,
+  StickyNoteIcon,
   Trash2Icon,
   Undo2Icon,
   WorkflowIcon,
@@ -184,6 +185,14 @@ export function GraphWorkbenchToolbar<
           {commandButton("untie-edges", <UnlinkIcon />)}
         </EditorToolbarGroup>
         <Separator orientation="vertical" className="h-6" />
+        {controller.view.annotationsEnabled ? (
+          <>
+            <EditorToolbarGroup aria-label="Notes">
+              {commandButton("add-note", <StickyNoteIcon />)}
+            </EditorToolbarGroup>
+            <Separator orientation="vertical" className="h-6" />
+          </>
+        ) : null}
         <EditorToolbarGroup aria-label="Navigate">
           {commandButton("find-node", <SearchIcon />)}
           {traceButton("upstream", <ArrowLeftFromLineIcon />)}

@@ -4,6 +4,7 @@ export {
   describeGraphCanvasConnectionRejection,
   getGraphCanvasConnectionTargets,
   getGraphCanvasConnectionValidity,
+  graphCanvasOverlayAttribute,
   type GraphCanvasConnection,
   type GraphCanvasConnectionAttemptInput,
   type GraphCanvasConnectionDrop,
@@ -80,6 +81,15 @@ export {
   type GraphCanvasWireTie,
   type GraphCanvasWireTieRoute,
 } from "./wire-ties";
+export {
+  getGraphCanvasAnnotationAttachCandidates,
+  getGraphCanvasAnnotationBounds,
+  getGraphCanvasRenderedAnnotations,
+  graphCanvasAnnotationIconSize,
+  isGraphCanvasAnnotationHidden,
+  isGraphCanvasAnnotationKeyboardEvent,
+  type GraphCanvasAnnotationAttachCandidate,
+} from "./annotations";
 export {
   findGraphCanvasEdgeNearPoint,
   getGraphCanvasCubicsDistance,

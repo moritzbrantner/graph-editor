@@ -36,6 +36,7 @@ export function createGraphWorkbenchActions<
   collapsibleGroupCount = 0,
   expandableGroupCount = 0,
   alignItemCount = 0,
+  annotationsEnabled = true,
 }: {
   actions: GraphWorkbenchController<TNodeData, TEdgeData, TPortType>["actions"];
   canPaste: boolean;
@@ -58,6 +59,8 @@ export function createGraphWorkbenchActions<
   expandableGroupCount?: number;
   /** Items the align commands act on: selected nodes and selected groups (one item each). */
   alignItemCount?: number;
+  /** Whether canvas notes are on (#218); "Add note" is disabled otherwise. */
+  annotationsEnabled?: boolean;
 }): GraphWorkbenchAction[] {
   const documentIoActions = createEditorDocumentIoCommands<
     GraphEditorDocument<TNodeData, TEdgeData, TPortType>,
@@ -218,6 +221,14 @@ export function createGraphWorkbenchActions<
       shortcut: getGraphWorkbenchShortcutLabel("expand-groups"),
       disabled: readOnly || expandableGroupCount < 1,
       run: actions.expandSelection,
+    },
+    // Canvas notes (#218): beside the selected node or group, else in the middle of the view.
+    {
+      id: "add-note",
+      label: "Add note",
+      shortcut: getGraphWorkbenchShortcutLabel("add-note"),
+      disabled: readOnly || !annotationsEnabled,
+      run: actions.addNote,
     },
     // Align and distribute (#217): read-only canvases offer none of them.
     ...graphEditorAlignModes.map((mode) => ({

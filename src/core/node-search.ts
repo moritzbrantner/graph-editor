@@ -41,6 +41,11 @@ export type GraphEditorSearchableGroup = {
 export type GraphEditorNodeSearchField = "label" | "id" | "detail" | "group" | "keyword";
 
 export type GraphEditorNodeSearchResult = {
+  /**
+   * What the result finds: a node, or a canvas note (#218) when the search was given
+   * `annotations`. For a note, `nodeId` is the note's id.
+   */
+  kind: "node" | "annotation";
   nodeId: string;
   label: string;
   detail?: string;
@@ -67,6 +72,19 @@ export type GraphEditorNodeSearchOptions<TNode extends GraphEditorSearchableNode
   getNodeSearchText?: (node: TNode) => GraphEditorNodeSearchText | undefined;
   /** Nodes left out of the results, such as hidden nodes. */
   excludeNodeIds?: ReadonlySet<string>;
+  /**
+   * Canvas notes (#218) to search by their text. A note's first line is its label and the rest
+   * of its text is searchable without being shown; a note attached to a node or group names it
+   * in the detail line.
+   */
+  annotations?: readonly GraphEditorSearchableAnnotation[];
+};
+
+/** The note shape node search reads (#218). */
+export type GraphEditorSearchableAnnotation = {
+  id: string;
+  text: string;
+  attachedTo?: { type: "node" | "group"; id: string };
 };
 
 export type GraphEditorNodeSearch = {
@@ -106,7 +124,10 @@ export function createGraphEditorNodeSearch<TNode extends GraphEditorSearchableN
     }
   }
   const entries: GraphEditorNodeSearchEntry[] = [];
+  const annotations = options.annotations ?? [];
+  const nodeLabelById = annotations.length > 0 ? new Map<string, string>() : null;
   for (const node of nodes) {
+    nodeLabelById?.set(node.id, node.label);
     if (options.excludeNodeIds?.has(node.id)) {
       continue;
     }
@@ -117,6 +138,7 @@ export function createGraphEditorNodeSearch<TNode extends GraphEditorSearchableN
     const normalizedLabel = normalizeGraphEditorSearchText(label);
     entries.push({
       result: {
+        kind: "node",
         nodeId: node.id,
         label,
         ...(detail ? { detail } : {}),
@@ -130,6 +152,29 @@ export function createGraphEditorNodeSearch<TNode extends GraphEditorSearchableN
       ),
       group: group ? normalizeGraphEditorSearchText(group.label) : "",
       keywords: normalizeGraphEditorSearchText((text?.keywords ?? []).join(" ")),
+    });
+  }
+  // Notes (#218): the first line is the label, the whole text is searchable.
+  for (const annotation of annotations) {
+    const lines = annotation.text.split(/\r?\n/).map((line) => line.trim());
+    const firstLine = lines.find(Boolean) ?? "";
+    const label = firstLine || "Empty note";
+    const target = annotation.attachedTo;
+    const targetLabel = target
+      ? target.type === "node"
+        ? nodeLabelById?.get(target.id) || target.id
+        : options.groups?.find((group) => group.id === target.id)?.label || target.id
+      : undefined;
+    const detail = targetLabel ? `Note on ${targetLabel}` : "Note";
+    const normalizedLabel = normalizeGraphEditorSearchText(firstLine);
+    entries.push({
+      result: { kind: "annotation", nodeId: annotation.id, label, detail },
+      label: normalizedLabel,
+      labelWords: normalizedLabel.split(/[^\p{L}\p{N}]+/u).filter(Boolean),
+      id: normalizeGraphEditorSearchText(annotation.id),
+      detail: normalizeGraphEditorSearchText(detail),
+      group: "",
+      keywords: normalizeGraphEditorSearchText(annotation.text),
     });
   }
 

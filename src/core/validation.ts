@@ -305,6 +305,7 @@ export function validateGraphEditorDocument(
   });
 
   validateGraphEditorWireTies(value.wireTies, edgeIds, diagnostics);
+  validateGraphEditorAnnotations(value.annotations, canonicalNodeIds, groupIds, diagnostics);
 
   if (!options.allowCycles) {
     const cycleDocument = createGraphEditorCycleValidationDocument(value.nodes, value.edges);
@@ -407,6 +408,105 @@ function validateGraphEditorWireTies(
       }
       tiedEdgeIds.add(canonicalEdgeId);
     });
+  });
+}
+
+/**
+ * Notes (#218) need a unique id, string text, finite coordinates and a positive size; an
+ * attachment names an existing node or group.
+ */
+function validateGraphEditorAnnotations(
+  annotations: unknown,
+  nodeIds: ReadonlySet<string>,
+  groupIds: ReadonlySet<string>,
+  diagnostics: GraphEditorDocumentDiagnostic[],
+) {
+  if (annotations === undefined) {
+    return;
+  }
+  if (!Array.isArray(annotations)) {
+    diagnostics.push({
+      code: "invalid-annotation",
+      message: "Graph document annotations must be an array",
+      path: "$.annotations",
+    });
+    return;
+  }
+  const annotationIds = new Set<string>();
+  annotations.forEach((annotation, index) => {
+    const path = `$.annotations[${index}]`;
+    if (!isRecord(annotation)) {
+      diagnostics.push({ code: "invalid-annotation", message: "Note must be an object", path });
+      return;
+    }
+    const annotationId = typeof annotation.id === "string" ? annotation.id.trim() : "";
+    if (!annotationId) {
+      diagnostics.push({
+        code: "invalid-annotation",
+        message: "Note id must be a non-empty string",
+        path: `${path}.id`,
+      });
+    } else if (annotationIds.has(annotationId)) {
+      diagnostics.push({
+        code: "duplicate-annotation-id",
+        message: `Duplicate note id: ${annotationId}`,
+        path: `${path}.id`,
+        annotationId,
+      });
+    } else {
+      annotationIds.add(annotationId);
+    }
+    if (typeof annotation.text !== "string") {
+      diagnostics.push({
+        code: "invalid-annotation",
+        message: "Note text must be a string",
+        path: `${path}.text`,
+        annotationId: annotationId || undefined,
+      });
+    }
+    for (const key of ["x", "y", "width", "height"] as const) {
+      const number = annotation[key];
+      if (
+        typeof number !== "number" ||
+        !Number.isFinite(number) ||
+        ((key === "width" || key === "height") && number <= 0)
+      ) {
+        diagnostics.push({
+          code: "invalid-annotation",
+          message: `Note ${key} must be a ${key === "x" || key === "y" ? "finite" : "positive finite"} number`,
+          path: `${path}.${key}`,
+          annotationId: annotationId || undefined,
+        });
+      }
+    }
+    const target = annotation.attachedTo;
+    if (target === undefined) {
+      return;
+    }
+    if (
+      !isRecord(target) ||
+      (target.type !== "node" && target.type !== "group") ||
+      typeof target.id !== "string" ||
+      !target.id.trim()
+    ) {
+      diagnostics.push({
+        code: "invalid-annotation",
+        message: "Note attachedTo must be { type: 'node' | 'group', id }",
+        path: `${path}.attachedTo`,
+        annotationId: annotationId || undefined,
+      });
+      return;
+    }
+    const targetId = target.id.trim();
+    if (!(target.type === "node" ? nodeIds : groupIds).has(targetId)) {
+      diagnostics.push({
+        code: "missing-annotation-target",
+        message: `Note ${target.type} is missing: ${targetId}`,
+        path: `${path}.attachedTo.id`,
+        annotationId: annotationId || undefined,
+        ...(target.type === "node" ? { nodeId: targetId } : { groupId: targetId }),
+      });
+    }
   });
 }
 

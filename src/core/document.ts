@@ -1,5 +1,6 @@
 import { createEditorViewportState } from "@moenarch/editor-core/viewport";
 
+import { normalizeGraphEditorAnnotations } from "./annotations";
 import { GraphEditorDocumentValidationError } from "./document-io";
 import type {
   GraphEditorDocument,
@@ -103,6 +104,10 @@ export function normalizeGraphEditorDocument<
   });
   const groups = normalizeGraphEditorGroups(document.groups, nodeIds);
   const wireTies = normalizeGraphEditorWireTies(document.wireTies, seenEdgeIds);
+  const annotations = normalizeGraphEditorAnnotations(document.annotations, {
+    nodeIds,
+    groupIds: new Set(groups.map((group) => group.id)),
+  });
   const normalizedDocument = {
     ...document,
     nodes,
@@ -128,6 +133,11 @@ export function normalizeGraphEditorDocument<
     normalizedDocument.wireTies = wireTies;
   } else {
     delete normalizedDocument.wireTies;
+  }
+  if (annotations.length > 0) {
+    normalizedDocument.annotations = annotations;
+  } else {
+    delete normalizedDocument.annotations;
   }
   return normalizedDocument;
 }

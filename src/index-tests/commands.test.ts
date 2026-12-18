@@ -207,6 +207,9 @@ describe("@moritzbrantner/graph-editor", () => {
       "expand-groups": () => {
         calls.push("expand-groups");
       },
+      "add-note": () => {
+        calls.push("add-note");
+      },
       ...(Object.fromEntries(
         graphEditorAlignModes.map((mode) => [mode, () => void calls.push(mode)]),
       ) as Record<GraphEditorAlignMode, () => void>),

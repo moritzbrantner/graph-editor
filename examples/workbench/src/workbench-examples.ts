@@ -1,4 +1,5 @@
 import type { WorkbenchExampleDefinition } from "./workbench-example-types";
+import { workbenchAnnotationExamples } from "./workbench-examples-annotations";
 import { workbenchExamplesA } from "./workbench-examples-a";
 import { workbenchExamplesB } from "./workbench-examples-b";
 import { workbenchGroupExamples } from "./workbench-examples-groups";
@@ -20,6 +21,7 @@ export const workbenchExamples: WorkbenchExampleDefinition[] = [
   ...workbenchLayoutExamples,
   ...workbenchWireTieExamples,
   ...workbenchGroupExamples,
+  ...workbenchAnnotationExamples,
 ];
 
 export const defaultWorkbenchExample = workbenchExamples[0];

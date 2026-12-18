@@ -1,4 +1,4 @@
-import { followGraphEditorWireTiesToNodes, type GraphEditorSelectionState } from "../core";
+import { followGraphEditorAttachmentsToNodes, type GraphEditorSelectionState } from "../core";
 import { type GraphEditorNodeLayoutOptions } from "../node-metrics";
 import {
   alignGraphEditorItems,
@@ -6,7 +6,6 @@ import {
   type GraphEditorAlignMode,
   type GraphEditorAlignOptions,
 } from "../spatial";
-
 import type { GraphEditorOperation } from "./types";
 
 /**
@@ -67,14 +66,7 @@ export function createGraphEditorAlignOperation<
       if (changedNodeIds.length === 0) {
         return document;
       }
-      const wireTies = followGraphEditorWireTiesToNodes(
-        aligned.wireTies,
-        aligned.edges,
-        document.nodes,
-        aligned.nodes,
-        "rigid",
-      );
-      return wireTies === aligned.wireTies ? aligned : { ...aligned, wireTies };
+      return followGraphEditorAttachmentsToNodes(aligned, document.nodes, "rigid");
     },
     metadata: { graphEditor: { align: payload } },
     selectionBefore,
