@@ -1,7 +1,7 @@
 import { EditorDocumentMigrations, ReadEditorDocumentOptions, SerializeEditorDocumentOptions, SerializedEditorDocument } from '@moenarch/editor-core/serialization';
-import { G as GraphEditorDocument } from './types-sxdIii8k.js';
+import { f as GraphEditorDocument } from './types-C0ZUjgGW.js';
 import { b as graphEditorDocumentFormat, c as graphEditorSchemaVersion } from './constants-_NXtRtPP.js';
-export { g as graphEditorDocumentAdapter } from './document-io-BbfCENSI.js';
+export { g as graphEditorDocumentAdapter } from './document-io-DP1aeXGP.js';
 import '@moenarch/editor-core/entities';
 import '@moenarch/editor-core/viewport';
 

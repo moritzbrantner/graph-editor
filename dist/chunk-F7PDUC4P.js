@@ -3,7 +3,7 @@ import {
 } from "./chunk-YGETISHE.js";
 import {
   createGraphEditorMoveNodesOperation
-} from "./chunk-CVMZZUQL.js";
+} from "./chunk-AQ3ANUT3.js";
 import {
   normalizeGraphEditorDocument
 } from "./chunk-52M7KF7U.js";

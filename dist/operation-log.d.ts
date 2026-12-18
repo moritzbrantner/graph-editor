@@ -1,11 +1,13 @@
 import { EditorOperationLogMigrations, SerializedEditorOperation, SerializedEditorOperationLog, EditorOperationLogAdapter, ReadEditorOperationLogOptions } from '@moenarch/editor-core/operations';
-import { q as GraphEditorNode, w as GraphEditorSelectionState, n as GraphEditorEdge, x as GraphEditorViewport, G as GraphEditorDocument } from './types-sxdIii8k.js';
-import { G as GraphEditorWireTieChange } from './wire-ties-BlIQpHIX.js';
+import { q as GraphEditorNode, w as GraphEditorSelectionState, n as GraphEditorEdge, x as GraphEditorViewport, f as GraphEditorDocument } from './types-C0ZUjgGW.js';
+import { G as GraphEditorWireTieChange } from './wire-ties-CKHrVMD3.js';
 import { GraphEditorLayoutOptions } from './layout.js';
-import { G as GraphEditorOperation } from './types-DjO_MbZ4.js';
+import { G as GraphEditorAlignOperationPayload, b as GraphEditorOperation } from './align-BddZ7bGs.js';
 import { GraphEditorDocumentPatch } from './patches.js';
 import '@moenarch/editor-core/entities';
 import '@moenarch/editor-core/viewport';
+import './node-metrics-71XP7dPC.js';
+import './spatial-CjGV47hQ.js';
 import '@moenarch/editor-core/patches';
 
 declare const graphEditorOperationLogFormat = "@moritzbrantner/graph-editor/operations";
@@ -51,7 +53,9 @@ type GraphEditorSerializedOperationPayload<TNodeData = Record<string, unknown>, 
 } | {
     type: "graph.layout";
     options?: GraphEditorLayoutOptions<TNodeData>;
-} | {
+} | ({
+    type: "graph.align";
+} & GraphEditorAlignOperationPayload) | {
     type: "graph.update-viewport";
     viewport: GraphEditorViewport;
 } | {

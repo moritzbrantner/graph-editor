@@ -2,8 +2,12 @@ import {
   applyGraphEditorDocumentPatch
 } from "./chunk-TP6JV74C.js";
 import {
+  alignGraphEditorItems,
+  graphEditorAlignModeLabels
+} from "./chunk-G7ZDBQCM.js";
+import {
   layoutGraphEditorDocument
-} from "./chunk-MUSM5SJX.js";
+} from "./chunk-H3K4DCUK.js";
 import {
   addGraphEditorEdge,
   addGraphEditorNode,
@@ -23,6 +27,47 @@ import {
   validateGraphEditorConnection,
   validateGraphEditorDocument
 } from "./chunk-52M7KF7U.js";
+
+// src/operations/align.ts
+function createGraphEditorAlignOperation(mode, options = {}) {
+  const { selectionBefore, selectionAfter, ...alignOptions } = options;
+  const payload = {
+    mode,
+    nodeIds: [...alignOptions.nodeIds ?? []],
+    ...alignOptions.groupIds?.length ? { groupIds: [...alignOptions.groupIds] } : {},
+    ...alignOptions.pinnedNodeIds?.length ? { pinnedNodeIds: [...alignOptions.pinnedNodeIds] } : {},
+    ...alignOptions.layoutOptions?.showPortColumnHeaders !== void 0 ? {
+      layoutOptions: {
+        showPortColumnHeaders: alignOptions.layoutOptions.showPortColumnHeaders
+      }
+    } : {}
+  };
+  return {
+    id: "graph.align",
+    label: graphEditorAlignModeLabels[mode],
+    apply: (document) => {
+      const { document: aligned, changedNodeIds } = alignGraphEditorItems(
+        document,
+        mode,
+        alignOptions
+      );
+      if (changedNodeIds.length === 0) {
+        return document;
+      }
+      const wireTies = followGraphEditorWireTiesToNodes(
+        aligned.wireTies,
+        aligned.edges,
+        document.nodes,
+        aligned.nodes,
+        "rigid"
+      );
+      return wireTies === aligned.wireTies ? aligned : { ...aligned, wireTies };
+    },
+    metadata: { graphEditor: { align: payload } },
+    selectionBefore,
+    selectionAfter
+  };
+}
 
 // src/operations/clipboard.ts
 function createGraphEditorDuplicateSelectionOperation(selection, options = {}) {
@@ -320,6 +365,7 @@ function createGraphEditorWireTieOperation(change, options = {}) {
 }
 
 export {
+  createGraphEditorAlignOperation,
   createGraphEditorDuplicateSelectionOperation,
   createGraphEditorPasteOperation,
   createGraphEditorCreateGroupOperation,

@@ -1,6 +1,10 @@
 import {
   graphEditorCommandShortcuts
-} from "./chunk-TWN7624C.js";
+} from "./chunk-7USXHJYX.js";
+import {
+  graphEditorAlignModeLabels,
+  graphEditorAlignModes
+} from "./chunk-G7ZDBQCM.js";
 
 // src/hotkeys.ts
 import {
@@ -44,6 +48,11 @@ var graphEditorHotkeyDefinitions = [
   { id: "trace-downstream", label: "Trace downstream", group: "Navigation" },
   { id: "collapse-groups", label: "Collapse group", group: "Commands" },
   { id: "expand-groups", label: "Expand group", group: "Commands" },
+  ...graphEditorAlignModes.map((id) => ({
+    id,
+    label: graphEditorAlignModeLabels[id],
+    group: "Commands"
+  })),
   { id: "selection.clear", label: "Clear selection / cancel", group: "Navigation" },
   { id: "navigate.up", label: "Navigate up", group: "Navigation" },
   { id: "navigate.right", label: "Navigate right", group: "Navigation" },

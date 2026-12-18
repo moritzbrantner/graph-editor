@@ -2,9 +2,11 @@ import { EditorHotkeyMap } from '@moenarch/editor-core/hotkeys';
 import { GraphEditorCommandId } from './commands.js';
 import '@moenarch/editor-core/commands';
 import 'react';
-import './types-sxdIii8k.js';
+import './types-C0ZUjgGW.js';
 import '@moenarch/editor-core/entities';
 import '@moenarch/editor-core/viewport';
+import './spatial-CjGV47hQ.js';
+import './node-metrics-71XP7dPC.js';
 
 type GraphEditorCanvasHotkeyId = "selection.clear" | "navigate.up" | "navigate.right" | "navigate.down" | "navigate.left" | "move.up" | "move.right" | "move.down" | "move.left" | "move-fine.up" | "move-fine.right" | "move-fine.down" | "move-fine.left";
 type GraphEditorHotkeyId = GraphEditorCommandId | GraphEditorCanvasHotkeyId;

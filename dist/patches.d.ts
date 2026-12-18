@@ -1,6 +1,6 @@
 import { ApplyEditorPatchOptions, DiffEditorJsonOptions, EditorPatch } from '@moenarch/editor-core/patches';
 export { invertEditorPatch as invertGraphEditorDocumentPatch, isEditorPatchEmpty as isGraphEditorDocumentPatchEmpty } from '@moenarch/editor-core/patches';
-import { G as GraphEditorDocument } from './types-sxdIii8k.js';
+import { f as GraphEditorDocument } from './types-C0ZUjgGW.js';
 import '@moenarch/editor-core/entities';
 import '@moenarch/editor-core/viewport';
 

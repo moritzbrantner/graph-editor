@@ -3,11 +3,11 @@ import {
   graphEditorDefaultHotkeys,
   graphEditorHotkeyDefinitions,
   resolveGraphEditorHotkeys
-} from "./chunk-VC4VVABX.js";
+} from "./chunk-VN624IWG.js";
 import {
   getGraphEditorShortcutLabel,
   graphEditorCommandShortcuts
-} from "./chunk-TWN7624C.js";
+} from "./chunk-7USXHJYX.js";
 import {
   applyGraphEditorOperation,
   createGraphEditorRuntime,
@@ -19,6 +19,7 @@ import {
 import {
   createGraphEditorAddEdgeOperation,
   createGraphEditorAddNodeOperation,
+  createGraphEditorAlignOperation,
   createGraphEditorCollapseGroupsOperation,
   createGraphEditorCreateGroupOperation,
   createGraphEditorDuplicateSelectionOperation,
@@ -29,7 +30,14 @@ import {
   createGraphEditorUpdateEdgeOperation,
   createGraphEditorUpdateViewportOperation,
   createGraphEditorWireTieOperation
-} from "./chunk-CVMZZUQL.js";
+} from "./chunk-AQ3ANUT3.js";
+import {
+  alignGraphEditorItems,
+  getGraphEditorAlignItems,
+  getGraphEditorAlignMinimumItems,
+  graphEditorAlignModeLabels,
+  graphEditorAlignModes
+} from "./chunk-G7ZDBQCM.js";
 import {
   getGraphEditorNodeBodyHeight,
   getGraphEditorNodeGeometry,
@@ -40,7 +48,7 @@ import {
   graphEditorNodePortColumnLabelHeight,
   graphEditorNodePortRowGap,
   graphEditorNodePortRowHeight
-} from "./chunk-MUSM5SJX.js";
+} from "./chunk-RPLCJ5G7.js";
 import {
   addGraphEditorEdge,
   applyGraphEditorWireTieChange,
@@ -8597,7 +8605,8 @@ function createGraphWorkbenchActions({
   selectedEdgeCount = 0,
   selectedTiedEdgeCount = 0,
   collapsibleGroupCount = 0,
-  expandableGroupCount = 0
+  expandableGroupCount = 0,
+  alignItemCount = 0
 }) {
   const documentIoActions = createEditorDocumentIoCommands({
     runtime,
@@ -8754,7 +8763,15 @@ function createGraphWorkbenchActions({
       shortcut: getGraphEditorShortcutLabel("expand-groups"),
       disabled: readOnly || expandableGroupCount < 1,
       run: actions.expandSelection
-    }
+    },
+    // Align and distribute (#217): read-only canvases offer none of them.
+    ...graphEditorAlignModes.map((mode) => ({
+      id: mode,
+      label: graphEditorAlignModeLabels[mode],
+      shortcut: getGraphEditorShortcutLabel(mode) || void 0,
+      disabled: readOnly || alignItemCount < getGraphEditorAlignMinimumItems(mode),
+      run: () => actions.alignSelection(mode)
+    }))
   ];
 }
 function createGraphWorkbenchHotkeyCommands(commands) {
@@ -10039,6 +10056,32 @@ function useGraphWorkbenchController({
       })
     );
   }, [commitDocument, dispatch, layoutDocument, layoutOptions, readLatest, readOnly]);
+  const alignSelection = React19.useCallback(
+    (mode) => {
+      if (readOnly) {
+        return;
+      }
+      const { document: document3, selection: selection2 } = readLatest();
+      const options = {
+        nodeIds: selection2.nodeIds,
+        groupIds: selection2.groupIds ?? [],
+        pinnedNodeIds: layoutOptions?.pinnedNodeIds ?? [],
+        // The geometry GraphCanvas draws the workbench with, so aligned edges line up on screen.
+        layoutOptions: graphWorkbenchCanvasLayoutOptions
+      };
+      if (alignGraphEditorItems(document3, mode, options).changedNodeIds.length === 0) {
+        return;
+      }
+      dispatch(
+        createGraphEditorAlignOperation(mode, {
+          ...options,
+          selectionBefore: selection2,
+          selectionAfter: selection2
+        })
+      );
+    },
+    [dispatch, layoutOptions?.pinnedNodeIds, readLatest, readOnly]
+  );
   const undo = React19.useCallback(() => {
     const { runtime } = readLatest();
     if (readOnly || !runtime.canUndo) {
@@ -10104,6 +10147,7 @@ function useGraphWorkbenchController({
       expandSelection,
       setGroupsCollapsed,
       revealNodes,
+      alignSelection,
       importJson,
       exportJson,
       runCommand
@@ -10123,7 +10167,8 @@ function useGraphWorkbenchController({
       selectedEdgeCount: selection.edgeIds.length,
       selectedTiedEdgeCount: selection.edgeIds.filter((edgeId) => tiedEdgeIds.has(edgeId)).length,
       collapsibleGroupCount: getGraphEditorGroupCollapseTargets(document2, selection, true).length,
-      expandableGroupCount: getGraphEditorGroupCollapseTargets(document2, selection, false).length
+      expandableGroupCount: getGraphEditorGroupCollapseTargets(document2, selection, false).length,
+      alignItemCount: getGraphEditorAlignItems(document2, selection).length
     });
     const baseController = {
       runtime: runtimeState,
@@ -10182,6 +10227,7 @@ function useGraphWorkbenchController({
     addTemplateNode,
     appendTemplateNode,
     actionError,
+    alignSelection,
     autoLayout,
     clipboardPayload,
     clearActionError,
@@ -10347,8 +10393,112 @@ function GraphWorkbenchCommandButton({
   );
 }
 
+// src/react/workbench/components/GraphWorkbenchAlignMenu.tsx
+import {
+  Button as Button5,
+  DropdownMenu as DropdownMenu3,
+  DropdownMenuContent as DropdownMenuContent3,
+  DropdownMenuItem as DropdownMenuItem3,
+  DropdownMenuSeparator,
+  DropdownMenuShortcut,
+  DropdownMenuTrigger as DropdownMenuTrigger3,
+  EditorToolbarButton
+} from "@moritzbrantner/ui";
+import {
+  AlignCenterHorizontalIcon,
+  AlignCenterVerticalIcon,
+  AlignEndHorizontalIcon,
+  AlignEndVerticalIcon,
+  AlignHorizontalSpaceAroundIcon,
+  AlignStartHorizontalIcon,
+  AlignStartVerticalIcon,
+  AlignVerticalSpaceAroundIcon
+} from "lucide-react";
+import { Fragment as Fragment7, jsx as jsx31, jsxs as jsxs20 } from "react/jsx-runtime";
+var alignModeIcons = {
+  "align-left": AlignStartVerticalIcon,
+  "align-center-x": AlignCenterVerticalIcon,
+  "align-right": AlignEndVerticalIcon,
+  "align-top": AlignStartHorizontalIcon,
+  "align-center-y": AlignCenterHorizontalIcon,
+  "align-bottom": AlignEndHorizontalIcon,
+  "distribute-horizontal": AlignHorizontalSpaceAroundIcon,
+  "distribute-vertical": AlignVerticalSpaceAroundIcon
+};
+function GraphWorkbenchAlignMenu({
+  controller,
+  variant
+}) {
+  if (controller.readOnly) {
+    return null;
+  }
+  const commands = graphEditorAlignModes.flatMap((mode) => {
+    const command = controller.commands.find((candidate) => candidate.id === mode);
+    return command ? [{ mode, command }] : [];
+  });
+  const label = "Align and distribute";
+  const disabled = commands.every(({ command }) => command.disabled);
+  const icon = /* @__PURE__ */ jsx31(AlignStartVerticalIcon, {});
+  return /* @__PURE__ */ jsxs20(DropdownMenu3, { modal: false, children: [
+    /* @__PURE__ */ jsx31(DropdownMenuTrigger3, { asChild: true, children: variant === "toolbar" ? /* @__PURE__ */ jsx31(
+      EditorToolbarButton,
+      {
+        label,
+        icon,
+        disabled,
+        "data-slot": "graph-workbench-align-menu-trigger"
+      }
+    ) : /* @__PURE__ */ jsx31(
+      Button5,
+      {
+        type: "button",
+        variant: "outline",
+        size: "icon-sm",
+        "aria-label": label,
+        title: label,
+        disabled,
+        "data-slot": "graph-workbench-align-menu-trigger",
+        children: icon
+      }
+    ) }),
+    /* @__PURE__ */ jsx31(
+      DropdownMenuContent3,
+      {
+        "data-slot": "graph-workbench-align-menu",
+        align: "start",
+        sideOffset: 6,
+        className: "min-w-56",
+        "aria-label": label,
+        onKeyDown: (event) => event.stopPropagation(),
+        children: commands.map(({ mode, command }) => {
+          const Icon = alignModeIcons[mode];
+          return /* @__PURE__ */ jsx31(MenuItemGroup, { separated: mode === "distribute-horizontal", children: /* @__PURE__ */ jsxs20(
+            DropdownMenuItem3,
+            {
+              "data-align-mode": mode,
+              disabled: command.disabled,
+              onSelect: () => void command.run(),
+              children: [
+                /* @__PURE__ */ jsx31(Icon, { className: "size-4", "aria-hidden": "true" }),
+                command.label,
+                command.shortcut ? /* @__PURE__ */ jsx31(DropdownMenuShortcut, { children: command.shortcut }) : null
+              ]
+            }
+          ) }, mode);
+        })
+      }
+    )
+  ] });
+}
+function MenuItemGroup({ separated, children }) {
+  return /* @__PURE__ */ jsxs20(Fragment7, { children: [
+    separated ? /* @__PURE__ */ jsx31(DropdownMenuSeparator, {}) : null,
+    children
+  ] });
+}
+
 // src/react/workbench/components/GraphWorkbenchContextPad.tsx
-import { jsx as jsx31, jsxs as jsxs20 } from "react/jsx-runtime";
+import { jsx as jsx32, jsxs as jsxs21 } from "react/jsx-runtime";
 function GraphWorkbenchContextPad({ controller }) {
   const padRef = React20.useRef(null);
   const [padSize, setPadSize] = React20.useState(graphWorkbenchContextPadFallbackSize);
@@ -10394,6 +10544,9 @@ function GraphWorkbenchContextPad({ controller }) {
   if (!node) {
     return null;
   }
+  const canAlign = controller.commands.some(
+    (command) => command.id === "align-left" && !command.disabled
+  );
   const viewport = controller.document.viewport ?? { x: 0, y: 0, zoom: 1 };
   const nodeSize = getGraphEditorNodeSize(node);
   const parent = padRef.current?.offsetParent;
@@ -10411,7 +10564,7 @@ function GraphWorkbenchContextPad({ controller }) {
     padSize
   );
   const style = { left: clampedPosition.x, top: clampedPosition.y };
-  return /* @__PURE__ */ jsxs20(
+  return /* @__PURE__ */ jsxs21(
     "div",
     {
       ref: padRef,
@@ -10419,17 +10572,17 @@ function GraphWorkbenchContextPad({ controller }) {
       className: "absolute z-10 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-1 rounded-md border bg-popover p-1 text-popover-foreground shadow-sm",
       style,
       children: [
-        /* @__PURE__ */ jsx31(
+        /* @__PURE__ */ jsx32(
           GraphWorkbenchIconButton,
           {
             label: "Append node",
             disabled: controller.readOnly || controller.palette.filteredItems.length === 0,
             onClick: () => controller.actions.appendTemplateNode(void 0, node.id),
-            children: /* @__PURE__ */ jsx31(PlusIcon2, {})
+            children: /* @__PURE__ */ jsx32(PlusIcon2, {})
           }
         ),
-        /* @__PURE__ */ jsx31(GraphWorkbenchCommandButton, { controller, commandId: "duplicate", children: /* @__PURE__ */ jsx31(CopyIcon, {}) }),
-        /* @__PURE__ */ jsx31(
+        /* @__PURE__ */ jsx32(GraphWorkbenchCommandButton, { controller, commandId: "duplicate", children: /* @__PURE__ */ jsx32(CopyIcon, {}) }),
+        /* @__PURE__ */ jsx32(
           GraphWorkbenchIconButton,
           {
             label: node.minimized ? "Expand node" : "Minimize node",
@@ -10437,21 +10590,22 @@ function GraphWorkbenchContextPad({ controller }) {
             onClick: () => controller.actions.updateDocument(
               updateGraphEditorNode(controller.document, node.id, { minimized: !node.minimized })
             ),
-            children: /* @__PURE__ */ jsx31(Rows3Icon, {})
+            children: /* @__PURE__ */ jsx32(Rows3Icon, {})
           }
         ),
-        /* @__PURE__ */ jsx31(GraphWorkbenchCommandButton, { controller, commandId: "group-selection", children: /* @__PURE__ */ jsx31(GroupIcon, {}) }),
-        /* @__PURE__ */ jsx31(GraphWorkbenchCommandButton, { controller, commandId: "trace-upstream", children: /* @__PURE__ */ jsx31(ArrowLeftFromLineIcon3, {}) }),
-        /* @__PURE__ */ jsx31(GraphWorkbenchCommandButton, { controller, commandId: "trace-downstream", children: /* @__PURE__ */ jsx31(ArrowRightFromLineIcon3, {}) }),
-        /* @__PURE__ */ jsx31(GraphWorkbenchCommandButton, { controller, commandId: "collapse-groups", children: /* @__PURE__ */ jsx31(ChevronsDownUpIcon, {}) }),
-        /* @__PURE__ */ jsx31(GraphWorkbenchCommandButton, { controller, commandId: "delete", children: /* @__PURE__ */ jsx31(Trash2Icon2, {}) })
+        /* @__PURE__ */ jsx32(GraphWorkbenchCommandButton, { controller, commandId: "group-selection", children: /* @__PURE__ */ jsx32(GroupIcon, {}) }),
+        /* @__PURE__ */ jsx32(GraphWorkbenchCommandButton, { controller, commandId: "trace-upstream", children: /* @__PURE__ */ jsx32(ArrowLeftFromLineIcon3, {}) }),
+        /* @__PURE__ */ jsx32(GraphWorkbenchCommandButton, { controller, commandId: "trace-downstream", children: /* @__PURE__ */ jsx32(ArrowRightFromLineIcon3, {}) }),
+        /* @__PURE__ */ jsx32(GraphWorkbenchCommandButton, { controller, commandId: "collapse-groups", children: /* @__PURE__ */ jsx32(ChevronsDownUpIcon, {}) }),
+        canAlign ? /* @__PURE__ */ jsx32(GraphWorkbenchAlignMenu, { controller, variant: "pad" }) : null,
+        /* @__PURE__ */ jsx32(GraphWorkbenchCommandButton, { controller, commandId: "delete", children: /* @__PURE__ */ jsx32(Trash2Icon2, {}) })
       ]
     }
   );
 }
 
 // src/react/workbench/components/GraphWorkbenchCanvas.tsx
-import { jsx as jsx32, jsxs as jsxs21 } from "react/jsx-runtime";
+import { jsx as jsx33, jsxs as jsxs22 } from "react/jsx-runtime";
 function GraphWorkbenchCanvas({
   controller,
   hotkeys = graphEditorDefaultHotkeys,
@@ -10565,7 +10719,7 @@ function GraphWorkbenchCanvas({
       updateCanvasNodes(nextNodes, {});
     }
   };
-  return /* @__PURE__ */ jsxs21(
+  return /* @__PURE__ */ jsxs22(
     "div",
     {
       ref: containerRef,
@@ -10599,7 +10753,7 @@ function GraphWorkbenchCanvas({
         controller.actions.addTemplateNode(template, position);
       },
       children: [
-        /* @__PURE__ */ jsx32(
+        /* @__PURE__ */ jsx33(
           GraphCanvas,
           {
             className: "h-full",
@@ -10733,7 +10887,7 @@ function GraphWorkbenchCanvas({
             onSelectionStateChange: controller.actions.setSelection
           }
         ),
-        renderContextPad ? renderContextPad(controller) : /* @__PURE__ */ jsx32(GraphWorkbenchContextPad, { controller }),
+        renderContextPad ? renderContextPad(controller) : /* @__PURE__ */ jsx33(GraphWorkbenchContextPad, { controller }),
         renderCanvasOverlay?.(controller, { containerRef })
       ]
     }
@@ -10773,7 +10927,7 @@ import {
   getEditorHotkeyFromKeyboardEvent,
   isEditorHotkeyValid
 } from "@moenarch/editor-core/hotkeys";
-import { jsx as jsx33, jsxs as jsxs22 } from "react/jsx-runtime";
+import { jsx as jsx34, jsxs as jsxs23 } from "react/jsx-runtime";
 var hotkeyGroups = ["Commands", "Navigation", "Movement"];
 var modifierKeys2 = /* @__PURE__ */ new Set(["Alt", "Control", "Meta", "Shift"]);
 var hotkeyLabels = new Map(
@@ -10786,17 +10940,17 @@ function GraphWorkbenchHotkeySettings({
   onResetHotkey,
   onResetAll
 }) {
-  return /* @__PURE__ */ jsxs22("details", { className: "mb-2 rounded-md border bg-background", children: [
-    /* @__PURE__ */ jsx33("summary", { className: "cursor-pointer select-none px-3 py-2 text-sm font-medium", children: "Keyboard shortcuts" }),
-    /* @__PURE__ */ jsxs22(
+  return /* @__PURE__ */ jsxs23("details", { className: "mb-2 rounded-md border bg-background", children: [
+    /* @__PURE__ */ jsx34("summary", { className: "cursor-pointer select-none px-3 py-2 text-sm font-medium", children: "Keyboard shortcuts" }),
+    /* @__PURE__ */ jsxs23(
       "div",
       {
         className: "max-h-[28rem] overflow-auto border-t p-3",
         onKeyDown: (event) => event.stopPropagation(),
         children: [
-          /* @__PURE__ */ jsxs22("div", { className: "mb-3 flex items-center justify-between gap-3", children: [
-            /* @__PURE__ */ jsx33("p", { className: "text-xs text-muted-foreground", children: "Focus a shortcut field and press the keys you want to add. Remove every binding to disable an action." }),
-            /* @__PURE__ */ jsx33(
+          /* @__PURE__ */ jsxs23("div", { className: "mb-3 flex items-center justify-between gap-3", children: [
+            /* @__PURE__ */ jsx34("p", { className: "text-xs text-muted-foreground", children: "Focus a shortcut field and press the keys you want to add. Remove every binding to disable an action." }),
+            /* @__PURE__ */ jsx34(
               "button",
               {
                 type: "button",
@@ -10806,8 +10960,8 @@ function GraphWorkbenchHotkeySettings({
               }
             )
           ] }),
-          /* @__PURE__ */ jsx33("div", { className: "space-y-4", children: hotkeyGroups.map((group) => /* @__PURE__ */ jsxs22("section", { "aria-labelledby": `graph-hotkeys-${group.toLowerCase()}`, children: [
-            /* @__PURE__ */ jsx33(
+          /* @__PURE__ */ jsx34("div", { className: "space-y-4", children: hotkeyGroups.map((group) => /* @__PURE__ */ jsxs23("section", { "aria-labelledby": `graph-hotkeys-${group.toLowerCase()}`, children: [
+            /* @__PURE__ */ jsx34(
               "h3",
               {
                 id: `graph-hotkeys-${group.toLowerCase()}`,
@@ -10815,7 +10969,7 @@ function GraphWorkbenchHotkeySettings({
                 children: group
               }
             ),
-            /* @__PURE__ */ jsx33("div", { className: "divide-y rounded-md border", children: graphEditorHotkeyDefinitions.filter((definition) => definition.group === group).map((definition) => /* @__PURE__ */ jsx33(
+            /* @__PURE__ */ jsx34("div", { className: "divide-y rounded-md border", children: graphEditorHotkeyDefinitions.filter((definition) => definition.group === group).map((definition) => /* @__PURE__ */ jsx34(
               GraphWorkbenchHotkeyRow,
               {
                 id: definition.id,
@@ -10845,19 +10999,19 @@ function GraphWorkbenchHotkeyRow({
   const conflicts = Array.from(
     new Set(bindings.flatMap((binding) => getGraphEditorHotkeyConflicts(id, binding, hotkeys)))
   );
-  return /* @__PURE__ */ jsxs22("div", { className: "grid gap-2 p-2 md:grid-cols-[minmax(10rem,1fr)_minmax(12rem,2fr)_auto] md:items-start", children: [
-    /* @__PURE__ */ jsxs22("div", { children: [
-      /* @__PURE__ */ jsx33("div", { className: "text-sm font-medium", children: label }),
-      /* @__PURE__ */ jsx33("code", { className: "text-[0.7rem] text-muted-foreground", children: id })
+  return /* @__PURE__ */ jsxs23("div", { className: "grid gap-2 p-2 md:grid-cols-[minmax(10rem,1fr)_minmax(12rem,2fr)_auto] md:items-start", children: [
+    /* @__PURE__ */ jsxs23("div", { children: [
+      /* @__PURE__ */ jsx34("div", { className: "text-sm font-medium", children: label }),
+      /* @__PURE__ */ jsx34("code", { className: "text-[0.7rem] text-muted-foreground", children: id })
     ] }),
-    /* @__PURE__ */ jsxs22("div", { children: [
-      /* @__PURE__ */ jsx33("div", { className: "mb-1 flex min-h-7 flex-wrap items-center gap-1", children: bindings.length === 0 ? /* @__PURE__ */ jsx33("span", { className: "text-xs text-muted-foreground", children: "Unbound" }) : bindings.map((binding) => /* @__PURE__ */ jsxs22(
+    /* @__PURE__ */ jsxs23("div", { children: [
+      /* @__PURE__ */ jsx34("div", { className: "mb-1 flex min-h-7 flex-wrap items-center gap-1", children: bindings.length === 0 ? /* @__PURE__ */ jsx34("span", { className: "text-xs text-muted-foreground", children: "Unbound" }) : bindings.map((binding) => /* @__PURE__ */ jsxs23(
         "span",
         {
           className: "inline-flex items-center gap-1 rounded border px-1.5 py-0.5",
           children: [
-            /* @__PURE__ */ jsx33("kbd", { className: "text-xs", children: binding }),
-            /* @__PURE__ */ jsx33(
+            /* @__PURE__ */ jsx34("kbd", { className: "text-xs", children: binding }),
+            /* @__PURE__ */ jsx34(
               "button",
               {
                 type: "button",
@@ -10874,7 +11028,7 @@ function GraphWorkbenchHotkeyRow({
         },
         binding
       )) }),
-      /* @__PURE__ */ jsx33(
+      /* @__PURE__ */ jsx34(
         "input",
         {
           readOnly: true,
@@ -10895,14 +11049,14 @@ function GraphWorkbenchHotkeyRow({
           }
         }
       ),
-      conflicts.length > 0 ? /* @__PURE__ */ jsxs22("p", { role: "alert", className: "mt-1 text-xs text-destructive", children: [
+      conflicts.length > 0 ? /* @__PURE__ */ jsxs23("p", { role: "alert", className: "mt-1 text-xs text-destructive", children: [
         "Conflicts with",
         " ",
         conflicts.map((conflict) => hotkeyLabels.get(conflict) ?? conflict).join(", "),
         "."
       ] }) : null
     ] }),
-    /* @__PURE__ */ jsx33(
+    /* @__PURE__ */ jsx34(
       "button",
       {
         type: "button",
@@ -10916,7 +11070,7 @@ function GraphWorkbenchHotkeyRow({
 }
 
 // src/react/workbench/components/GraphWorkbenchInspector.tsx
-import { jsx as jsx34 } from "react/jsx-runtime";
+import { jsx as jsx35 } from "react/jsx-runtime";
 function GraphWorkbenchInspector({
   controller,
   inspectorSchema
@@ -10928,7 +11082,7 @@ function GraphWorkbenchInspector({
   const title = node ? node.label : edge ? edge.id : group ? group.label : "No selection";
   const description = node ? node.kind ?? "Node" : edge ? `${edge.sourceNodeId}.${edge.sourcePortId} -> ${edge.targetNodeId}.${edge.targetPortId}` : group ? `${group.nodeIds.length} nodes` : "Select a node, group, or connection to edit its properties.";
   const sections = node ? inspectorSchema?.getNodeSections?.(node) ?? getDefaultNodeInspectorSections(node) : edge ? inspectorSchema?.getEdgeSections?.(edge) ?? getDefaultEdgeInspectorSections(edge) : group ? inspectorSchema?.getGroupSections?.(group) ?? getDefaultGroupInspectorSections(group) : [];
-  return /* @__PURE__ */ jsx34(
+  return /* @__PURE__ */ jsx35(
     InspectorPanel,
     {
       className: "min-h-0 flex-1 rounded-none border-0 bg-transparent",
@@ -10971,16 +11125,16 @@ function GraphWorkbenchInspector({
 import { Input as Input3 } from "@moritzbrantner/ui";
 
 // src/react/workbench/components/GraphWorkbenchPaletteGroup.tsx
-import { Button as Button5 } from "@moritzbrantner/ui";
-import { jsx as jsx35, jsxs as jsxs23 } from "react/jsx-runtime";
+import { Button as Button6 } from "@moritzbrantner/ui";
+import { jsx as jsx36, jsxs as jsxs24 } from "react/jsx-runtime";
 function GraphWorkbenchPaletteGroup({
   group,
   controller
 }) {
-  return /* @__PURE__ */ jsxs23("section", { children: [
-    /* @__PURE__ */ jsx35("div", { className: "mb-1 text-xs font-semibold uppercase text-muted-foreground", children: group.label }),
-    /* @__PURE__ */ jsx35("div", { className: "grid gap-1", children: group.templates.map((template) => /* @__PURE__ */ jsx35(
-      Button5,
+  return /* @__PURE__ */ jsxs24("section", { children: [
+    /* @__PURE__ */ jsx36("div", { className: "mb-1 text-xs font-semibold uppercase text-muted-foreground", children: group.label }),
+    /* @__PURE__ */ jsx36("div", { className: "grid gap-1", children: group.templates.map((template) => /* @__PURE__ */ jsx36(
+      Button6,
       {
         type: "button",
         variant: "outline",
@@ -10995,15 +11149,15 @@ function GraphWorkbenchPaletteGroup({
       },
       template.id
     )) }),
-    group.children.map((child) => /* @__PURE__ */ jsx35(GraphWorkbenchPaletteGroup, { group: child, controller }, child.id))
+    group.children.map((child) => /* @__PURE__ */ jsx36(GraphWorkbenchPaletteGroup, { group: child, controller }, child.id))
   ] });
 }
 
 // src/react/workbench/components/GraphWorkbenchPalette.tsx
-import { jsx as jsx36, jsxs as jsxs24 } from "react/jsx-runtime";
+import { jsx as jsx37, jsxs as jsxs25 } from "react/jsx-runtime";
 function GraphWorkbenchPalette({ controller }) {
-  return /* @__PURE__ */ jsxs24("div", { "data-slot": "graph-workbench-palette", className: "min-h-0", children: [
-    /* @__PURE__ */ jsx36(
+  return /* @__PURE__ */ jsxs25("div", { "data-slot": "graph-workbench-palette", className: "min-h-0", children: [
+    /* @__PURE__ */ jsx37(
       Input3,
       {
         value: controller.palette.searchValue,
@@ -11012,7 +11166,7 @@ function GraphWorkbenchPalette({ controller }) {
         onChange: (event) => controller.palette.setSearchValue(event.target.value)
       }
     ),
-    /* @__PURE__ */ jsx36("div", { className: "mt-3 grid gap-3", onDragOver: (event) => event.preventDefault(), children: controller.palette.groups.length > 0 ? controller.palette.groups.map((group) => /* @__PURE__ */ jsx36(GraphWorkbenchPaletteGroup, { group, controller }, group.id)) : /* @__PURE__ */ jsx36("div", { className: "rounded-md border border-dashed p-3 text-sm text-muted-foreground", children: "No nodes match the current search." }) })
+    /* @__PURE__ */ jsx37("div", { className: "mt-3 grid gap-3", onDragOver: (event) => event.preventDefault(), children: controller.palette.groups.length > 0 ? controller.palette.groups.map((group) => /* @__PURE__ */ jsx37(GraphWorkbenchPaletteGroup, { group, controller }, group.id)) : /* @__PURE__ */ jsx37("div", { className: "rounded-md border border-dashed p-3 text-sm text-muted-foreground", children: "No nodes match the current search." }) })
   ] });
 }
 
@@ -11020,7 +11174,7 @@ function GraphWorkbenchPalette({ controller }) {
 import {
   Badge as Badge3,
   EditorToolbar,
-  EditorToolbarButton,
+  EditorToolbarButton as EditorToolbarButton2,
   EditorToolbarGroup,
   Separator as Separator3,
   cn as cn19
@@ -11054,7 +11208,7 @@ import {
   UnlinkIcon
 } from "lucide-react";
 import * as React22 from "react";
-import { jsx as jsx37, jsxs as jsxs25 } from "react/jsx-runtime";
+import { Fragment as Fragment8, jsx as jsx38, jsxs as jsxs26 } from "react/jsx-runtime";
 var GraphWorkbenchPaneIdsContext = React22.createContext(null);
 function GraphWorkbenchToolbar({ controller }) {
   const importInputRef = React22.useRef(null);
@@ -11063,8 +11217,8 @@ function GraphWorkbenchToolbar({ controller }) {
   const actionError = controller.status.actionError;
   const commandButton = (commandId, icon) => {
     const command = controller.commands.find((candidate) => candidate.id === commandId);
-    return /* @__PURE__ */ jsx37(
-      EditorToolbarButton,
+    return /* @__PURE__ */ jsx38(
+      EditorToolbarButton2,
       {
         label: String(command?.label ?? commandId),
         icon,
@@ -11078,8 +11232,8 @@ function GraphWorkbenchToolbar({ controller }) {
     const commandId = direction === "upstream" ? "trace-upstream" : "trace-downstream";
     const command = controller.commands.find((candidate) => candidate.id === commandId);
     const pressed = controller.view.dependencyTrace?.direction === direction;
-    return /* @__PURE__ */ jsx37(
-      EditorToolbarButton,
+    return /* @__PURE__ */ jsx38(
+      EditorToolbarButton2,
       {
         label: String(command?.label ?? commandId),
         icon,
@@ -11090,38 +11244,38 @@ function GraphWorkbenchToolbar({ controller }) {
       }
     );
   };
-  return /* @__PURE__ */ jsxs25("div", { "data-slot": "graph-workbench-toolbar", className: "flex flex-wrap items-center gap-2", children: [
-    /* @__PURE__ */ jsxs25("div", { className: "flex min-w-0 flex-1 items-center gap-2 text-sm font-medium", children: [
-      /* @__PURE__ */ jsx37(WorkflowIcon2, { className: "size-4 shrink-0 text-muted-foreground", "aria-hidden": "true" }),
-      /* @__PURE__ */ jsx37("span", { children: "Graph" }),
-      /* @__PURE__ */ jsxs25(Badge3, { variant: "secondary", children: [
+  return /* @__PURE__ */ jsxs26("div", { "data-slot": "graph-workbench-toolbar", className: "flex flex-wrap items-center gap-2", children: [
+    /* @__PURE__ */ jsxs26("div", { className: "flex min-w-0 flex-1 items-center gap-2 text-sm font-medium", children: [
+      /* @__PURE__ */ jsx38(WorkflowIcon2, { className: "size-4 shrink-0 text-muted-foreground", "aria-hidden": "true" }),
+      /* @__PURE__ */ jsx38("span", { children: "Graph" }),
+      /* @__PURE__ */ jsxs26(Badge3, { variant: "secondary", children: [
         controller.document.nodes.length,
         " nodes"
       ] }),
-      controller.diagnostics.length > 0 ? /* @__PURE__ */ jsxs25(Badge3, { variant: "destructive", children: [
+      controller.diagnostics.length > 0 ? /* @__PURE__ */ jsxs26(Badge3, { variant: "destructive", children: [
         controller.diagnostics.length,
         " issues"
       ] }) : null,
-      actionError ? /* @__PURE__ */ jsxs25(
+      actionError ? /* @__PURE__ */ jsxs26(
         "div",
         {
           role: "alert",
           className: "flex min-w-0 max-w-[18rem] items-center gap-1.5 rounded-md border border-destructive/40 bg-destructive/10 px-2 py-1 text-xs text-destructive",
           children: [
-            /* @__PURE__ */ jsx37("span", { className: "truncate", title: actionError.detail, children: actionError.message }),
-            /* @__PURE__ */ jsx37(
+            /* @__PURE__ */ jsx38("span", { className: "truncate", title: actionError.detail, children: actionError.message }),
+            /* @__PURE__ */ jsx38(
               GraphWorkbenchIconButton,
               {
                 label: "Dismiss error",
                 onClick: controller.status.clearActionError,
-                children: /* @__PURE__ */ jsx37(XIcon3, {})
+                children: /* @__PURE__ */ jsx38(XIcon3, {})
               }
             )
           ]
         }
       ) : null
     ] }),
-    /* @__PURE__ */ jsx37(
+    /* @__PURE__ */ jsx38(
       "input",
       {
         ref: importInputRef,
@@ -11136,7 +11290,7 @@ function GraphWorkbenchToolbar({ controller }) {
         }
       }
     ),
-    /* @__PURE__ */ jsxs25(
+    /* @__PURE__ */ jsxs26(
       EditorToolbar,
       {
         "aria-label": "Workbench commands",
@@ -11147,112 +11301,116 @@ function GraphWorkbenchToolbar({ controller }) {
           paneIds?.presentation === "overlay" ? "w-full" : "w-auto"
         ),
         children: [
-          /* @__PURE__ */ jsxs25(EditorToolbarGroup, { "aria-label": "File", children: [
-            /* @__PURE__ */ jsx37(
-              EditorToolbarButton,
+          /* @__PURE__ */ jsxs26(EditorToolbarGroup, { "aria-label": "File", children: [
+            /* @__PURE__ */ jsx38(
+              EditorToolbarButton2,
               {
                 label: "Import JSON",
-                icon: /* @__PURE__ */ jsx37(FileUpIcon, {}),
+                icon: /* @__PURE__ */ jsx38(FileUpIcon, {}),
                 disabled: controller.readOnly,
                 onClick: () => importInputRef.current?.click()
               }
             ),
-            /* @__PURE__ */ jsx37(
-              EditorToolbarButton,
+            /* @__PURE__ */ jsx38(
+              EditorToolbarButton2,
               {
                 label: "Export JSON",
-                icon: /* @__PURE__ */ jsx37(DownloadIcon, {}),
+                icon: /* @__PURE__ */ jsx38(DownloadIcon, {}),
                 onClick: controller.actions.exportJson
               }
             )
           ] }),
-          /* @__PURE__ */ jsx37(Separator3, { orientation: "vertical", className: "h-6" }),
-          /* @__PURE__ */ jsxs25(EditorToolbarGroup, { "aria-label": "Edit", children: [
-            commandButton("undo", /* @__PURE__ */ jsx37(Undo2Icon, {})),
-            commandButton("redo", /* @__PURE__ */ jsx37(Redo2Icon, {})),
-            commandButton("copy", /* @__PURE__ */ jsx37(CopyIcon2, {})),
-            commandButton("paste", /* @__PURE__ */ jsx37(ClipboardPasteIcon, {})),
-            commandButton("delete", /* @__PURE__ */ jsx37(Trash2Icon3, {})),
-            commandButton("group-selection", /* @__PURE__ */ jsx37(GroupIcon2, {})),
-            commandButton("ungroup-selection", /* @__PURE__ */ jsx37(Rows3Icon2, {})),
-            commandButton("collapse-groups", /* @__PURE__ */ jsx37(ChevronsDownUpIcon2, {})),
-            commandButton("expand-groups", /* @__PURE__ */ jsx37(ChevronsUpDownIcon, {}))
+          /* @__PURE__ */ jsx38(Separator3, { orientation: "vertical", className: "h-6" }),
+          /* @__PURE__ */ jsxs26(EditorToolbarGroup, { "aria-label": "Edit", children: [
+            commandButton("undo", /* @__PURE__ */ jsx38(Undo2Icon, {})),
+            commandButton("redo", /* @__PURE__ */ jsx38(Redo2Icon, {})),
+            commandButton("copy", /* @__PURE__ */ jsx38(CopyIcon2, {})),
+            commandButton("paste", /* @__PURE__ */ jsx38(ClipboardPasteIcon, {})),
+            commandButton("delete", /* @__PURE__ */ jsx38(Trash2Icon3, {})),
+            commandButton("group-selection", /* @__PURE__ */ jsx38(GroupIcon2, {})),
+            commandButton("ungroup-selection", /* @__PURE__ */ jsx38(Rows3Icon2, {})),
+            commandButton("collapse-groups", /* @__PURE__ */ jsx38(ChevronsDownUpIcon2, {})),
+            commandButton("expand-groups", /* @__PURE__ */ jsx38(ChevronsUpDownIcon, {}))
           ] }),
-          /* @__PURE__ */ jsx37(Separator3, { orientation: "vertical", className: "h-6" }),
-          /* @__PURE__ */ jsxs25(EditorToolbarGroup, { "aria-label": "Wire ties", children: [
-            /* @__PURE__ */ jsx37(
-              EditorToolbarButton,
+          /* @__PURE__ */ jsx38(Separator3, { orientation: "vertical", className: "h-6" }),
+          controller.readOnly ? null : /* @__PURE__ */ jsxs26(Fragment8, { children: [
+            /* @__PURE__ */ jsx38(EditorToolbarGroup, { "aria-label": "Arrange", children: /* @__PURE__ */ jsx38(GraphWorkbenchAlignMenu, { controller, variant: "toolbar" }) }),
+            /* @__PURE__ */ jsx38(Separator3, { orientation: "vertical", className: "h-6" })
+          ] }),
+          /* @__PURE__ */ jsxs26(EditorToolbarGroup, { "aria-label": "Wire ties", children: [
+            /* @__PURE__ */ jsx38(
+              EditorToolbarButton2,
               {
                 label: "Tie tool",
-                icon: /* @__PURE__ */ jsx37(SplineIcon, {}),
+                icon: /* @__PURE__ */ jsx38(SplineIcon, {}),
                 pressed: controller.view.wireTieMode,
                 disabled: controller.readOnly,
                 onClick: () => controller.view.setWireTieMode(!controller.view.wireTieMode)
               }
             ),
-            commandButton("tie-edges", /* @__PURE__ */ jsx37(CableIcon, {})),
-            commandButton("untie-edges", /* @__PURE__ */ jsx37(UnlinkIcon, {}))
+            commandButton("tie-edges", /* @__PURE__ */ jsx38(CableIcon, {})),
+            commandButton("untie-edges", /* @__PURE__ */ jsx38(UnlinkIcon, {}))
           ] }),
-          /* @__PURE__ */ jsx37(Separator3, { orientation: "vertical", className: "h-6" }),
-          /* @__PURE__ */ jsxs25(EditorToolbarGroup, { "aria-label": "Navigate", children: [
-            commandButton("find-node", /* @__PURE__ */ jsx37(SearchIcon3, {})),
-            traceButton("upstream", /* @__PURE__ */ jsx37(ArrowLeftFromLineIcon4, {})),
-            traceButton("downstream", /* @__PURE__ */ jsx37(ArrowRightFromLineIcon4, {}))
+          /* @__PURE__ */ jsx38(Separator3, { orientation: "vertical", className: "h-6" }),
+          /* @__PURE__ */ jsxs26(EditorToolbarGroup, { "aria-label": "Navigate", children: [
+            commandButton("find-node", /* @__PURE__ */ jsx38(SearchIcon3, {})),
+            traceButton("upstream", /* @__PURE__ */ jsx38(ArrowLeftFromLineIcon4, {})),
+            traceButton("downstream", /* @__PURE__ */ jsx38(ArrowRightFromLineIcon4, {}))
           ] }),
-          /* @__PURE__ */ jsx37(Separator3, { orientation: "vertical", className: "h-6" }),
-          /* @__PURE__ */ jsxs25(EditorToolbarGroup, { "aria-label": "View", children: [
-            commandButton("auto-layout", /* @__PURE__ */ jsx37(NetworkIcon, {})),
-            commandButton("fit-view", /* @__PURE__ */ jsx37(Maximize2Icon2, {})),
-            /* @__PURE__ */ jsx37(
-              EditorToolbarButton,
+          /* @__PURE__ */ jsx38(Separator3, { orientation: "vertical", className: "h-6" }),
+          /* @__PURE__ */ jsxs26(EditorToolbarGroup, { "aria-label": "View", children: [
+            commandButton("auto-layout", /* @__PURE__ */ jsx38(NetworkIcon, {})),
+            commandButton("fit-view", /* @__PURE__ */ jsx38(Maximize2Icon2, {})),
+            /* @__PURE__ */ jsx38(
+              EditorToolbarButton2,
               {
                 label: "Zoom out",
-                icon: /* @__PURE__ */ jsx37(MinusIcon2, {}),
+                icon: /* @__PURE__ */ jsx38(MinusIcon2, {}),
                 disabled: zoom <= controller.view.minZoom,
                 onClick: () => controller.view.setZoom(zoom - 0.1)
               }
             ),
-            /* @__PURE__ */ jsxs25("span", { className: "min-w-10 text-center text-xs text-muted-foreground [font-variant-numeric:tabular-nums]", children: [
+            /* @__PURE__ */ jsxs26("span", { className: "min-w-10 text-center text-xs text-muted-foreground [font-variant-numeric:tabular-nums]", children: [
               Math.round(zoom * 100),
               "%"
             ] }),
-            /* @__PURE__ */ jsx37(
-              EditorToolbarButton,
+            /* @__PURE__ */ jsx38(
+              EditorToolbarButton2,
               {
                 label: "Zoom in",
-                icon: /* @__PURE__ */ jsx37(PlusIcon3, {}),
+                icon: /* @__PURE__ */ jsx38(PlusIcon3, {}),
                 disabled: zoom >= controller.view.maxZoom,
                 onClick: () => controller.view.setZoom(zoom + 0.1)
               }
             )
           ] }),
-          /* @__PURE__ */ jsx37(Separator3, { orientation: "vertical", className: "h-6" }),
-          /* @__PURE__ */ jsxs25(EditorToolbarGroup, { "aria-label": "Panels", children: [
-            /* @__PURE__ */ jsx37(
-              EditorToolbarButton,
+          /* @__PURE__ */ jsx38(Separator3, { orientation: "vertical", className: "h-6" }),
+          /* @__PURE__ */ jsxs26(EditorToolbarGroup, { "aria-label": "Panels", children: [
+            /* @__PURE__ */ jsx38(
+              EditorToolbarButton2,
               {
                 label: controller.view.showPalette ? "Hide palette" : "Show palette",
-                icon: /* @__PURE__ */ jsx37(PanelLeftIcon, {}),
+                icon: /* @__PURE__ */ jsx38(PanelLeftIcon, {}),
                 "aria-controls": paneIds?.palette,
                 "aria-expanded": paneIds ? controller.view.showPalette : void 0,
                 onClick: () => controller.view.setShowPalette(!controller.view.showPalette)
               }
             ),
-            /* @__PURE__ */ jsx37(
-              EditorToolbarButton,
+            /* @__PURE__ */ jsx38(
+              EditorToolbarButton2,
               {
                 label: controller.view.showInspector ? "Hide inspector" : "Show inspector",
-                icon: /* @__PURE__ */ jsx37(PanelRightIcon, {}),
+                icon: /* @__PURE__ */ jsx38(PanelRightIcon, {}),
                 "aria-controls": paneIds?.inspector,
                 "aria-expanded": paneIds ? controller.view.showInspector : void 0,
                 onClick: () => controller.view.setShowInspector(!controller.view.showInspector)
               }
             ),
-            /* @__PURE__ */ jsx37(
-              EditorToolbarButton,
+            /* @__PURE__ */ jsx38(
+              EditorToolbarButton2,
               {
                 label: controller.view.showMiniMap ? "Hide minimap" : "Show minimap",
-                icon: /* @__PURE__ */ jsx37(MapIcon, {}),
+                icon: /* @__PURE__ */ jsx38(MapIcon, {}),
                 onClick: () => controller.view.setShowMiniMap(!controller.view.showMiniMap)
               }
             )
@@ -11264,7 +11422,7 @@ function GraphWorkbenchToolbar({ controller }) {
 }
 
 // src/react/workbench/components/GraphWorkbench.tsx
-import { jsx as jsx38, jsxs as jsxs26 } from "react/jsx-runtime";
+import { jsx as jsx39, jsxs as jsxs27 } from "react/jsx-runtime";
 function GraphWorkbench(props) {
   const {
     className,
@@ -11409,7 +11567,7 @@ function GraphWorkbench(props) {
     [configuredController.actions, resolvedHotkeys]
   );
   const view = configuredController.view;
-  return /* @__PURE__ */ jsx38(
+  return /* @__PURE__ */ jsx39(
     "div",
     {
       ref: workbenchRef,
@@ -11418,14 +11576,14 @@ function GraphWorkbench(props) {
       className: cn20("flex min-h-[36rem] min-w-0 flex-col outline-none", className),
       tabIndex: 0,
       onKeyDown: handleKeyDown,
-      children: /* @__PURE__ */ jsx38(GraphWorkbenchPaneIdsContext.Provider, { value: paneIds, children: /* @__PURE__ */ jsxs26(
+      children: /* @__PURE__ */ jsx39(GraphWorkbenchPaneIdsContext.Provider, { value: paneIds, children: /* @__PURE__ */ jsxs27(
         EditorPaneLayout,
         {
           "data-slot": "graph-workbench-panes",
           className: "min-h-0 flex-1 rounded-md border bg-background",
           onPresentationChange: handlePresentationChange,
           children: [
-            /* @__PURE__ */ jsxs26(
+            /* @__PURE__ */ jsxs27(
               EditorPane,
               {
                 id: paneIds.palette,
@@ -11439,8 +11597,8 @@ function GraphWorkbench(props) {
                 overlayOpen: paletteDrawerOpen,
                 onOverlayOpenChange: setPaletteDrawerOpen,
                 children: [
-                  /* @__PURE__ */ jsx38(EditorPaneHeader, { title: "Nodes" }),
-                  /* @__PURE__ */ jsx38(EditorPaneContent, { children: renderPalette ? renderPalette(paletteController) : /* @__PURE__ */ jsx38(
+                  /* @__PURE__ */ jsx39(EditorPaneHeader, { title: "Nodes" }),
+                  /* @__PURE__ */ jsx39(EditorPaneContent, { children: renderPalette ? renderPalette(paletteController) : /* @__PURE__ */ jsx39(
                     GraphWorkbenchPaletteRegion,
                     {
                       controller: livePaletteController,
@@ -11452,14 +11610,14 @@ function GraphWorkbench(props) {
                 ]
               }
             ),
-            /* @__PURE__ */ jsxs26(
+            /* @__PURE__ */ jsxs27(
               EditorPaneMain,
               {
                 "data-slot": "graph-workbench-main",
                 className: "flex flex-col gap-2 overflow-hidden p-2",
                 children: [
-                  renderToolbar ? renderToolbar(configuredController) : /* @__PURE__ */ jsx38(GraphWorkbenchToolbar, { controller: configuredController }),
-                  /* @__PURE__ */ jsx38(
+                  renderToolbar ? renderToolbar(configuredController) : /* @__PURE__ */ jsx39(GraphWorkbenchToolbar, { controller: configuredController }),
+                  /* @__PURE__ */ jsx39(
                     GraphWorkbenchHotkeySettings,
                     {
                       hotkeys: resolvedHotkeys,
@@ -11469,7 +11627,7 @@ function GraphWorkbench(props) {
                       onResetAll: resetAllHotkeys
                     }
                   ),
-                  /* @__PURE__ */ jsx38("div", { className: "min-h-0 flex-1", children: /* @__PURE__ */ jsx38(
+                  /* @__PURE__ */ jsx39("div", { className: "min-h-0 flex-1", children: /* @__PURE__ */ jsx39(
                     GraphWorkbenchCanvas,
                     {
                       controller: configuredController,
@@ -11497,7 +11655,7 @@ function GraphWorkbench(props) {
                 ]
               }
             ),
-            /* @__PURE__ */ jsxs26(
+            /* @__PURE__ */ jsxs27(
               EditorPane,
               {
                 id: paneIds.inspector,
@@ -11511,8 +11669,8 @@ function GraphWorkbench(props) {
                 overlayOpen: inspectorDrawerOpen,
                 onOverlayOpenChange: setInspectorDrawerOpen,
                 children: [
-                  /* @__PURE__ */ jsx38(EditorPaneHeader, { title: "Inspector" }),
-                  /* @__PURE__ */ jsx38("div", { className: "flex min-h-0 flex-1 flex-col", children: renderInspector ? renderInspector(configuredController) : /* @__PURE__ */ jsx38(
+                  /* @__PURE__ */ jsx39(EditorPaneHeader, { title: "Inspector" }),
+                  /* @__PURE__ */ jsx39("div", { className: "flex min-h-0 flex-1 flex-col", children: renderInspector ? renderInspector(configuredController) : /* @__PURE__ */ jsx39(
                     GraphWorkbenchInspectorRegion,
                     {
                       controller: liveController,
@@ -11548,13 +11706,13 @@ function useLiveGraphWorkbenchController(controller) {
 var GraphWorkbenchPaletteRegion = React23.memo(function GraphWorkbenchPaletteRegion2({
   controller
 }) {
-  return /* @__PURE__ */ jsx38(GraphWorkbenchPalette, { controller });
+  return /* @__PURE__ */ jsx39(GraphWorkbenchPalette, { controller });
 });
 var GraphWorkbenchInspectorRegion = React23.memo(function GraphWorkbenchInspectorRegion2({
   controller,
   inspectorSchema
 }) {
-  return /* @__PURE__ */ jsx38(GraphWorkbenchInspector, { controller, inspectorSchema });
+  return /* @__PURE__ */ jsx39(GraphWorkbenchInspector, { controller, inspectorSchema });
 });
 function getGraphWorkbenchDiagnosticsKey(diagnostics) {
   return diagnostics.map((diagnostic) => diagnostic.message).join("\n");
@@ -11562,9 +11720,9 @@ function getGraphWorkbenchDiagnosticsKey(diagnostics) {
 
 // src/react/workbench/components/GraphWorkbenchOverlayPanel.tsx
 import { cn as cn21 } from "@moritzbrantner/ui";
-import { jsx as jsx39 } from "react/jsx-runtime";
+import { jsx as jsx40 } from "react/jsx-runtime";
 function GraphWorkbenchOverlayPanel({ children, className }) {
-  return /* @__PURE__ */ jsx39(
+  return /* @__PURE__ */ jsx40(
     "div",
     {
       className: cn21(

@@ -1,4 +1,10 @@
 import {
+  getGraphEditorAlignItems,
+  getGraphEditorAlignMinimumItems,
+  graphEditorAlignModeLabels,
+  graphEditorAlignModes
+} from "./chunk-G7ZDBQCM.js";
+import {
   getGraphEditorGroupCollapseTargets,
   getGraphEditorWireTieByEdgeId
 } from "./chunk-52M7KF7U.js";
@@ -33,7 +39,17 @@ var graphEditorCommandShortcuts = {
   "trace-upstream": [],
   "trace-downstream": [],
   "collapse-groups": ["Mod+ArrowUp"],
-  "expand-groups": ["Mod+ArrowDown"]
+  "expand-groups": ["Mod+ArrowDown"],
+  // Align and distribute (#217) are unbound by default: Alt+letter shortcuts type characters on
+  // macOS keyboards. Bind them in the hotkey settings or with `hotkeys`.
+  "align-left": [],
+  "align-center-x": [],
+  "align-right": [],
+  "align-top": [],
+  "align-center-y": [],
+  "align-bottom": [],
+  "distribute-horizontal": [],
+  "distribute-vertical": []
 };
 function createGraphEditorCommands(options) {
   const definitions = createGraphEditorCommandDefinitions(options);
@@ -75,6 +91,8 @@ function createGraphEditorCommandDefinitions(options) {
   const canRedo = options.context.canRedo ?? false;
   const canPaste = options.context.canPaste ?? false;
   const hotkeys = resolveEditorHotkeys(graphEditorCommandShortcuts, options.hotkeys);
+  let alignItemCount;
+  const getAlignItemCount = () => alignItemCount ??= getGraphEditorAlignItems(options.context.document, selection).length;
   return [
     command("undo", options, hotkeys, { canRun: () => canUndo }),
     command("redo", options, hotkeys, { canRun: () => canRedo }),
@@ -107,7 +125,13 @@ function createGraphEditorCommandDefinitions(options) {
     }),
     command("expand-groups", options, hotkeys, {
       canRun: () => getGraphEditorGroupCollapseTargets(options.context.document, selection, false).length > 0
-    })
+    }),
+    // Selected nodes and selected groups (each one item) align; 2 items to align, 3 to distribute.
+    ...graphEditorAlignModes.map(
+      (mode) => command(mode, options, hotkeys, {
+        canRun: () => getAlignItemCount() >= getGraphEditorAlignMinimumItems(mode)
+      })
+    )
   ];
 }
 function command(id, options, hotkeys, config) {
@@ -143,7 +167,8 @@ var graphEditorCommandLabels = {
   "trace-upstream": "Trace upstream",
   "trace-downstream": "Trace downstream",
   "collapse-groups": "Collapse group",
-  "expand-groups": "Expand group"
+  "expand-groups": "Expand group",
+  ...graphEditorAlignModeLabels
 };
 
 export {

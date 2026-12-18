@@ -1,0 +1,79 @@
+import { n as GraphEditorEdge, w as GraphEditorSelectionState, a as GraphEditorConnectionInput, c as GraphEditorConnectionValidationOptions, f as GraphEditorDocument, d as GraphEditorConnectionValidity, q as GraphEditorNode, r as GraphEditorNodeTemplate } from './types-C0ZUjgGW.js';
+import { b as GraphEditorNodeLayoutOptions } from './node-metrics-71XP7dPC.js';
+import { a as GraphEditorAlignMode, b as GraphEditorAlignOptions } from './spatial-CjGV47hQ.js';
+import { EditorOperation } from '@moenarch/editor-core/operations';
+import { G as GraphEditorWireTieChange } from './wire-ties-CKHrVMD3.js';
+import { GraphEditorLayoutResult } from './layout.js';
+import { GraphEditorDocumentPatch } from './patches.js';
+
+type GraphEditorOperationId = "graph.select" | "graph.add-node" | "graph.update-node" | "graph.move-nodes" | "graph.remove-selection" | "graph.add-edge" | "graph.update-edge" | "graph.remove-edge" | "graph.duplicate-selection" | "graph.paste" | "graph.create-group" | "graph.ungroup" | "graph.collapse-groups" | "graph.layout" | "graph.align" | "graph.update-viewport" | "graph.replace-document" | "graph.patch" | "graph.wire-tie";
+type GraphEditorOperation<TNodeData = Record<string, unknown>, TEdgeData = Record<string, unknown>, TPortType = unknown> = EditorOperation<GraphEditorDocument<TNodeData, TEdgeData, TPortType>, GraphEditorSelectionState> & {
+    id: GraphEditorOperationId;
+    getSelectionAfter?: (before: GraphEditorDocument<TNodeData, TEdgeData, TPortType>, after: GraphEditorDocument<TNodeData, TEdgeData, TPortType>) => GraphEditorSelectionState | null | undefined;
+    metadata?: Record<string, unknown> & {
+        graphEditor?: {
+            history?: boolean;
+            layoutResult?: GraphEditorLayoutResult<TNodeData, TEdgeData, TPortType>;
+            patch?: GraphEditorDocumentPatch;
+            wireTieChange?: GraphEditorWireTieChange;
+            collapseGroups?: {
+                groupIds: string[];
+                collapsed: boolean;
+            };
+            align?: GraphEditorAlignOperationPayload;
+        };
+    };
+};
+type CreateGraphEditorAddNodeOperationOptions<TNodeData = Record<string, unknown>, TPortType = unknown> = {
+    node: GraphEditorNode<TNodeData, TPortType>;
+    selectionBefore?: GraphEditorSelectionState;
+    selectionAfter?: GraphEditorSelectionState;
+} | {
+    template: GraphEditorNodeTemplate<TNodeData, TPortType>;
+    id: string;
+    position: {
+        x: number;
+        y: number;
+    };
+    selectionBefore?: GraphEditorSelectionState;
+    selectionAfter?: GraphEditorSelectionState;
+};
+type CreateGraphEditorAddEdgeOperationOptions<TNodeData = Record<string, unknown>, TEdgeData = Record<string, unknown>, TPortType = unknown> = {
+    edge: GraphEditorEdge<TEdgeData>;
+    selectionBefore?: GraphEditorSelectionState;
+    selectionAfter?: GraphEditorSelectionState;
+} | {
+    connection: GraphEditorConnectionInput;
+    validationOptions?: GraphEditorConnectionValidationOptions<TNodeData, TEdgeData, TPortType>;
+    createEdge?: (connection: GraphEditorConnectionInput, context: {
+        document: GraphEditorDocument<TNodeData, TEdgeData, TPortType>;
+        validity: GraphEditorConnectionValidity;
+    }) => GraphEditorEdge<TEdgeData>;
+    selectionBefore?: GraphEditorSelectionState;
+    selectionAfter?: GraphEditorSelectionState;
+};
+
+/**
+ * The replayable part of an align or distribute step (#217): what an operation log stores. Node
+ * geometry functions (`nodeBodyHeight`, `nodeWidth`) cannot be serialized, so a log replays with
+ * `showPortColumnHeaders` only; hosts with composed node bodies replay to the same result only
+ * when their bodies do not change node heights or widths.
+ */
+type GraphEditorAlignOperationPayload = {
+    mode: GraphEditorAlignMode;
+    nodeIds: string[];
+    groupIds?: string[];
+    pinnedNodeIds?: string[];
+    layoutOptions?: Pick<GraphEditorNodeLayoutOptions, "showPortColumnHeaders">;
+};
+/**
+ * Aligns or distributes nodes and whole groups as one undoable `graph.align` step (#217); see
+ * `alignGraphEditorItems`. Only node positions change. Wire ties follow like they follow a drag:
+ * a tie moves only when every endpoint of every member moved by the same offset.
+ */
+declare function createGraphEditorAlignOperation<TNodeData = Record<string, unknown>, TEdgeData = Record<string, unknown>, TPortType = unknown>(mode: GraphEditorAlignMode, options?: GraphEditorAlignOptions & {
+    selectionBefore?: GraphEditorSelectionState;
+    selectionAfter?: GraphEditorSelectionState;
+}): GraphEditorOperation<TNodeData, TEdgeData, TPortType>;
+
+export { type CreateGraphEditorAddEdgeOperationOptions as C, type GraphEditorAlignOperationPayload as G, type CreateGraphEditorAddNodeOperationOptions as a, type GraphEditorOperation as b, type GraphEditorOperationId as c, createGraphEditorAlignOperation as d };

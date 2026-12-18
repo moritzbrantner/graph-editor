@@ -1,14 +1,16 @@
-import { w as GraphEditorSelectionState, G as GraphEditorDocument, x as GraphEditorViewport, n as GraphEditorEdge, q as GraphEditorNode } from './types-sxdIii8k.js';
-import { G as GraphEditorClipboardPayload, a as GraphEditorPasteOptions } from './clipboard-types-DROXa3OB.js';
-import { G as GraphEditorOperation, C as CreateGraphEditorAddEdgeOperationOptions, a as CreateGraphEditorAddNodeOperationOptions } from './types-DjO_MbZ4.js';
-export { b as GraphEditorOperationId } from './types-DjO_MbZ4.js';
+import { b as GraphEditorOperation, C as CreateGraphEditorAddEdgeOperationOptions, a as CreateGraphEditorAddNodeOperationOptions } from './align-BddZ7bGs.js';
+export { G as GraphEditorAlignOperationPayload, c as GraphEditorOperationId, d as createGraphEditorAlignOperation } from './align-BddZ7bGs.js';
+import { w as GraphEditorSelectionState, f as GraphEditorDocument, x as GraphEditorViewport, n as GraphEditorEdge, q as GraphEditorNode } from './types-C0ZUjgGW.js';
+import { G as GraphEditorClipboardPayload, a as GraphEditorPasteOptions } from './clipboard-types-k9_CSWmi.js';
 import { GraphEditorLayoutOptions } from './layout.js';
 import { GraphEditorDocumentPatch } from './patches.js';
-import { G as GraphEditorWireTieChange } from './wire-ties-BlIQpHIX.js';
+import { G as GraphEditorWireTieChange } from './wire-ties-CKHrVMD3.js';
+import './node-metrics-71XP7dPC.js';
+import './spatial-CjGV47hQ.js';
+import '@moenarch/editor-core/operations';
 import '@moenarch/editor-core/entities';
 import '@moenarch/editor-core/viewport';
 import './constants-_NXtRtPP.js';
-import '@moenarch/editor-core/operations';
 import '@moenarch/editor-core/patches';
 
 declare function createGraphEditorDuplicateSelectionOperation<TNodeData = Record<string, unknown>, TEdgeData = Record<string, unknown>, TPortType = unknown>(selection: GraphEditorSelectionState, options?: {

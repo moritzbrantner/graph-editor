@@ -1,5 +1,5 @@
 import { EditorDocumentAdapter } from '@moenarch/editor-core/serialization';
-import { h as GraphEditorDocumentDiagnostic, l as GraphEditorDocumentValidationOptions, G as GraphEditorDocument } from './types-sxdIii8k.js';
+import { h as GraphEditorDocumentDiagnostic, l as GraphEditorDocumentValidationOptions, f as GraphEditorDocument } from './types-C0ZUjgGW.js';
 
 declare class GraphEditorDocumentValidationError extends Error {
     name: "GraphEditorDocumentValidationError";

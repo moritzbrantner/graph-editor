@@ -1,14 +1,16 @@
 import * as React from 'react';
 import { CSSProperties } from 'react';
-import { a as GraphEditorBounds, y as GraphEditorWireTie, w as GraphEditorSelectionState, b as GraphEditorConnectionInput, e as GraphEditorConnectionValidity, r as GraphEditorNodeTemplate, G as GraphEditorDocument, q as GraphEditorNode, n as GraphEditorEdge, o as GraphEditorGroup, x as GraphEditorViewport, d as GraphEditorConnectionValidationOptions, h as GraphEditorDocumentDiagnostic } from './types-sxdIii8k.js';
-import { n as GraphEditorSpatialIndex, k as GraphEditorNodeSearchText, a as GraphEditorDependencyDirection, e as GraphEditorDependencyTraceRole, j as GraphEditorNodeSearchResults, i as GraphEditorNodeSearchResult } from './spatial-index-C_bndWi1.js';
-import { G as GraphEditorWireTieChange } from './wire-ties-BlIQpHIX.js';
-import { GraphEditorNodeLayoutOptions, GraphEditorNodeSize, GraphEditorLayoutOptions } from './layout.js';
+import { G as GraphEditorBounds, y as GraphEditorWireTie, w as GraphEditorSelectionState, a as GraphEditorConnectionInput, d as GraphEditorConnectionValidity, r as GraphEditorNodeTemplate, f as GraphEditorDocument, q as GraphEditorNode, n as GraphEditorEdge, o as GraphEditorGroup, x as GraphEditorViewport, c as GraphEditorConnectionValidationOptions, h as GraphEditorDocumentDiagnostic } from './types-C0ZUjgGW.js';
+import { n as GraphEditorSpatialIndex, k as GraphEditorNodeSearchText, a as GraphEditorDependencyDirection, e as GraphEditorDependencyTraceRole, j as GraphEditorNodeSearchResults, i as GraphEditorNodeSearchResult } from './spatial-index-DfimFP50.js';
+import { G as GraphEditorWireTieChange } from './wire-ties-CKHrVMD3.js';
+import { b as GraphEditorNodeLayoutOptions, f as GraphEditorNodeSize } from './node-metrics-71XP7dPC.js';
 import { GraphEditorCommandId } from './commands.js';
 export { getGraphEditorCommandFromKeyboardEvent as getGraphWorkbenchCommandFromKeyboardEvent, getGraphEditorShortcutLabel as getGraphWorkbenchShortcutLabel, graphEditorCommandShortcuts as graphWorkbenchCommandShortcuts, isGraphEditorEditableTarget as isGraphWorkbenchEditableTarget } from './commands.js';
-import { G as GraphEditorClipboardPayload } from './clipboard-types-DROXa3OB.js';
-import { G as GraphEditorOperation } from './types-DjO_MbZ4.js';
-import { a as GraphEditorRuntimeState } from './types-Dy3qjNTA.js';
+import { G as GraphEditorClipboardPayload } from './clipboard-types-k9_CSWmi.js';
+import { GraphEditorLayoutOptions } from './layout.js';
+import { a as GraphEditorAlignMode } from './spatial-CjGV47hQ.js';
+import { b as GraphEditorOperation } from './align-BddZ7bGs.js';
+import { a as GraphEditorRuntimeState } from './types-DrVZFd9Y.js';
 import { GraphEditorHotkeyOverrides, GraphEditorHotkeyMap, GraphEditorHotkeyId } from './hotkeys.js';
 import '@moenarch/editor-core/entities';
 import '@moenarch/editor-core/viewport';
@@ -1806,6 +1808,13 @@ type GraphWorkbenchController<TNodeData = Record<string, unknown>, TEdgeData = R
          * step), so a found or referenced node is never selected while invisible.
          */
         revealNodes: (nodeIds: readonly string[]) => void;
+        /**
+         * Aligns or distributes the selection (#217) as one undoable `graph.align` step: selected
+         * nodes, and selected groups (collapsed or not) as whole items whose members keep their
+         * shape. `layoutOptions.pinnedNodeIds` never move. Does nothing read-only, with too few items
+         * (2 to align, 3 to distribute) or when nothing would move.
+         */
+        alignSelection: (mode: GraphEditorAlignMode) => void;
         /**
          * Imports `file`. Without a file (as the built-in "Import JSON" command runs it), opens the
          * browser's file picker for one JSON file first; cancelling the picker changes nothing.

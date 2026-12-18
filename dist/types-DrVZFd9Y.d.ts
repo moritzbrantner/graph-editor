@@ -1,5 +1,5 @@
 import { EditorOperationRuntimeState } from '@moenarch/editor-core/operations';
-import { G as GraphEditorDocument, w as GraphEditorSelectionState, l as GraphEditorDocumentValidationOptions, d as GraphEditorConnectionValidationOptions, h as GraphEditorDocumentDiagnostic } from './types-sxdIii8k.js';
+import { f as GraphEditorDocument, w as GraphEditorSelectionState, l as GraphEditorDocumentValidationOptions, c as GraphEditorConnectionValidationOptions, h as GraphEditorDocumentDiagnostic } from './types-C0ZUjgGW.js';
 import { GraphEditorPlugin } from './plugins.js';
 
 type GraphEditorRuntimeState<TNodeData = Record<string, unknown>, TEdgeData = Record<string, unknown>, TPortType = unknown> = EditorOperationRuntimeState<GraphEditorDocument<TNodeData, TEdgeData, TPortType>, GraphEditorSelectionState> & {

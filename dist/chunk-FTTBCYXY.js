@@ -1,6 +1,7 @@
 import {
   createGraphEditorAddEdgeOperation,
   createGraphEditorAddNodeOperation,
+  createGraphEditorAlignOperation,
   createGraphEditorCollapseGroupsOperation,
   createGraphEditorCreateGroupOperation,
   createGraphEditorLayoutOperation,
@@ -14,7 +15,10 @@ import {
   createGraphEditorUpdateNodeOperation,
   createGraphEditorUpdateViewportOperation,
   createGraphEditorWireTieOperation
-} from "./chunk-CVMZZUQL.js";
+} from "./chunk-AQ3ANUT3.js";
+import {
+  graphEditorAlignModes
+} from "./chunk-G7ZDBQCM.js";
 import {
   validateGraphEditorDocument
 } from "./chunk-52M7KF7U.js";
@@ -50,6 +54,7 @@ var graphEditorOperationTypes = {
   "graph.ungroup": true,
   "graph.collapse-groups": true,
   "graph.layout": true,
+  "graph.align": true,
   "graph.update-viewport": true,
   "graph.replace-document": true,
   "graph.patch": true,
@@ -146,6 +151,9 @@ var graphEditorOperationPayloadValidators = {
   },
   "graph.layout": (payload, path) => {
     assertGraphEditorLayoutOptionsShape(payload.options, joinEditorParsePath(path, "options"));
+  },
+  "graph.align": (payload, path) => {
+    assertGraphEditorAlignPayloadShape(payload, path);
   },
   "graph.update-viewport": (payload, path) => {
     assertGraphEditorViewportShape(payload.viewport, joinEditorParsePath(path, "viewport"));
@@ -297,6 +305,16 @@ function graphEditorOperationFromSerializedOperation(operation) {
       };
     case "graph.layout":
       return { ...createGraphEditorLayoutOperation(payload.options), ...common };
+    case "graph.align":
+      return {
+        ...createGraphEditorAlignOperation(payload.mode, {
+          nodeIds: payload.nodeIds,
+          groupIds: payload.groupIds,
+          pinnedNodeIds: payload.pinnedNodeIds,
+          layoutOptions: payload.layoutOptions
+        }),
+        ...common
+      };
     case "graph.update-viewport":
       return { ...createGraphEditorUpdateViewportOperation(payload.viewport), ...common };
     case "graph.replace-document":
@@ -491,6 +509,37 @@ function assertGraphEditorLayoutOptionsShape(value, path) {
         options[field],
         joinEditorParsePath(path, field),
         `Layout ${field}`
+      );
+    }
+  }
+}
+function assertGraphEditorAlignPayloadShape(payload, path) {
+  if (typeof payload.mode !== "string" || !graphEditorAlignModes.includes(payload.mode)) {
+    throwEditorParseIssue(joinEditorParsePath(path, "mode"), "Align mode is unsupported.");
+  }
+  requireEditorStringArray(payload.nodeIds, joinEditorParsePath(path, "nodeIds"), {
+    nonEmpty: "trimmed",
+    message: "Align node ids must be an array of non-empty strings."
+  });
+  for (const field of ["groupIds", "pinnedNodeIds"]) {
+    if (payload[field] !== void 0) {
+      requireEditorStringArray(payload[field], joinEditorParsePath(path, field), {
+        nonEmpty: "trimmed",
+        message: `Align ${field} must be an array of non-empty strings.`
+      });
+    }
+  }
+  if (payload.layoutOptions !== void 0) {
+    const layoutOptions = requireEditorRecord(
+      payload.layoutOptions,
+      joinEditorParsePath(path, "layoutOptions"),
+      { message: "Align layout options must be an object." }
+    );
+    if (layoutOptions.showPortColumnHeaders !== void 0) {
+      requireEditorBoolean(
+        layoutOptions.showPortColumnHeaders,
+        joinEditorParsePath(joinEditorParsePath(path, "layoutOptions"), "showPortColumnHeaders"),
+        { message: "Align showPortColumnHeaders must be a boolean." }
       );
     }
   }

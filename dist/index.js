@@ -101,7 +101,7 @@ import {
   resolveGraphCanvasVirtualization,
   resolveGraphCanvasWheelAction,
   useGraphWorkbenchController
-} from "./chunk-X7F525ET.js";
+} from "./chunk-BIJ3J6CA.js";
 import {
   parseGraphEditorDocumentJson,
   readSerializedGraphEditorDocument,
@@ -112,14 +112,14 @@ import {
   graphEditorDefaultHotkeys,
   graphEditorHotkeyDefinitions,
   resolveGraphEditorHotkeys
-} from "./chunk-VC4VVABX.js";
+} from "./chunk-VN624IWG.js";
 import {
   createGraphEditorCommands,
   getGraphEditorCommandFromKeyboardEvent,
   getGraphEditorShortcutLabel,
   graphEditorCommandShortcuts,
   isGraphEditorEditableTarget
-} from "./chunk-TWN7624C.js";
+} from "./chunk-7USXHJYX.js";
 import {
   beginGraphEditorMoveInteraction,
   cancelGraphEditorInteraction,
@@ -127,7 +127,7 @@ import {
   commitGraphEditorInteractionOperation,
   createGraphEditorInteractionSession,
   previewGraphEditorMoveInteraction
-} from "./chunk-I343BE6L.js";
+} from "./chunk-F7PDUC4P.js";
 import {
   applyGraphEditorOperation,
   createGraphEditorRuntime,
@@ -152,10 +152,11 @@ import {
   readGraphEditorOperationLog,
   serializeGraphEditorOperation,
   serializeGraphEditorOperationLog
-} from "./chunk-5RSD3J4N.js";
+} from "./chunk-FTTBCYXY.js";
 import {
   createGraphEditorAddEdgeOperation,
   createGraphEditorAddNodeOperation,
+  createGraphEditorAlignOperation,
   createGraphEditorCollapseGroupsOperation,
   createGraphEditorCreateGroupOperation,
   createGraphEditorDuplicateSelectionOperation,
@@ -172,13 +173,27 @@ import {
   createGraphEditorUpdateNodeOperation,
   createGraphEditorUpdateViewportOperation,
   createGraphEditorWireTieOperation
-} from "./chunk-CVMZZUQL.js";
+} from "./chunk-AQ3ANUT3.js";
 import {
   applyGraphEditorDocumentPatch,
   diffGraphEditorDocuments,
   invertEditorPatch,
   isEditorPatchEmpty
 } from "./chunk-TP6JV74C.js";
+import {
+  alignGraphEditorItems,
+  alignGraphEditorNodes,
+  distributeGraphEditorNodes,
+  getGraphEditorAlignItems,
+  getGraphEditorAlignMinimumItems,
+  graphEditorAlignModeLabels,
+  graphEditorAlignModes,
+  nudgeGraphEditorNodes,
+  snapGraphEditorNodesToGrid
+} from "./chunk-G7ZDBQCM.js";
+import {
+  layoutGraphEditorDocument
+} from "./chunk-H3K4DCUK.js";
 import {
   getGraphEditorNodeBodyHeight,
   getGraphEditorNodeGeometry,
@@ -190,9 +205,8 @@ import {
   graphEditorNodeMinimizedHeight,
   graphEditorNodeMinimizedWidth,
   graphEditorNodePortRowGap,
-  graphEditorNodePortRowHeight,
-  layoutGraphEditorDocument
-} from "./chunk-MUSM5SJX.js";
+  graphEditorNodePortRowHeight
+} from "./chunk-RPLCJ5G7.js";
 import {
   GraphEditorDocumentValidationError,
   addGraphEditorEdge,
@@ -278,137 +292,6 @@ import {
   validateGraphEditorDocument,
   wouldCreateGraphEditorCycle
 } from "./chunk-52M7KF7U.js";
-
-// src/spatial.ts
-function nudgeGraphEditorNodes(document, nodeIds, delta) {
-  if (!Number.isFinite(delta.x) || !Number.isFinite(delta.y)) {
-    return { document, changedNodeIds: [] };
-  }
-  return updateSelectedNodes(document, nodeIds, (node) => ({
-    x: node.x + delta.x,
-    y: node.y + delta.y
-  }));
-}
-function snapGraphEditorNodesToGrid(document, nodeIds, options = {}) {
-  const fallback = positiveFinite(options.size) ?? 16;
-  const sizeX = positiveFinite(options.sizeX) ?? fallback;
-  const sizeY = positiveFinite(options.sizeY) ?? fallback;
-  const originX = finiteOr(options.originX, 0);
-  const originY = finiteOr(options.originY, 0);
-  return updateSelectedNodes(document, nodeIds, (node) => ({
-    x: snapCoordinate(node.x, originX, sizeX),
-    y: snapCoordinate(node.y, originY, sizeY)
-  }));
-}
-function alignGraphEditorNodes(document, nodeIds, alignment, layoutOptions = {}) {
-  const nodes = selectedNodes(document, nodeIds);
-  if (nodes.length < 2) {
-    return { document, changedNodeIds: [] };
-  }
-  const measured = nodes.map((node) => ({
-    node,
-    size: getGraphEditorNodeSize(node, layoutOptions)
-  }));
-  const left = Math.min(...measured.map(({ node }) => node.x));
-  const top = Math.min(...measured.map(({ node }) => node.y));
-  const right = Math.max(...measured.map(({ node, size }) => node.x + size.width));
-  const bottom = Math.max(...measured.map(({ node, size }) => node.y + size.height));
-  const centerX = left + (right - left) / 2;
-  const centerY = top + (bottom - top) / 2;
-  const targetIds = new Set(nodes.map((node) => node.id));
-  return updateSelectedNodes(document, [...targetIds], (node) => {
-    const size = getGraphEditorNodeSize(node, layoutOptions);
-    switch (alignment) {
-      case "left":
-        return { x: left, y: node.y };
-      case "center-x":
-        return { x: centerX - size.width / 2, y: node.y };
-      case "right":
-        return { x: right - size.width, y: node.y };
-      case "top":
-        return { x: node.x, y: top };
-      case "center-y":
-        return { x: node.x, y: centerY - size.height / 2 };
-      case "bottom":
-        return { x: node.x, y: bottom - size.height };
-    }
-  });
-}
-function distributeGraphEditorNodes(document, nodeIds, axis, layoutOptions = {}) {
-  const nodes = selectedNodes(document, nodeIds);
-  if (nodes.length < 3) {
-    return { document, changedNodeIds: [] };
-  }
-  const measured = nodes.map((node) => ({
-    node,
-    size: getGraphEditorNodeSize(node, layoutOptions)
-  }));
-  const ordered = [...measured].sort(
-    (a, b) => axis === "horizontal" ? a.node.x - b.node.x || a.node.id.localeCompare(b.node.id) : a.node.y - b.node.y || a.node.id.localeCompare(b.node.id)
-  );
-  const first = ordered[0];
-  const last = ordered.at(-1);
-  const totalSize = ordered.reduce(
-    (sum, item) => sum + (axis === "horizontal" ? item.size.width : item.size.height),
-    0
-  );
-  const start = axis === "horizontal" ? first.node.x : first.node.y;
-  const end = axis === "horizontal" ? last.node.x + last.size.width : last.node.y + last.size.height;
-  const gap = (end - start - totalSize) / (ordered.length - 1);
-  let cursor = start;
-  const positionByNodeId = /* @__PURE__ */ new Map();
-  for (const item of ordered) {
-    positionByNodeId.set(item.node.id, cursor);
-    cursor += (axis === "horizontal" ? item.size.width : item.size.height) + gap;
-  }
-  return updateSelectedNodes(document, nodeIds, (node) => {
-    const position = positionByNodeId.get(node.id);
-    if (position === void 0) {
-      return { x: node.x, y: node.y };
-    }
-    return axis === "horizontal" ? { x: position, y: node.y } : { x: node.x, y: position };
-  });
-}
-function selectedNodes(document, nodeIds) {
-  const selected = new Set(nodeIds);
-  return document.nodes.filter((node) => selected.has(node.id));
-}
-function updateSelectedNodes(document, nodeIds, position) {
-  const selected = new Set(nodeIds);
-  const changedNodeIds = [];
-  const nodes = document.nodes.map((node) => {
-    if (!selected.has(node.id)) {
-      return node;
-    }
-    const next = position(node);
-    const x = normalizePosition(next.x);
-    const y = normalizePosition(next.y);
-    if (x === node.x && y === node.y) {
-      return node;
-    }
-    changedNodeIds.push(node.id);
-    return { ...node, x, y };
-  });
-  if (changedNodeIds.length === 0) {
-    return { document, changedNodeIds };
-  }
-  return {
-    document: normalizeGraphEditorDocument({ ...document, nodes }, { allowCycles: true }),
-    changedNodeIds
-  };
-}
-function snapCoordinate(value, origin, size) {
-  return normalizePosition(origin + Math.round((value - origin) / size) * size);
-}
-function normalizePosition(value) {
-  return Number.isFinite(value) ? Math.round(value * 1e3) / 1e3 : 0;
-}
-function positiveFinite(value) {
-  return Number.isFinite(value) && Number(value) > 0 ? Number(value) : void 0;
-}
-function finiteOr(value, fallback) {
-  return Number.isFinite(value) ? Number(value) : fallback;
-}
 export {
   GraphCanvas,
   GraphCanvasDependencyTraceBar,
@@ -434,6 +317,7 @@ export {
   InspectorPanel,
   addGraphEditorEdge,
   addGraphEditorNode,
+  alignGraphEditorItems,
   alignGraphEditorNodes,
   applyGraphEditorDocumentPatch,
   applyGraphEditorOperation,
@@ -451,6 +335,7 @@ export {
   createGraphCanvasWorkCounters,
   createGraphEditorAddEdgeOperation,
   createGraphEditorAddNodeOperation,
+  createGraphEditorAlignOperation,
   createGraphEditorCollapseGroupsOperation,
   createGraphEditorCommands,
   createGraphEditorCreateGroupOperation,
@@ -519,6 +404,8 @@ export {
   getGraphCanvasWireTieHandleSize,
   getGraphCanvasWireTieRoutes,
   getGraphCanvasWireTieSlotOffset,
+  getGraphEditorAlignItems,
+  getGraphEditorAlignMinimumItems,
   getGraphEditorCollapsedGroupHeight,
   getGraphEditorCollapsedGroupIdsForNodes,
   getGraphEditorCollapsedGroupMembership,
@@ -564,6 +451,8 @@ export {
   graphConnectionDragEnterEvent,
   graphConnectionDragHoverAttribute,
   graphConnectionDragLeaveEvent,
+  graphEditorAlignModeLabels,
+  graphEditorAlignModes,
   graphEditorBoundsContainPoint,
   graphEditorBoundsIntersect,
   graphEditorClipboardFormat,
