@@ -887,7 +887,8 @@ export function GraphCanvas({
     },
     [finderLimit, nodeSearch],
   );
-  // A chosen result's node receives DOM focus once it has rendered (it is pinned while culling).
+  // A chosen result's node receives DOM focus once it has rendered (it is pinned while culling);
+  // selection and viewport are already committed when it is chosen.
   const [pendingNodeFocus, setPendingNodeFocus] = React.useState<string | null>(null);
   // A chosen node inside a collapsed group (#162), focused once the host has expanded the group.
   // It waits for the next membership the host renders, however late the host applies the change.
@@ -2693,10 +2694,9 @@ export function GraphCanvas({
   );
 
   /**
-   * Focuses a found node (#161): selects it and keeps it rendered as the keyboard target. Once
-   * the selection has rendered, `bringFoundNodeIntoView` moves the viewport and DOM focus; one
-   * commit per render, so a host that stores selection and viewport together (GraphWorkbench)
-   * never overwrites one with the other. The document never changes.
+   * Focuses a found node (#161): selects it, keeps it rendered as the keyboard target and brings
+   * it into view in the same event; selection and viewport are two changes a host composes in
+   * call order (#208). DOM focus follows once the node has rendered. The document never changes.
    */
   const focusFoundNode = (nodeId: string, reveal = true) => {
     // A member of a collapsed group (#162): the group expands first, and the node is focused once
@@ -2714,6 +2714,7 @@ export function GraphCanvas({
         groupIds: [hidingGroupId],
         primary: { type: "group", id: hidingGroupId },
       });
+      bringFoundNodeIntoView(nodeId);
       setPendingNodeFocus(nodeId);
       return;
     }
@@ -2726,20 +2727,23 @@ export function GraphCanvas({
       edgeIds: [],
       primary: { type: "node", id: nodeId },
     });
+    bringFoundNodeIntoView(nodeId);
     setPendingNodeFocus(nodeId);
+  };
+
+  /** A node still inside a collapsed group (#162) is shown by its card. */
+  const getFoundNodeCard = (nodeId: string) => {
+    const hidingGroupId = collapseMembership?.groupIdByNodeId.get(nodeId);
+    return hidingGroupId ? collapseProjection?.groupById.get(hidingGroupId) : undefined;
   };
 
   /**
    * Unless the node already sits inside the visible surface at a useful zoom, centers its full
    * bounds at `focusZoom` (or the current, closer zoom), zooming out as far as needed for it to
-   * fit, within `minZoom` and `maxZoom`. Then DOM focus moves to the node, so it draws in full
-   * detail and the keyboard continues from it.
+   * fit, within `minZoom` and `maxZoom`.
    */
   const bringFoundNodeIntoView = (nodeId: string) => {
-    // A node still inside a collapsed group (#162) is shown by its card.
-    const hidingGroupId = collapseMembership?.groupIdByNodeId.get(nodeId);
-    const card = hidingGroupId ? collapseProjection?.groupById.get(hidingGroupId) : undefined;
-    const bounds = card?.bounds ?? nodeBounds.get(nodeId);
+    const bounds = getFoundNodeCard(nodeId)?.bounds ?? nodeBounds.get(nodeId);
     if (!bounds) {
       return;
     }
@@ -2760,6 +2764,14 @@ export function GraphCanvas({
         interaction.commitViewport(next);
       }
     }
+  };
+
+  /**
+   * Moves DOM focus to the found node (or its card), so it draws in full detail and the keyboard
+   * continues from it.
+   */
+  const focusFoundNodeElement = (nodeId: string) => {
+    const card = getFoundNodeCard(nodeId);
     if (card) {
       [
         ...(viewportRef.current?.querySelectorAll<HTMLElement>(
@@ -2779,8 +2791,8 @@ export function GraphCanvas({
       nodeElement?.querySelector<HTMLElement>("[data-slot='workflow-node-select']") ?? nodeElement
     )?.focus({ preventScroll: true });
   };
-  const bringFoundNodeIntoViewRef = React.useRef(bringFoundNodeIntoView);
-  bringFoundNodeIntoViewRef.current = bringFoundNodeIntoView;
+  const focusFoundNodeElementRef = React.useRef(focusFoundNodeElement);
+  focusFoundNodeElementRef.current = focusFoundNodeElement;
 
   /** Opens the node finder, or moves focus back into it when it is already open. */
   const openFinder = () => {
@@ -2821,22 +2833,14 @@ export function GraphCanvas({
     focusFoundNodeRef.current(pendingNodeReveal.nodeId, false);
   }, [collapseMembership, pendingNodeReveal]);
 
-  // The viewport moves only once the host shows the new selection: a host that applies changes
-  // later (a microtask, a transition) would otherwise store the viewport over the selection.
+  // The found node is pinned as the keyboard target, so it has rendered by now.
   React.useEffect(() => {
     if (!pendingNodeFocus) {
       return;
     }
-    const hidingGroupId = collapseMembership?.groupIdByNodeId.get(pendingNodeFocus);
-    const shown = hidingGroupId
-      ? currentSelectedGroupIds.includes(hidingGroupId)
-      : currentSelectedNodeIds.includes(pendingNodeFocus);
-    if (!shown) {
-      return;
-    }
     setPendingNodeFocus(null);
-    bringFoundNodeIntoViewRef.current(pendingNodeFocus);
-  }, [collapseMembership, currentSelectedGroupIds, currentSelectedNodeIds, pendingNodeFocus]);
+    focusFoundNodeElementRef.current(pendingNodeFocus);
+  }, [pendingNodeFocus]);
 
   /** The toolbar's trace buttons (#161): trace the selected nodes, or clear with `null`. */
   const traceSelectedNodes = (direction: GraphEditorDependencyDirection | null) => {

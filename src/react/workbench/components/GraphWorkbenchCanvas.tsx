@@ -22,6 +22,7 @@ import {
   createGraphEditorAddEdgeOperation,
   createGraphEditorRemoveSelectionOperation,
   createGraphEditorUpdateEdgeOperation,
+  createGraphEditorUpdateViewportOperation,
   createGraphEditorWireTieOperation,
 } from "../../../operations";
 import {
@@ -342,9 +343,12 @@ export function GraphWorkbenchCanvas<
         minZoom={controller.view.minZoom}
         maxZoom={controller.view.maxZoom}
         onViewportChange={(viewport) => {
-          controller.actions.updateDocument(
-            { ...controller.document, viewport },
-            { history: false },
+          // Only the viewport changes, so a selection or edit made earlier in the same event, such
+          // as selecting a found node before bringing it into view, is kept (#208).
+          controller.dispatch(
+            createGraphEditorUpdateViewportOperation<TNodeData, TEdgeData, TPortType>(viewport, {
+              history: false,
+            }),
           );
           onViewportChange?.(viewport);
         }}

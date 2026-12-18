@@ -1,12 +1,12 @@
 "use client";
 
-import * as React from "react";
-
 import {
   readEditorClipboardJson,
   writeEditorClipboardJson,
   type EditorClipboardFallback,
 } from "@moenarch/editor-core/browser";
+import * as React from "react";
+
 import {
   copyGraphEditorSelection,
   graphEditorClipboardFormat,
@@ -23,8 +23,7 @@ import {
 } from "./types";
 
 export function useGraphWorkbenchClipboard<TNodeData, TEdgeData, TPortType>({
-  document,
-  selection,
+  readLatest,
   readOnly,
   copySelection: customCopySelection,
   pasteClipboardPayload,
@@ -36,8 +35,11 @@ export function useGraphWorkbenchClipboard<TNodeData, TEdgeData, TPortType>({
   GraphWorkbenchProps<TNodeData, TEdgeData, TPortType>,
   "copySelection" | "pasteClipboardPayload"
 > & {
-  document: GraphEditorDocument<TNodeData, TEdgeData, TPortType>;
-  selection: GraphEditorSelectionState;
+  /** The state copy and paste start from (#208). */
+  readLatest: () => {
+    document: GraphEditorDocument<TNodeData, TEdgeData, TPortType>;
+    selection: GraphEditorSelectionState;
+  };
   readOnly: boolean;
   commitDocument: GraphWorkbenchController<
     TNodeData,
@@ -58,6 +60,7 @@ export function useGraphWorkbenchClipboard<TNodeData, TEdgeData, TPortType>({
 
   const copySelection = React.useCallback(async () => {
     try {
+      const { document, selection } = readLatest();
       const payload =
         customCopySelection?.(document, selection) ??
         copyGraphEditorSelection<TNodeData, TEdgeData, TPortType>(document, selection);
@@ -87,7 +90,7 @@ export function useGraphWorkbenchClipboard<TNodeData, TEdgeData, TPortType>({
     } catch (error) {
       reportActionError("copy-selection", error, "Copy failed");
     }
-  }, [clearActionError, customCopySelection, document, reportActionError, selection]);
+  }, [clearActionError, customCopySelection, readLatest, reportActionError]);
 
   const readClipboardPayload = React.useCallback(async () => {
     const payload = await readEditorClipboardJson({
@@ -112,6 +115,8 @@ export function useGraphWorkbenchClipboard<TNodeData, TEdgeData, TPortType>({
         return;
       }
 
+      // Read after the clipboard resolves, so the paste starts from the state at that point.
+      const { document, selection } = readLatest();
       if (pasteClipboardPayload) {
         const result = pasteClipboardPayload(document, payload);
         commitDocument(result.document, {
@@ -135,12 +140,11 @@ export function useGraphWorkbenchClipboard<TNodeData, TEdgeData, TPortType>({
     clearActionError,
     commitDocument,
     dispatch,
-    document,
     pasteClipboardPayload,
     readClipboardPayload,
+    readLatest,
     readOnly,
     reportActionError,
-    selection,
   ]);
 
   return { clipboardPayload, copySelection, pasteSelection };
