@@ -52,6 +52,7 @@ function recordNotifications(
     surfaceGesture: 0,
     pins: 0,
     wireTie: 0,
+    edgeDrop: 0,
   };
   for (const domain of Object.keys(counts) as GraphCanvasInteractionDomain[]) {
     controller.subscribe(domain, () => {
@@ -95,6 +96,7 @@ describe("GraphCanvas interaction controller", () => {
       surfaceGesture: 2,
       pins: 0,
       wireTie: 0,
+      edgeDrop: 0,
     });
   });
 
@@ -446,5 +448,60 @@ describe("GraphCanvas interaction controller", () => {
         },
       }),
     ).toEqual(["e1", "e2", "e3"]);
+  });
+
+  test("an Edge drop preview lives and ends with its node drag (#200)", () => {
+    const frames = manualFrames();
+    const onNodesChangeEnd = vi.fn();
+    const controller = createGraphCanvasInteractionController(
+      {},
+      { onNodesChangeEnd, frameScheduler: frames.scheduler },
+    );
+    const counts = recordNotifications(controller);
+    const drag = {
+      nodeId: "a",
+      nodeIds: ["a"],
+      startX: 0,
+      startY: 0,
+      originalX: 0,
+      originalY: 0,
+      originalPositions: { a: { x: 0, y: 0 } },
+    };
+    const verdict = { valid: true };
+    const candidate = (x: number) => ({
+      edgeId: "e1",
+      item: { type: "node" as const, nodeId: "a" },
+      verdict,
+      graphPoint: { x, y: 0 },
+    });
+
+    controller.beginNodeDrag(drag);
+    expect(controller.setEdgeDropCandidate(candidate(10))).toBe(true);
+    // An equal candidate (a fresh but equal item) notifies nothing; a moved pointer does.
+    controller.setEdgeDropCandidate(candidate(10));
+    controller.setEdgeDropCandidate(candidate(12));
+    expect(counts.edgeDrop).toBe(2);
+
+    // Escape clears it and keeps the rest of the drag an ordinary move.
+    controller.cancelGestures();
+    expect(controller.getState().edgeDrop.candidate).toBeNull();
+    expect(controller.getState().nodeDrag).not.toBeNull();
+    expect(controller.setEdgeDropCandidate(candidate(14))).toBe(false);
+    expect(controller.getState().edgeDrop.candidate).toBeNull();
+    controller.endNodeDrag(nodes, true);
+    expect(onNodesChangeEnd).toHaveBeenCalledTimes(1);
+
+    // The next drag is armed again. A drop the host took skips onNodesChangeEnd, and the latest
+    // unreported frame is what the host receives.
+    controller.beginNodeDrag(drag);
+    controller.setEdgeDropCandidate(candidate(20));
+    const moved = nodes.map((node) => (node.id === "a" ? { ...node, x: 20 } : node));
+    controller.scheduleNodesChange(moved);
+    expect(controller.getNodeDragNodes(nodes)).toBe(moved);
+    controller.endNodeDrag(nodes, true, false);
+    expect(onNodesChangeEnd).toHaveBeenCalledTimes(1);
+    expect(controller.getState().edgeDrop.candidate).toBeNull();
+    frames.flush();
+    expect(controller.getNodeDragNodes(nodes)).toBe(nodes);
   });
 });

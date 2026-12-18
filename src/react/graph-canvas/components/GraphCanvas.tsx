@@ -31,6 +31,13 @@ import {
   type GraphNodeConnectionTargets,
 } from "../../nodes";
 import {
+  findGraphCanvasEdgeNearPoint,
+  getGraphCanvasEdgeAnchorPoint,
+  getGraphCanvasEdgeDropQueryBounds,
+  getGraphCanvasEdgeDropTolerance,
+  type GraphCanvasEdgeHitCandidate,
+} from "../edge-drop";
+import {
   describeGraphCanvasConnectionRejection,
   getGraphCanvasConnectionDropTarget,
   getGraphCanvasConnectionTargets,
@@ -63,6 +70,10 @@ import {
   type GraphCanvasConnectionRejection,
   type GraphCanvasDisconnectReason,
   type GraphCanvasEdge,
+  type GraphCanvasEdgeDrop,
+  type GraphCanvasEdgeDropItem,
+  type GraphCanvasEdgeDropVerdict,
+  type GraphCanvasEdgeMenuContext,
   type GraphCanvasGroup,
   type GraphCanvasNodeData,
   type GraphCanvasPoint,
@@ -80,6 +91,7 @@ import {
   getGraphCanvasInteractionPinnedNodeIds,
   graphCanvasConnectionDragStructuresEqual,
   isBeyondClickTolerance,
+  type GraphCanvasEdgeDropCandidate,
 } from "../interaction-controller";
 import {
   boundsIntersect,
@@ -102,7 +114,13 @@ import {
   type GraphCanvasCubic,
   type GraphCanvasWireTieRoute,
 } from "../wire-ties";
+import {
+  GraphCanvasEdgeDropHint,
+  GraphCanvasEdgeDropPreview,
+  GraphCanvasEdgeDropStatus,
+} from "./GraphCanvasEdgeDrop";
 import { GraphCanvasEdgeHandle } from "./GraphCanvasEdgeHandle";
+import { GraphCanvasEdgeMenu, type GraphCanvasEdgeMenuState } from "./GraphCanvasEdgeMenu";
 import {
   GraphCanvasConnectionPreview,
   GraphCanvasConnectionRejectionHint,
@@ -124,6 +142,10 @@ import {
 const noGroupBounds: ReturnType<typeof getGraphEditorGroupBounds> = [];
 const noWireTies: GraphEditorWireTie[] = [];
 const noEdgeIds: readonly string[] = [];
+/** A dragged node over an Edge when the host gives no `getNodeDropOnEdge`. */
+const graphCanvasValidEdgeDropVerdict: GraphCanvasEdgeDropVerdict = { valid: true };
+/** A touch press held this long on an Edge opens its menu (#200). */
+const graphCanvasEdgeLongPressDelay = 500;
 
 type GraphCanvasEdgeGeometry = {
   line: { path: string };
@@ -196,6 +218,10 @@ export function GraphCanvas({
   onConnectionStart,
   onConnectionCancel,
   onConnectionDrop,
+  getNodeDropOnEdge,
+  onNodeDropOnEdge,
+  getEdgeMenuItems,
+  edgeMenuLabel,
   onConnectionComplete,
   onConnectionDisconnect,
   onConnectionCreate,
@@ -278,6 +304,22 @@ export function GraphCanvas({
     null,
   );
   const wireTieStatusIdRef = React.useRef(0);
+  // Node or payload dragged over an Edge (#200): the host's verdict, asked once per hovered Edge.
+  const edgeDropEnabled = !readOnly && Boolean(getNodeDropOnEdge || onNodeDropOnEdge);
+  const edgeDropVerdictRef = React.useRef<{
+    edgeId: string;
+    item: GraphCanvasEdgeDropItem;
+    verdict: GraphCanvasEdgeDropVerdict | null;
+  } | null>(null);
+  // The Edge context menu (#200), and a touch press that opens it after a long press.
+  const [edgeMenu, setEdgeMenu] = React.useState<GraphCanvasEdgeMenuState | null>(null);
+  /** The Edge whose menu is open, read at event time to ignore a second open of the same menu. */
+  const edgeMenuOpenRef = React.useRef<string | null>(null);
+  const edgeLongPressRef = React.useRef<{
+    pointerId: number;
+    start: GraphCanvasPoint;
+    timer: ReturnType<typeof setTimeout>;
+  } | null>(null);
   const clearConnectionRejection = React.useCallback(() => setConnectionRejection(null), []);
   // Diagnostics sink; read through a ref so passing one never re-runs memos.
   const workRef = React.useRef(workCounters);
@@ -431,6 +473,14 @@ export function GraphCanvas({
     }
     return { visibleEdges: visible, visibleEdgeIds: ids };
   }, [edges, hiddenEdgeIdSet]);
+  // Edge lookup for Edge drop hits from the spatial index; built only when the seam is used.
+  const edgeDropEdgeById = React.useMemo(() => {
+    if (!edgeDropEnabled) {
+      return null;
+    }
+    if (workRef.current) workRef.current.edgeScans += 1;
+    return new Map(visibleEdges.map((edge) => [edge.id, edge] as const));
+  }, [edgeDropEnabled, visibleEdges]);
   // Wire ties (#83): committed slot routes for every live member, and the dragged tie's preview.
   const committedWireTies = wireTies ?? noWireTies;
   const tieRoutes = React.useMemo(
@@ -709,6 +759,101 @@ export function GraphCanvas({
   const getEdgeGeometry = (edgeId: string) =>
     draggedEdgeGeometry?.get(edgeId) ?? edgeGeometry.get(edgeId);
   const getEdgeRoute = (edgeId: string) => draggedTieRoutes?.get(edgeId) ?? tieRoutes.get(edgeId);
+
+  /**
+   * The Edge whose drawn path is under `point` (graph coordinates) for a node or payload drag
+   * (#200), never one of `excludeNodeId`'s own Edges. Candidates come from the edge spatial index
+   * when the canvas keeps one (large graphs), otherwise from the edge render plan, which then
+   * holds every visible Edge of a small graph. Paths are the rendered geometry, ties included.
+   */
+  const hitTestDropEdge = (point: GraphCanvasPoint, zoom: number, excludeNodeId?: string) => {
+    const tolerance = getGraphCanvasEdgeDropTolerance(zoom);
+    const work = workRef.current;
+    const visitsBefore = work && edgeIndex ? edgeIndex.getStats().candidateVisits : 0;
+    const candidateEdges =
+      edgeIndex && edgeDropEdgeById
+        ? edgeIndex.query(getGraphCanvasEdgeDropQueryBounds(point, tolerance)).flatMap((edgeId) => {
+            const edge = edgeDropEdgeById.get(edgeId);
+            return edge ? [edge] : [];
+          })
+        : renderedEdges;
+    const byId = new Map<string, GraphCanvasEdge>();
+    const candidates: GraphCanvasEdgeHitCandidate[] = [];
+    for (const edge of candidateEdges) {
+      if (edge.sourceNodeId === excludeNodeId || edge.targetNodeId === excludeNodeId) {
+        continue;
+      }
+      const geometry = getEdgeGeometry(edge.id);
+      if (geometry) {
+        byId.set(edge.id, edge);
+        candidates.push({ id: edge.id, cubics: geometry.cubics });
+      }
+    }
+    const hit = findGraphCanvasEdgeNearPoint(point, tolerance, candidates);
+    if (work) {
+      work.edgeHitQueries += 1;
+      work.edgeHitCandidates += edgeIndex
+        ? edgeIndex.getStats().candidateVisits - visitsBefore
+        : hit.tested;
+    }
+    return hit.edgeId ? (byId.get(hit.edgeId) ?? null) : null;
+  };
+
+  /** Clears the Edge drop preview and forgets the host's verdicts. */
+  const clearEdgeDrop = () => {
+    edgeDropVerdictRef.current = null;
+    interaction.setEdgeDropCandidate(null);
+  };
+
+  /**
+   * Hit-tests the dragged `item` at `graphPoint` and previews the host's verdict on the Edge
+   * there. The host is asked again only when the hovered Edge or the dragged node changes.
+   * Returns the shown candidate, if any.
+   */
+  const updateEdgeDropCandidate = (
+    item: GraphCanvasEdgeDropItem,
+    graphPoint: GraphCanvasPoint,
+    clientPoint: GraphCanvasPoint,
+    pointerType: string,
+  ): GraphCanvasEdgeDropCandidate | null => {
+    if (interaction.isEdgeDropDisarmed()) {
+      return null;
+    }
+    const edge = hitTestDropEdge(
+      graphPoint,
+      interaction.getViewport().zoom,
+      item.type === "node" ? item.nodeId : undefined,
+    );
+    if (!edge) {
+      interaction.setEdgeDropCandidate(null);
+      return null;
+    }
+    const cached = edgeDropVerdictRef.current;
+    let verdict: GraphCanvasEdgeDropVerdict | null;
+    if (
+      cached &&
+      cached.edgeId === edge.id &&
+      cached.item.type === item.type &&
+      (item.type === "external" ||
+        (cached.item.type === "node" && cached.item.nodeId === item.nodeId))
+    ) {
+      verdict = cached.verdict;
+    } else {
+      verdict = getNodeDropOnEdge
+        ? (getNodeDropOnEdge({ edge, item, graphPoint, clientPoint, pointerType }) ?? null)
+        : item.type === "node"
+          ? graphCanvasValidEdgeDropVerdict
+          : null;
+      edgeDropVerdictRef.current = { edgeId: edge.id, item, verdict };
+    }
+    if (!verdict) {
+      interaction.setEdgeDropCandidate(null);
+      return null;
+    }
+    const candidate = { edgeId: edge.id, item, verdict, graphPoint };
+    interaction.setEdgeDropCandidate(candidate);
+    return candidate;
+  };
   // Tied edges by id, for tie labels and the reveal; built only when the document has ties.
   const tiedEdgeById = React.useMemo(() => {
     const byId = new Map<string, GraphCanvasEdge>();
@@ -1109,9 +1254,54 @@ export function GraphCanvas({
     }
   };
 
-  /** Ends a node drag; only a `released` pointer can turn a drag that never moved into a click. */
-  const finishNodeDrag = (released = false) => {
-    interaction.endNodeDrag(nodes, released);
+  /**
+   * Ends a node drag; only a `released` pointer can turn a drag that never moved into a click.
+   * `report: false` skips `onNodesChangeEnd`, for a drop the host took (#200).
+   */
+  const finishNodeDrag = (released = false, report = true) => {
+    edgeDropVerdictRef.current = null;
+    interaction.endNodeDrag(nodes, released, report);
+  };
+
+  /**
+   * Offers a single dragged node released over an Edge with a valid verdict to `onNodeDropOnEdge`
+   * (#200). Returns true when the host took the drop.
+   */
+  const completeNodeEdgeDrop = (
+    event: React.PointerEvent<HTMLElement> | React.MouseEvent<HTMLElement>,
+  ) => {
+    const {
+      nodeDrag,
+      edgeDrop: { candidate },
+    } = interaction.getState();
+    if (
+      readOnly ||
+      !onNodeDropOnEdge ||
+      !nodeDrag ||
+      !candidate ||
+      candidate.item.type !== "node" ||
+      !candidate.verdict.valid
+    ) {
+      return false;
+    }
+    const edge = edgeDropEdgeById?.get(candidate.edgeId);
+    if (!edge) {
+      return false;
+    }
+    const drop: GraphCanvasEdgeDrop = {
+      edge,
+      item: candidate.item,
+      verdict: candidate.verdict,
+      graphPoint: getGraphCanvasPointerPoint(
+        event,
+        viewportRef.current,
+        interaction.getViewport().zoom,
+      ),
+      clientPoint: getWorkflowPointer(event),
+      pointerType: getGraphCanvasPointerType(event),
+      nodes: interaction.getNodeDragNodes(nodes),
+    };
+    return onNodeDropOnEdge(drop) === true;
   };
 
   /** Reports one wire-tie change; returns false when ties are read-only or nothing changes. */
@@ -1289,7 +1479,7 @@ export function GraphCanvas({
     if (!draggedNode) {
       return;
     }
-    interaction.trackNodeDragPointer(pointer);
+    const nodeDragMoved = interaction.trackNodeDragPointer(pointer);
 
     const rawPosition = {
       x: Math.round(dragState.originalX + (pointer.x - dragState.startX) / eventZoom),
@@ -1331,6 +1521,15 @@ export function GraphCanvas({
         : node;
     });
     interaction.scheduleNodesChange(nextNodes, shouldCommitImmediately);
+    // One dragged node over an Edge previews its insertion (#200); several never do.
+    if (edgeDropEnabled && nodeDragMoved && dragState.nodeIds.length === 1) {
+      updateEdgeDropCandidate(
+        { type: "node", nodeId: dragState.nodeId },
+        getGraphCanvasPointerPoint(event, viewportRef.current, eventZoom),
+        pointer,
+        getGraphCanvasPointerType(event),
+      );
+    }
   };
 
   const handleNodePointerDown = React.useCallback(
@@ -1548,7 +1747,8 @@ export function GraphCanvas({
     // The browser releases the capture itself after this event.
     gestureCaptureRef.current = null;
     completeConnectionDragFromPointer(event);
-    finishNodeDrag(true);
+    // A taken Edge drop commits the dragged positions with its own edit.
+    finishNodeDrag(true, !completeNodeEdgeDrop(event));
     finishWireTieDrag();
     finishSurfaceGesture(event);
   };
@@ -1778,6 +1978,203 @@ export function GraphCanvas({
       pointerType: (isGraphCanvasPointerEvent(event) && event.pointerType) || "mouse",
     };
     return onConnectionDrop(drop) === true;
+  };
+
+  /**
+   * HTML drag and drop over the canvas, such as a palette template (#200). Over an Edge the host's
+   * verdict previews like a node drag; a valid one also accepts the drop. Hosts keep handling drops
+   * elsewhere with their own `dragover`/`drop` listeners.
+   */
+  const handleSurfaceDragOver = (event: React.DragEvent<HTMLDivElement>) => {
+    if (!edgeDropEnabled || !getNodeDropOnEdge || interaction.getState().nodeDrag) {
+      return;
+    }
+    const candidate = updateEdgeDropCandidate(
+      { type: "external", dataTransfer: event.dataTransfer ?? null },
+      getGraphCanvasPointerPoint(event, viewportRef.current, interaction.getViewport().zoom),
+      getWorkflowPointer(event),
+      "mouse",
+    );
+    if (candidate?.verdict.valid) {
+      event.preventDefault();
+    }
+  };
+
+  const handleSurfaceDragLeave = (event: React.DragEvent<HTMLDivElement>) => {
+    if (
+      !edgeDropEnabled ||
+      (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))
+    ) {
+      return;
+    }
+    clearEdgeDrop();
+  };
+
+  const handleSurfaceDrop = (event: React.DragEvent<HTMLDivElement>) => {
+    if (!edgeDropEnabled || !getNodeDropOnEdge || interaction.getState().nodeDrag) {
+      return;
+    }
+    const item: GraphCanvasEdgeDropItem = {
+      type: "external",
+      dataTransfer: event.dataTransfer ?? null,
+    };
+    const graphPoint = getGraphCanvasPointerPoint(
+      event,
+      viewportRef.current,
+      interaction.getViewport().zoom,
+    );
+    const clientPoint = getWorkflowPointer(event);
+    const candidate = updateEdgeDropCandidate(item, graphPoint, clientPoint, "mouse");
+    clearEdgeDrop();
+    const edge = candidate && edgeDropEdgeById?.get(candidate.edgeId);
+    if (!candidate?.verdict.valid || !edge || !onNodeDropOnEdge) {
+      return;
+    }
+    const taken =
+      onNodeDropOnEdge({
+        edge,
+        item,
+        verdict: candidate.verdict,
+        graphPoint,
+        clientPoint,
+        pointerType: "mouse",
+      }) === true;
+    if (taken) {
+      // The host's own canvas drop handler must not add the payload a second time.
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  };
+
+  /** Opens the Edge menu when the host offers actions for `edge`; returns whether it opened. */
+  const openEdgeMenu = (edge: GraphCanvasEdge, context: GraphCanvasEdgeMenuContext) => {
+    const items = getEdgeMenuItems?.(edge) ?? [];
+    if (items.length === 0) {
+      return false;
+    }
+    if (
+      !isGraphCanvasSelectionItemSelected(interaction.getSelection(), { type: "edge", id: edge.id })
+    ) {
+      selectEdge(edge);
+    }
+    edgeMenuOpenRef.current = edge.id;
+    setEdgeMenu({ edge, items, context, open: true });
+    return true;
+  };
+
+  const closeEdgeMenu = React.useCallback(() => {
+    edgeMenuOpenRef.current = null;
+    setEdgeMenu((current) => (current?.open ? { ...current, open: false } : current));
+  }, []);
+
+  /** Back to the Edge the menu belonged to, or to the canvas when it is gone. */
+  const restoreEdgeFocus = React.useCallback((edgeId: string) => {
+    const surface = surfaceRef.current;
+    const edgeElement = [
+      ...(surface?.querySelectorAll<SVGElement>("[data-slot='workflow-builder-edge-hit']") ?? []),
+    ].find((element) => element.dataset.edgeId === edgeId);
+    (edgeElement ?? surface)?.focus({ preventScroll: true });
+  }, []);
+
+  const cancelEdgeLongPress = () => {
+    const press = edgeLongPressRef.current;
+    if (press) {
+      clearTimeout(press.timer);
+      edgeLongPressRef.current = null;
+    }
+  };
+  React.useEffect(
+    () => () => {
+      const press = edgeLongPressRef.current;
+      if (press) clearTimeout(press.timer);
+    },
+    [],
+  );
+
+  /** The client point of a graph point at the current pan and zoom. */
+  const getGraphCanvasClientPoint = (point: GraphCanvasPoint): GraphCanvasPoint => {
+    const rect = viewportRef.current?.getBoundingClientRect();
+    const { zoom } = interaction.getViewport();
+    return rect ? { x: rect.left + point.x * zoom, y: rect.top + point.y * zoom } : point;
+  };
+
+  /** Edge-menu handlers for one Edge's hit path; none without `getEdgeMenuItems`. */
+  const getEdgeMenuHandlers = (edge: GraphCanvasEdge) =>
+    getEdgeMenuItems
+      ? {
+          "aria-haspopup": "menu" as const,
+          onContextMenu: (event: React.MouseEvent<SVGPathElement>) => {
+            event.preventDefault();
+            cancelEdgeLongPress();
+            // A long press already opened it, or the keyboard did before its native event.
+            if (edgeMenuOpenRef.current === edge.id) {
+              return;
+            }
+            openEdgeMenu(edge, {
+              input: "pointer",
+              clientPoint: getWorkflowPointer(event),
+              graphPoint: getGraphCanvasPointerPoint(
+                event,
+                viewportRef.current,
+                interaction.getViewport().zoom,
+              ),
+            });
+          },
+          onPointerDown: (event: React.PointerEvent<SVGPathElement>) => {
+            if (event.pointerType !== "touch" || !event.isPrimary) {
+              return;
+            }
+            cancelEdgeLongPress();
+            const start = getWorkflowPointer(event);
+            const graphPoint = getGraphCanvasPointerPoint(
+              event,
+              viewportRef.current,
+              interaction.getViewport().zoom,
+            );
+            edgeLongPressRef.current = {
+              pointerId: event.pointerId,
+              start,
+              timer: setTimeout(() => {
+                edgeLongPressRef.current = null;
+                openEdgeMenu(edge, { input: "pointer", clientPoint: start, graphPoint });
+              }, graphCanvasEdgeLongPressDelay),
+            };
+          },
+          onPointerMove: (event: React.PointerEvent<SVGPathElement>) => {
+            const press = edgeLongPressRef.current;
+            if (
+              press &&
+              press.pointerId === event.pointerId &&
+              isBeyondClickTolerance(press.start, getWorkflowPointer(event))
+            ) {
+              cancelEdgeLongPress();
+            }
+          },
+          onPointerUp: cancelEdgeLongPress,
+          onPointerCancel: cancelEdgeLongPress,
+        }
+      : null;
+
+  /** ContextMenu or Shift+F10 on a focused Edge opens its menu at the Edge's middle. */
+  const handleEdgeMenuKey = (event: React.KeyboardEvent<SVGPathElement>, edge: GraphCanvasEdge) => {
+    if (
+      !getEdgeMenuItems ||
+      !(event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey))
+    ) {
+      return false;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    const geometry = getEdgeGeometry(edge.id);
+    const graphPoint = geometry
+      ? getGraphCanvasEdgeAnchorPoint(geometry.cubics)
+      : getWorkflowEdgeEndpointPoint(nodeById, edge, "source", portPoints, layoutOptions);
+    openEdgeMenu(edge, {
+      input: "keyboard",
+      graphPoint,
+      clientPoint: getGraphCanvasClientPoint(graphPoint),
+    });
+    return true;
   };
 
   const changeNodeMinimized = React.useCallback(
@@ -2029,6 +2426,16 @@ export function GraphCanvas({
       onKeyDown={handleKeyDown}
       {...props}
     >
+      {/* Outside the surface, so presses in the (portaled) menu never reach canvas gestures. First,
+          so its zero-size anchor never takes part in the stacked layout. */}
+      {edgeMenu && getEdgeMenuItems ? (
+        <GraphCanvasEdgeMenu
+          menu={edgeMenu}
+          label={edgeMenuLabel ?? describeEdgeEndpoints(edgeMenu.edge, nodeById)}
+          onClose={closeEdgeMenu}
+          restoreFocus={restoreEdgeFocus}
+        />
+      ) : null}
       {showToolbar ? (
         <GraphCanvasToolbar
           zoom={currentZoom}
@@ -2094,6 +2501,9 @@ export function GraphCanvas({
         onMouseMove={handlePointerMove}
         onMouseUp={handleSurfaceRelease}
         onMouseLeave={handleSurfaceGestureAbort}
+        onDragOver={edgeDropEnabled ? handleSurfaceDragOver : undefined}
+        onDragLeave={edgeDropEnabled ? handleSurfaceDragLeave : undefined}
+        onDrop={edgeDropEnabled ? handleSurfaceDrop : undefined}
       >
         {/* Mounted up front, so assistive technology announces each rejection as it is inserted.
             It sticks to the visible top-left corner and takes no layout space. */}
@@ -2130,6 +2540,7 @@ export function GraphCanvas({
             {wireTieStatus ? <span key={wireTieStatus.id}>{wireTieStatus.message}</span> : null}
           </div>
         ) : null}
+        {edgeDropEnabled ? <GraphCanvasEdgeDropStatus controller={interaction} /> : null}
         {showGrid ? <GraphCanvasGridSync controller={interaction} surfaceRef={surfaceRef} /> : null}
         <GraphCanvasViewportLayer
           ref={viewportRef}
@@ -2280,7 +2691,11 @@ export function GraphCanvas({
                     }}
                     onFocus={() => interaction.setFocusedEdge(edge.id)}
                     onBlur={() => interaction.clearFocusedEdge(edge.id)}
+                    {...getEdgeMenuHandlers(edge)}
                     onKeyDown={(event) => {
+                      if (handleEdgeMenuKey(event, edge)) {
+                        return;
+                      }
                       if (event.key === "Enter" || event.key === " ") {
                         event.preventDefault();
                         // Shift/Ctrl+Enter extend or toggle, so edges multi-select by keyboard.
@@ -2371,6 +2786,15 @@ export function GraphCanvas({
               portPoints={portPoints}
               layoutOptions={layoutOptions}
             />
+            {edgeDropEnabled ? (
+              <GraphCanvasEdgeDropPreview
+                controller={interaction}
+                getEdgeGeometry={getEdgeGeometry}
+                nodeById={nodeById}
+                portPoints={portPoints}
+                layoutOptions={layoutOptions}
+              />
+            ) : null}
             {canEditWireTies ? (
               <GraphCanvasWireTieStrokePreview
                 controller={interaction}
@@ -2470,6 +2894,9 @@ export function GraphCanvas({
             describe={describeConnectionDragRejection}
             zIndex={nodeLayerIndex.size + 3}
           />
+          {edgeDropEnabled ? (
+            <GraphCanvasEdgeDropHint controller={interaction} zIndex={nodeLayerIndex.size + 3} />
+          ) : null}
         </GraphCanvasViewportLayer>
         {renderPlan.culling ? (
           <div
@@ -2596,6 +3023,10 @@ const isGraphCanvasPointerEvent = (
   event: GraphCanvasInputEvent,
 ): event is React.PointerEvent<Element> =>
   "pointerId" in event && typeof event.pointerId === "number";
+
+/** `mouse`, `pen` or `touch`; mouse events without pointer events count as `mouse`. */
+const getGraphCanvasPointerType = (event: GraphCanvasInputEvent) =>
+  (isGraphCanvasPointerEvent(event) && event.pointerType) || "mouse";
 
 /**
  * Pointer capture keeps a gesture's moves, release and cancel on the canvas until the gesture

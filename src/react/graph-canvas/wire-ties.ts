@@ -156,7 +156,11 @@ export function getGraphCanvasRoutedEdgeCurveBounds(
 
 const strokeSamplesPerCubic = 24;
 
-function getCubicPoint([start, first, second, end]: GraphCanvasCubic, t: number): Point {
+/** The point at `t` (0 to 1) on one cubic segment. */
+export function getGraphCanvasCubicPoint(
+  [start, first, second, end]: GraphCanvasCubic,
+  t: number,
+): Point {
   const inverse = 1 - t;
   const a = inverse * inverse * inverse;
   const b = 3 * inverse * inverse * t;
@@ -208,7 +212,7 @@ export function getGraphCanvasStrokeCrossing(
     }
     let previous = cubic[0];
     for (let sample = 1; sample <= strokeSamplesPerCubic; sample += 1) {
-      const next = getCubicPoint(cubic, sample / strokeSamplesPerCubic);
+      const next = getGraphCanvasCubicPoint(cubic, sample / strokeSamplesPerCubic);
       const crossing = getSegmentIntersection(stroke.start, stroke.end, previous, next);
       if (crossing) {
         return crossing;

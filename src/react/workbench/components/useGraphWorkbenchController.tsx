@@ -329,7 +329,12 @@ export function useGraphWorkbenchController<
         return;
       }
 
-      if (options.drag === "end") {
+      // A recorded edit during a node drag ends it, such as a host splitting an Edge with the
+      // node dropped on it (#200): the move and the edit become one undo step.
+      if (
+        options.drag === "end" ||
+        (dragHistoryBaseRef.current && options.drag === undefined && options.history !== false)
+      ) {
         const baseDocument = dragHistoryBaseRef.current;
         dragHistoryBaseRef.current = null;
 

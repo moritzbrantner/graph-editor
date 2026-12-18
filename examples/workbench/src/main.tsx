@@ -31,6 +31,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
 import { ConnectionDropFixture } from "./connection-drop-fixture";
+import { EdgeInsertFixture } from "./edge-insert-fixture";
 import {
   ProcessMap,
   type ProcessMapStatus,
@@ -265,6 +266,10 @@ function App() {
 
   if (fixture === "connection-drop") {
     return <ConnectionDropFixture />;
+  }
+
+  if (fixture === "edge-insert") {
+    return <EdgeInsertFixture />;
   }
 
   if (fixture === "compact-ports") {
