@@ -147,26 +147,30 @@ function InspectorPanel({
     }),
     [defaultValues, normalizedSections],
   );
-  const [internalValues, setInternalValues] =
-    React.useState<Record<string, InspectorFieldValue>>(initialValues);
+  // The edited values remember the authoritative values they were edited from, so a change to the
+  // selected item underneath the panel (undo, redo, an external document update) re-syncs every
+  // field whose authoritative value changed, while unapplied edits of unchanged fields, including
+  // the focused field's draft, are kept (#189). Derived during render: no stale frame.
+  const [edited, setEdited] = React.useState<InspectorEditedValues>(() => ({
+    base: initialValues,
+    values: initialValues,
+  }));
+  let internalValues = edited.values;
+  if (!areInspectorValuesEqual(edited.base, initialValues)) {
+    internalValues = rebaseInspectorValues(edited.values, edited.base, initialValues);
+    setEdited({ base: initialValues, values: internalValues });
+  }
   const currentValues = values ?? internalValues;
   const dirty = !areInspectorValuesEqual(currentValues, initialValues);
 
-  React.useEffect(() => {
-    if (values) {
-      return;
-    }
-    setInternalValues((current) => ({ ...initialValues, ...current }));
-  }, [initialValues, values]);
-
   const commitValue = (fieldId: string, value: InspectorFieldValue) => {
     const nextValues = { ...currentValues, [fieldId]: value };
-    setInternalValues(nextValues);
+    setEdited({ base: initialValues, values: nextValues });
     onValuesChange?.(nextValues, !areInspectorValuesEqual(nextValues, initialValues));
   };
 
   const resetValues = () => {
-    setInternalValues(initialValues);
+    setEdited({ base: initialValues, values: initialValues });
     onValuesChange?.(initialValues, false);
     onReset?.();
   };
@@ -543,6 +547,36 @@ function areInspectorValuesEqual(
   right: Record<string, InspectorFieldValue>,
 ) {
   return JSON.stringify(left) === JSON.stringify(right);
+}
+
+type InspectorEditedValues = {
+  /** The authoritative values the edits were made against. */
+  base: Record<string, InspectorFieldValue>;
+  values: Record<string, InspectorFieldValue>;
+};
+
+/**
+ * Moves edited values onto new authoritative values: a field whose authoritative value changed
+ * takes the new value, superseding a stale edit (the external-value rule of the exact numeric
+ * fields, #156); every other field keeps its edit. Fields that no longer exist are dropped.
+ */
+function rebaseInspectorValues(
+  values: Record<string, InspectorFieldValue>,
+  previousBase: Record<string, InspectorFieldValue>,
+  nextBase: Record<string, InspectorFieldValue>,
+) {
+  const rebased = { ...values };
+  for (const fieldId of new Set([...Object.keys(previousBase), ...Object.keys(nextBase)])) {
+    if (!(fieldId in nextBase)) {
+      delete rebased[fieldId];
+    } else if (
+      !(fieldId in previousBase) ||
+      JSON.stringify(previousBase[fieldId]) !== JSON.stringify(nextBase[fieldId])
+    ) {
+      rebased[fieldId] = nextBase[fieldId];
+    }
+  }
+  return rebased;
 }
 
 export {
