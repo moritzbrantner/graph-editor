@@ -1,6 +1,7 @@
 import type * as React from "react";
 
 import {
+  type GraphEditorAnnotationChange,
   type GraphEditorClipboardPayload,
   type GraphEditorConnectionInput,
   type GraphEditorConnectionValidationOptions,
@@ -138,6 +139,11 @@ export type GraphWorkbenchController<
     /** The dependency trace shown on the canvas, or `null` (#161). */
     dependencyTrace: GraphCanvasDependencyTrace | null;
     setDependencyTrace: (trace: GraphCanvasDependencyTrace | null) => void;
+    /** Whether canvas notes are on (#218): `enableAnnotations`, default true. */
+    annotationsEnabled: boolean;
+    /** The note whose text editor is open on the canvas (#218), or null. */
+    editingAnnotationId: string | null;
+    setEditingAnnotationId: (annotationId: string | null) => void;
   };
   actions: {
     addTemplateNode: (
@@ -203,6 +209,17 @@ export type GraphWorkbenchController<
      */
     alignSelection: (mode: GraphEditorAlignMode) => void;
     /**
+     * Adds a note (#218) as one undoable step and opens its editor: attached beside the primary
+     * selected node or group, else in the middle of the visible canvas. Does nothing read-only or
+     * when `enableAnnotations` is false.
+     */
+    addNote: () => void;
+    /**
+     * Applies one note change (#218) as one undoable step, such as a host's own note controls.
+     * Does nothing read-only or when `enableAnnotations` is false.
+     */
+    changeAnnotations: (change: GraphEditorAnnotationChange) => void;
+    /**
      * Imports `file`. Without a file (as the built-in "Import JSON" command runs it), opens the
      * browser's file picker for one JSON file first; cancelling the picker changes nothing.
      */
@@ -258,6 +275,12 @@ export type GraphWorkbenchProps<
    * host text they are found by, such as `getNodeSearchText`. On by default; `false` turns it off.
    */
   nodeFinder?: boolean | GraphCanvasNodeFinderOptions;
+  /**
+   * Canvas notes (#218). On by default: the canvas draws `document.annotations` and the "Add note"
+   * command, toolbar button and note controls edit them. `false` hides notes and disables the
+   * command; notes already in the document are kept unchanged.
+   */
+  enableAnnotations?: boolean;
   disableHistory?: boolean;
   initialSelection?: GraphEditorSelectionState | null;
   historyLimit?: number;

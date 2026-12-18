@@ -77,6 +77,30 @@ export type GraphEditorWireTie = {
   y: number;
 };
 
+/** What a note (#218) is attached to: a node or a group, by id. */
+export type GraphEditorAnnotationTarget = {
+  type: "node" | "group";
+  id: EditorEntityId;
+};
+
+/**
+ * A canvas note (#218): presentation metadata holding plain text in a box on the canvas. It is
+ * not a node, port or Edge and never changes connectivity, validation of the graph or a host's
+ * compiled meaning. `x`/`y` are the box's top-left corner and `width`/`height` its size, all in
+ * graph units. With `attachedTo`, the note follows that node or group when it moves; when the
+ * target is deleted the note stays and becomes free-standing.
+ */
+export type GraphEditorAnnotation = {
+  id: EditorEntityId;
+  text: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  attachedTo?: GraphEditorAnnotationTarget;
+  data?: Record<string, unknown>;
+};
+
 export type GraphEditorViewport = EditorViewportState;
 
 export type GraphEditorDocument<
@@ -89,6 +113,8 @@ export type GraphEditorDocument<
   groups?: Array<GraphEditorGroup>;
   /** Visual Edge bundles (#83): layout metadata that never changes connectivity. */
   wireTies?: Array<GraphEditorWireTie>;
+  /** Canvas notes (#218): presentation metadata that never changes connectivity. */
+  annotations?: Array<GraphEditorAnnotation>;
   viewport?: GraphEditorViewport;
 };
 
@@ -176,7 +202,10 @@ export type GraphEditorDocumentDiagnosticCode =
   | "invalid-wire-tie"
   | "duplicate-wire-tie-id"
   | "duplicate-wire-tie-edge"
-  | "missing-wire-tie-edge";
+  | "missing-wire-tie-edge"
+  | "invalid-annotation"
+  | "duplicate-annotation-id"
+  | "missing-annotation-target";
 
 export type GraphEditorDocumentDiagnostic = {
   code: GraphEditorDocumentDiagnosticCode;
@@ -185,6 +214,7 @@ export type GraphEditorDocumentDiagnostic = {
   nodeId?: string;
   groupId?: string;
   wireTieId?: string;
+  annotationId?: string;
   edgeId?: string;
   sourcePortId?: string;
   targetPortId?: string;

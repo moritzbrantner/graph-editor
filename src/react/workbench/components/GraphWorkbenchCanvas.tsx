@@ -11,7 +11,7 @@ import {
   type GraphEditorDocument,
   type GraphEditorEdge,
   type GraphEditorViewport,
-  followGraphEditorWireTiesToNodes,
+  followGraphEditorAttachmentsToNodes,
 } from "../../../core";
 import {
   graphEditorDefaultHotkeys,
@@ -38,6 +38,7 @@ import {
   nudgeGraphCanvasNodes,
   type GraphCanvasKeyboardDirection,
 } from "../../graph-canvas/index-core";
+import { isGraphCanvasAnnotationKeyboardEvent } from "../../graph-canvas/annotations";
 import { isGraphCanvasChromeTarget } from "../../graph-canvas/node-finder";
 import { isGraphCanvasWireTieKeyboardEvent } from "../../graph-canvas/wire-ties";
 import type {
@@ -147,19 +148,13 @@ export function GraphWorkbenchCanvas<
       TEdgeData,
       TPortType
     >["nodes"];
-    // A wire tie whose whole bundle moves together (a group or multi-node drag) moves with it.
-    const wireTies = followGraphEditorWireTiesToNodes(
-      controller.document.wireTies,
-      controller.document.edges,
-      controller.document.nodes,
-      nextNodes,
-    );
+    // A wire tie whose whole bundle moves together (a group or multi-node drag) moves with it, and
+    // a note attached to a moved node or group follows it (#218).
     controller.actions.updateDocument(
-      {
-        ...controller.document,
-        nodes: nextNodes,
-        ...(wireTies === controller.document.wireTies ? {} : { wireTies }),
-      },
+      followGraphEditorAttachmentsToNodes(
+        { ...controller.document, nodes: nextNodes },
+        controller.document.nodes,
+      ),
       options,
     );
   };
@@ -174,6 +169,8 @@ export function GraphWorkbenchCanvas<
     if (
       isEditorEditableTarget(event.target) ||
       isGraphCanvasWireTieKeyboardEvent(event) ||
+      // A focused note owns its arrows, Enter and Delete (#218).
+      isGraphCanvasAnnotationKeyboardEvent(event) ||
       // The node finder and the trace bar (#161) own their keys.
       isGraphCanvasChromeTarget(event.target) ||
       // A portaled menu (node or Edge actions) owns its keys; Delete there deletes nothing.
@@ -306,6 +303,11 @@ export function GraphWorkbenchCanvas<
         }
         wireTieMode={controller.view.wireTieMode}
         onWireTieModeChange={controller.view.setWireTieMode}
+        annotations={controller.document.annotations}
+        enableAnnotations={controller.view.annotationsEnabled}
+        onAnnotationsChange={(_annotations, change) => controller.actions.changeAnnotations(change)}
+        editingAnnotationId={controller.view.editingAnnotationId}
+        onEditingAnnotationIdChange={controller.view.setEditingAnnotationId}
         readOnly={controller.readOnly}
         selectedNodeIds={controller.selection.nodeIds}
         selectedEdgeIds={controller.selection.edgeIds}

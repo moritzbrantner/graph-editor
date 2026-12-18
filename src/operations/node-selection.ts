@@ -1,5 +1,6 @@
 import {
   addGraphEditorNode,
+  followGraphEditorAttachmentsToNodes,
   normalizeGraphEditorDocument,
   normalizeGraphEditorSelection,
   removeGraphEditorSelection,
@@ -7,7 +8,6 @@ import {
   type GraphEditorNode,
   type GraphEditorSelectionState,
 } from "../core";
-
 import type { CreateGraphEditorAddNodeOperationOptions, GraphEditorOperation } from "./types";
 
 export function createGraphEditorSelectOperation<
@@ -99,13 +99,19 @@ export function createGraphEditorMoveNodesOperation<
     id: "graph.move-nodes",
     label: "Move nodes",
     apply: (document) =>
-      normalizeGraphEditorDocument({
-        ...document,
-        nodes: document.nodes.map((node) => {
-          const position = positionsByNodeId[node.id];
-          return position ? { ...node, x: position.x, y: position.y } : node;
-        }),
-      }),
+      normalizeGraphEditorDocument(
+        // Wire ties and attached notes (#218) follow the moved nodes, as they do for a drag.
+        followGraphEditorAttachmentsToNodes(
+          {
+            ...document,
+            nodes: document.nodes.map((node) => {
+              const position = positionsByNodeId[node.id];
+              return position ? { ...node, x: position.x, y: position.y } : node;
+            }),
+          },
+          document.nodes,
+        ),
+      ),
     mergeKey: options.merge === false ? undefined : `graph.move-nodes:${nodeIds.join(",")}`,
     selectionBefore: options.selectionBefore,
     selectionAfter: options.selectionAfter,

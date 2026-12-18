@@ -25,6 +25,15 @@ import {
   type GraphEditorSelectionItem,
   type GraphEditorSelectionMode,
   type GraphEditorSelectionState,
+  applyGraphEditorAnnotationChange,
+  createGraphEditorAnnotation,
+  getGraphEditorAnnotationBounds,
+  getGraphEditorAnnotationTitle,
+  graphEditorAnnotationMinSize,
+  type GraphEditorAnnotation,
+  type GraphEditorAnnotationChange,
+  type GraphEditorAnnotationTarget,
+  type GraphEditorBounds,
   applyGraphEditorWireTieChange,
   createGraphEditorWireTieId,
   type GraphEditorWireTie,
@@ -40,6 +49,12 @@ import {
   isGraphNodeDragTarget,
   type GraphNodeConnectionTargets,
 } from "../../nodes";
+import {
+  getGraphCanvasAnnotationAttachCandidates,
+  getGraphCanvasRenderedAnnotations,
+  graphCanvasAnnotationDragThreshold,
+  isGraphCanvasAnnotationHidden,
+} from "../annotations";
 import {
   findGraphCanvasEdgeNearPoint,
   getGraphCanvasEdgeAnchorPoint,
@@ -152,6 +167,7 @@ import {
   type GraphCanvasCubic,
   type GraphCanvasWireTieRoute,
 } from "../wire-ties";
+import { GraphCanvasAnnotationLayer } from "./GraphCanvasAnnotations";
 import { GraphCanvasDependencyTraceBar } from "./GraphCanvasDependencyTraceBar";
 import {
   GraphCanvasEdgeDropHint,
@@ -182,6 +198,7 @@ import {
 
 const noGroupBounds: ReturnType<typeof getGraphEditorGroupBounds> = [];
 const noWireTies: GraphEditorWireTie[] = [];
+const noAnnotations: GraphEditorAnnotation[] = [];
 const noEdgeIds: readonly string[] = [];
 const noNodeSearchResults: GraphEditorNodeSearchResults = { results: [], total: 0, candidates: 0 };
 /** A dragged node over an Edge when the host gives no `getNodeDropOnEdge`. */
@@ -236,6 +253,11 @@ export function GraphCanvas({
   onWireTiesChange,
   wireTieMode = false,
   onWireTieModeChange,
+  annotations,
+  onAnnotationsChange,
+  enableAnnotations = true,
+  editingAnnotationId,
+  onEditingAnnotationIdChange,
   onNodesChange,
   onNodesChangeEnd,
   onEdgesChange,
@@ -360,6 +382,12 @@ export function GraphCanvas({
     null,
   );
   const wireTieStatusIdRef = React.useRef(0);
+  // The outcome of the last note edit that is not visible where focus is (#218).
+  const [annotationStatus, setAnnotationStatus] = React.useState<{
+    id: number;
+    message: string;
+  } | null>(null);
+  const annotationStatusIdRef = React.useRef(0);
   // Node or payload dragged over an Edge (#200): the host's verdict, asked once per hovered Edge.
   const edgeDropEnabled = !readOnly && Boolean(getNodeDropOnEdge || onNodeDropOnEdge);
   const edgeDropVerdictRef = React.useRef<{
@@ -603,6 +631,9 @@ export function GraphCanvas({
   }, [edgeDropEnabled, visibleEdges]);
   // Wire ties (#83): committed slot routes for every live member, and the dragged tie's preview.
   const committedWireTies = wireTies ?? noWireTies;
+  // Canvas notes (#218); `enableAnnotations={false}` draws, finds and edits none.
+  const committedAnnotations = enableAnnotations ? (annotations ?? noAnnotations) : noAnnotations;
+  const canEditAnnotations = enableAnnotations && !readOnly && Boolean(onAnnotationsChange);
   const tieRoutes = React.useMemo(
     () => getGraphCanvasWireTieRoutes(committedWireTies, visibleEdgeIds),
     [committedWireTies, visibleEdgeIds],
@@ -865,8 +896,16 @@ export function GraphCanvas({
       groups,
       getNodeSearchText,
       excludeNodeIds: collapseMembership ? hostHiddenNodeIdSet : hiddenNodeIdSet,
+      // Notes are found by their text (#218); a note on a node the host hides is not.
+      annotations:
+        committedAnnotations.length > 0
+          ? committedAnnotations.filter(
+              (annotation) => !isGraphCanvasAnnotationHidden(annotation, hostHiddenNodeIdSet),
+            )
+          : undefined,
     });
   }, [
+    committedAnnotations,
     collapseMembership,
     finderOpen,
     getNodeSearchText,
@@ -1198,6 +1237,59 @@ export function GraphCanvas({
     (edgeId): edgeId is string => Boolean(edgeId && tieRoutes.has(edgeId)),
   );
   const revealedEdge = revealedEdgeId ? tiedEdgeById.get(revealedEdgeId) : undefined;
+  // Canvas notes (#218): drawn like ties (culled to the rendered area), with the focused, edited
+  // or dragged note pinned so keyboard focus and an open editor are never unmounted.
+  const [internalEditingAnnotationId, setInternalEditingAnnotationId] = React.useState<
+    string | null
+  >(null);
+  const currentEditingAnnotationId = canEditAnnotations
+    ? editingAnnotationId !== undefined
+      ? editingAnnotationId
+      : internalEditingAnnotationId
+    : null;
+  const setEditingAnnotation = (annotationId: string | null) => {
+    if (editingAnnotationId === undefined) {
+      setInternalEditingAnnotationId(annotationId);
+    }
+    onEditingAnnotationIdChange?.(annotationId);
+  };
+  // An editor whose note is gone (deleted, or its creation undone) closes, so the same id never
+  // reopens it later.
+  const editingAnnotationMissing =
+    currentEditingAnnotationId !== null &&
+    !committedAnnotations.some((annotation) => annotation.id === currentEditingAnnotationId);
+  const setEditingAnnotationRef = React.useRef(setEditingAnnotation);
+  setEditingAnnotationRef.current = setEditingAnnotation;
+  React.useEffect(() => {
+    if (editingAnnotationMissing) {
+      setEditingAnnotationRef.current(null);
+    }
+  }, [editingAnnotationMissing]);
+  const [focusedAnnotationId, setFocusedAnnotationId] = React.useState<string | null>(null);
+  const draggedAnnotationId = useGraphCanvasInteractionSelector(
+    interaction,
+    "annotation",
+    (current) => current.getState().annotation.drag?.annotationId ?? null,
+  );
+  const annotationsIconOnly = canvasDetailLevel === "overview";
+  const renderedAnnotations = React.useMemo(
+    () =>
+      getGraphCanvasRenderedAnnotations(committedAnnotations, {
+        hiddenNodeIds: hiddenNodeIdSet,
+        queryBounds: renderPlan.queryBounds,
+        pinnedIds: [focusedAnnotationId, currentEditingAnnotationId, draggedAnnotationId],
+        iconOnly: annotationsIconOnly,
+      }),
+    [
+      annotationsIconOnly,
+      committedAnnotations,
+      currentEditingAnnotationId,
+      draggedAnnotationId,
+      focusedAnnotationId,
+      hiddenNodeIdSet,
+      renderPlan.queryBounds,
+    ],
+  );
   useIsomorphicLayoutEffect(() => {
     if (!cullingEligible) {
       return;
@@ -1668,6 +1760,120 @@ export function GraphCanvas({
     return true;
   };
 
+  /** Reports one note change (#218); returns false when notes are read-only or nothing changes. */
+  const commitAnnotationChange = (change: GraphEditorAnnotationChange) => {
+    if (!onAnnotationsChange || !canEditAnnotations) {
+      return false;
+    }
+    if (workRef.current) workRef.current.nodeScans += 1;
+    const nextAnnotations = applyGraphEditorAnnotationChange(committedAnnotations, change, {
+      nodeIds: nodeById,
+      groupIds: new Set(groups.map((group) => group.id)),
+    });
+    if (nextAnnotations === committedAnnotations) {
+      return false;
+    }
+    onAnnotationsChange(nextAnnotations, change);
+    return true;
+  };
+
+  const announceAnnotation = (message: string) => {
+    annotationStatusIdRef.current += 1;
+    setAnnotationStatus({ id: annotationStatusIdRef.current, message });
+  };
+
+  const describeAnnotationTarget = (target: GraphEditorAnnotationTarget) =>
+    target.type === "node"
+      ? nodeById.get(target.id)?.label || undefined
+      : groups.find((group) => group.id === target.id)?.label || undefined;
+
+  /** Every node and group a note can be attached to, nearest first (menu open only). */
+  const getAnnotationAttachCandidates = (annotation: GraphEditorAnnotation) =>
+    getGraphCanvasAnnotationAttachCandidates(annotation, [
+      ...nodes.flatMap((node) => {
+        const bounds = hiddenNodeIdSet.has(node.id) ? undefined : nodeBounds.get(node.id);
+        return bounds
+          ? [
+              {
+                target: { type: "node" as const, id: node.id },
+                label: node.label || node.id,
+                bounds,
+              },
+            ]
+          : [];
+      }),
+      ...groupBounds.map((group) => ({
+        target: { type: "group" as const, id: group.groupId },
+        label: groups.find((candidate) => candidate.id === group.groupId)?.label || group.groupId,
+        bounds: group.bounds,
+      })),
+    ]);
+
+  const removeAnnotation = (annotation: GraphEditorAnnotation) => {
+    if (commitAnnotationChange({ type: "remove", annotationIds: [annotation.id] })) {
+      const title = getGraphEditorAnnotationTitle(annotation, 40);
+      announceAnnotation(title ? `Deleted note “${title}”.` : "Deleted note.");
+      surfaceRef.current?.focus({ preventScroll: true });
+    }
+  };
+
+  /**
+   * Adds a note (#218) with its editor open: attached beside the primary selected node or group,
+   * else centered in the visible area. One undoable step; the text is a second one.
+   */
+  const addAnnotation = () => {
+    if (!canEditAnnotations) {
+      return;
+    }
+    const primary = currentSelection.primary;
+    const target: GraphEditorAnnotationTarget | undefined =
+      primary?.type === "node" && nodeBounds.has(primary.id) && !hiddenNodeIdSet.has(primary.id)
+        ? { type: "node", id: primary.id }
+        : primary?.type === "group" && groupBounds.some((group) => group.groupId === primary.id)
+          ? { type: "group", id: primary.id }
+          : undefined;
+    const annotation = createGraphEditorAnnotation(committedAnnotations, {
+      ...(target
+        ? {
+            target,
+            targetBounds:
+              target.type === "node"
+                ? nodeBounds.get(target.id)
+                : groupBounds.find((group) => group.groupId === target.id)?.bounds,
+          }
+        : {}),
+      visibleBounds: getVisibleGraphBounds() ?? undefined,
+    });
+    if (commitAnnotationChange({ type: "create", annotation })) {
+      setEditingAnnotation(annotation.id);
+    }
+  };
+
+  /** Ends a note move or resize: a press that moved commits one change, a tap only focuses. */
+  const finishAnnotationDrag = () => {
+    const drag = interaction.endAnnotationDrag();
+    if (!drag || !drag.moved) {
+      return;
+    }
+    if (drag.mode === "move") {
+      if (drag.rect.x !== drag.origin.x || drag.rect.y !== drag.origin.y) {
+        commitAnnotationChange({
+          type: "move",
+          annotationId: drag.annotationId,
+          x: drag.rect.x,
+          y: drag.rect.y,
+        });
+      }
+    } else if (drag.rect.width !== drag.origin.width || drag.rect.height !== drag.origin.height) {
+      commitAnnotationChange({
+        type: "resize",
+        annotationId: drag.annotationId,
+        width: drag.rect.width,
+        height: drag.rect.height,
+      });
+    }
+  };
+
   const announceWireTie = (message: string) => {
     wireTieStatusIdRef.current += 1;
     setWireTieStatus({ id: wireTieStatusIdRef.current, message });
@@ -1780,8 +1986,22 @@ export function GraphCanvas({
     handOffGraphCanvasGestureCapture(gestureCaptureRef, event, surfaceRef.current);
     // Event-time reads: surface gestures and connection drags are not rendered by this component,
     // so their latest state comes from the controller rather than from the last render.
-    const { surfaceGesture, connection, nodeDrag: dragState, wireTie } = interaction.getState();
+    const {
+      surfaceGesture,
+      connection,
+      nodeDrag: dragState,
+      wireTie,
+      annotation,
+    } = interaction.getState();
     const eventZoom = interaction.getViewport().zoom;
+
+    if (annotation.drag) {
+      interaction.updateAnnotationDrag(getWorkflowPointer(event), eventZoom, {
+        threshold: graphCanvasAnnotationDragThreshold,
+        minSize: graphEditorAnnotationMinSize,
+      });
+      return;
+    }
 
     if (wireTie.stroke) {
       interaction.updateWireTieStroke(
@@ -2142,12 +2362,13 @@ export function GraphCanvas({
     // A taken Edge drop commits the dragged positions with its own edit.
     finishNodeDrag(true, !completeNodeEdgeDrop(event));
     finishWireTieDrag();
+    finishAnnotationDrag();
     finishSurfaceGesture(event);
   };
 
   /**
    * Ends every gesture without a release (#178): a cancelled pointer, a lost capture, or a mouse
-   * leaving the surface where pointer events never arrive. A node or tie drag keeps its last
+   * leaving the surface where pointer events never arrive. A node, tie or note drag keeps its last
    * position, a marquee selects nothing, a tie stroke is discarded, and a connection or rewire
    * drag is dropped, its preview included, without connecting or detaching anything.
    */
@@ -2159,6 +2380,7 @@ export function GraphCanvas({
     }
     finishNodeDrag();
     finishWireTieDrag();
+    finishAnnotationDrag();
     finishSurfaceGesture();
   };
 
@@ -2664,7 +2886,8 @@ export function GraphCanvas({
 
   /**
    * Fits what the canvas draws: the visible nodes, group frames (a collapsed group by its card,
-   * #162) and wire ties, centered in the visible surface within `minZoom` and `maxZoom` (#206).
+   * #162), wire ties and notes, centered in the visible surface within `minZoom` and `maxZoom`
+   * (#206).
    */
   const fitView = () => {
     const area = getVisibleSurfaceArea();
@@ -2681,6 +2904,12 @@ export function GraphCanvas({
             ).length;
             return memberCount > 0 ? [getGraphCanvasWireTieBounds(tie, memberCount)] : [];
           }),
+          // Notes (#218) by their full box, so fitting never crops one at the next detail level.
+          ...committedAnnotations.flatMap((annotation) =>
+            isGraphCanvasAnnotationHidden(annotation, hiddenNodeIdSet)
+              ? []
+              : [getGraphEditorAnnotationBounds(annotation)],
+          ),
         ])
       : null;
     if (!area || !bounds) {
@@ -2692,14 +2921,28 @@ export function GraphCanvas({
     );
   };
 
-  const viewportControl = React.useRef({ zoomTo: commitZoom, fitView });
+  const getVisibleGraphBounds = () => {
+    const area = getVisibleSurfaceArea();
+    return area
+      ? getGraphCanvasVisibleGraphBounds({
+          width: area.width,
+          height: area.height,
+          scrollLeft: area.scrollLeft ?? 0,
+          scrollTop: area.scrollTop ?? 0,
+          viewport: interaction.getViewport(),
+        })
+      : null;
+  };
+  const viewportControl = React.useRef({ zoomTo: commitZoom, fitView, getVisibleGraphBounds });
   viewportControl.current.zoomTo = commitZoom;
   viewportControl.current.fitView = fitView;
+  viewportControl.current.getVisibleGraphBounds = getVisibleGraphBounds;
   React.useImperativeHandle(
     viewportControlRef,
     (): GraphCanvasViewportControl => ({
       zoomTo: (nextZoom) => viewportControl.current.zoomTo(nextZoom),
       fitView: () => viewportControl.current.fitView(),
+      getVisibleBounds: () => viewportControl.current.getVisibleGraphBounds(),
     }),
     [],
   );
@@ -2755,9 +2998,32 @@ export function GraphCanvas({
    */
   const bringFoundNodeIntoView = (nodeId: string) => {
     const bounds = getFoundNodeCard(nodeId)?.bounds ?? nodeBounds.get(nodeId);
-    if (!bounds) {
+    if (bounds) {
+      bringFoundBoundsIntoView(bounds);
+    }
+  };
+
+  /**
+   * Focuses a found note (#218): brings its box into view and moves DOM focus to it once it has
+   * rendered (it is pinned while focused). A note on a node inside a collapsed group reveals that
+   * node instead, and the note returns with it. The document and the selection never change.
+   */
+  const focusFoundAnnotation = (annotationId: string) => {
+    const annotation = committedAnnotations.find((candidate) => candidate.id === annotationId);
+    if (!annotation) {
       return;
     }
+    const target = annotation.attachedTo;
+    if (target?.type === "node" && hiddenNodeIdSet.has(target.id)) {
+      focusFoundNode(target.id);
+      return;
+    }
+    bringFoundBoundsIntoView(getGraphEditorAnnotationBounds(annotation));
+    setFocusedAnnotationId(annotation.id);
+    setPendingAnnotationFocus(annotation.id);
+  };
+
+  const bringFoundBoundsIntoView = (bounds: GraphEditorBounds) => {
     const area = getVisibleSurfaceArea();
     if (area) {
       const viewport = interaction.getViewport();
@@ -2818,8 +3084,29 @@ export function GraphCanvas({
 
   const chooseFoundNode = (result: GraphEditorNodeSearchResult) => {
     setFinderOpen(false);
+    if (result.kind === "annotation") {
+      focusFoundAnnotation(result.nodeId);
+      return;
+    }
     focusFoundNode(result.nodeId);
   };
+
+  // A found note receives DOM focus once it has rendered (#218).
+  const [pendingAnnotationFocus, setPendingAnnotationFocus] = React.useState<string | null>(null);
+  React.useEffect(() => {
+    if (!pendingAnnotationFocus) {
+      return;
+    }
+    setPendingAnnotationFocus(null);
+    [
+      ...(viewportRef.current?.querySelectorAll<HTMLElement>(
+        "[data-slot='workflow-builder-annotation']",
+      ) ?? []),
+    ]
+      .find((element) => element.dataset.annotationId === pendingAnnotationFocus)
+      ?.querySelector<HTMLElement>("[data-slot='workflow-builder-annotation-body']")
+      ?.focus({ preventScroll: true });
+  }, [pendingAnnotationFocus]);
 
   const closeFinder = (returnFocusTo: Element | null) => {
     setFinderOpen(false);
@@ -3135,6 +3422,7 @@ export function GraphCanvas({
           dependencyTraceDirection={traceActive ? traceDirection : null}
           onTraceDependencies={traceSelectedNodes}
           canTraceDependencies={currentSelectedNodeIds.length > 0}
+          onAddAnnotation={canEditAnnotations ? addAnnotation : undefined}
         />
       ) : null}
       <div
@@ -3226,6 +3514,19 @@ export function GraphCanvas({
             className="sr-only"
           >
             {wireTieStatus ? <span key={wireTieStatus.id}>{wireTieStatus.message}</span> : null}
+          </div>
+        ) : null}
+        {canEditAnnotations ? (
+          <div
+            data-slot="workflow-builder-annotation-status"
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+            className="sr-only"
+          >
+            {annotationStatus ? (
+              <span key={annotationStatus.id}>{annotationStatus.message}</span>
+            ) : null}
           </div>
         ) : null}
         {edgeDropEnabled ? <GraphCanvasEdgeDropStatus controller={interaction} /> : null}
@@ -3632,6 +3933,49 @@ export function GraphCanvas({
               />
             );
           })}
+          {renderedAnnotations.length > 0 ? (
+            <GraphCanvasAnnotationLayer
+              controller={interaction}
+              annotations={renderedAnnotations}
+              editable={canEditAnnotations}
+              iconOnly={annotationsIconOnly}
+              editingId={currentEditingAnnotationId}
+              zIndex={nodeLayerIndex.size + 1}
+              isDimmed={
+                traceResult
+                  ? (annotation) =>
+                      annotation.attachedTo?.type !== "node" ||
+                      !traceResult.nodes.has(annotation.attachedTo.id)
+                  : undefined
+              }
+              describeTarget={describeAnnotationTarget}
+              getAttachCandidates={getAnnotationAttachCandidates}
+              onEditingChange={setEditingAnnotation}
+              onFocusChange={setFocusedAnnotationId}
+              onPointerDown={(annotation, mode, event) => {
+                interaction.beginAnnotationDrag(annotation.id, mode, getWorkflowPointer(event), {
+                  x: annotation.x,
+                  y: annotation.y,
+                  width: annotation.width,
+                  height: annotation.height,
+                });
+                captureGraphCanvasGesturePointer(gestureCaptureRef, event, surfaceRef.current);
+              }}
+              onChange={(change) => {
+                const committed = commitAnnotationChange(change);
+                if (committed && change.type === "attach") {
+                  const label = change.target ? describeAnnotationTarget(change.target) : undefined;
+                  announceAnnotation(
+                    change.target
+                      ? `Note attached to ${label ?? change.target.id}.`
+                      : "Note detached.",
+                  );
+                }
+                return committed;
+              }}
+              onRemove={removeAnnotation}
+            />
+          ) : null}
           {revealedEdge ? (
             <GraphCanvasWireTieReveal
               edge={revealedEdge}

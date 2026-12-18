@@ -15,7 +15,8 @@ export type WorkflowExampleId =
   | "pinned-group-layout"
   | "wire-tie-bundle"
   | "collapsible-groups"
-  | "align-distribute";
+  | "align-distribute"
+  | "canvas-notes";
 
 export type WorkflowPortType =
   | "event"

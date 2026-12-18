@@ -19,10 +19,16 @@ export type GraphCanvasViewportControl = {
    */
   zoomTo: (zoom: number) => void;
   /**
-   * Fits the visible graph (nodes, group frames or collapsed group cards, and wire ties) into the
-   * visible surface with padding, within `minZoom` and `maxZoom`, as the canvas toolbar's Fit view.
+   * Fits the visible graph (nodes, group frames or collapsed group cards, wire ties and notes)
+   * into the visible surface with padding, within `minZoom` and `maxZoom`, as the canvas
+   * toolbar's Fit view.
    */
   fitView: () => void;
+  /**
+   * The graph area the surface currently shows, in graph coordinates, or null before it has a
+   * size. A host places new content in view with it, such as a new note (#218).
+   */
+  getVisibleBounds?: () => GraphEditorBounds | null;
 };
 
 /** The visible part of the canvas surface, in surface pixels (the scroll offset included). */

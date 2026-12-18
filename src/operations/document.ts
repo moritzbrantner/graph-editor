@@ -5,7 +5,7 @@ import {
   type GraphEditorDocument,
   type GraphEditorSelectionState,
   type GraphEditorViewport,
-  followGraphEditorWireTiesToNodes,
+  followGraphEditorAttachmentsToNodes,
 } from "../core";
 import {
   layoutGraphEditorDocument,
@@ -13,7 +13,6 @@ import {
   type GraphEditorLayoutResult,
 } from "../layout";
 import { applyGraphEditorDocumentPatch, type GraphEditorDocumentPatch } from "../patches";
-
 import type { GraphEditorOperation } from "./types";
 
 export function createGraphEditorCreateGroupOperation<
@@ -92,16 +91,9 @@ export function createGraphEditorLayoutOperation<
     label: "Auto layout",
     apply: (document) => {
       layoutResult = layoutGraphEditorDocument(document, options);
-      const laidOut = layoutResult.document;
-      // Wire ties keep their place relative to the bundle they gather (#83).
-      const wireTies = followGraphEditorWireTiesToNodes(
-        laidOut.wireTies,
-        laidOut.edges,
-        document.nodes,
-        laidOut.nodes,
-        "average",
-      );
-      return wireTies === laidOut.wireTies ? laidOut : { ...laidOut, wireTies };
+      // Wire ties keep their place relative to the bundle they gather (#83), and attached notes
+      // relative to their node or group (#218).
+      return followGraphEditorAttachmentsToNodes(layoutResult.document, document.nodes, "average");
     },
     metadata: {
       graphEditor: {

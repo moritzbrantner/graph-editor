@@ -34,6 +34,9 @@ const modules = [
       "createGraphEditorCollapseGroupsOperation",
       "alignGraphEditorItems",
       "graphEditorAlignModes",
+      "applyGraphEditorAnnotationChange",
+      "createGraphEditorAnnotationOperation",
+      "getGraphCanvasRenderedAnnotations",
     ],
   },
   {
@@ -58,6 +61,10 @@ const modules = [
       "getGraphEditorGroupCollapseProjection",
       "setGraphEditorGroupsCollapsed",
       "foldGraphEditorSelectionIntoCollapsedGroups",
+      "applyGraphEditorAnnotationChange",
+      "normalizeGraphEditorAnnotations",
+      "createGraphEditorAnnotation",
+      "followGraphEditorAttachmentsToNodes",
     ],
   },
   {
@@ -83,6 +90,9 @@ const modules = [
       "getGraphCanvasWireTieRoutes",
       "planGraphCanvasWireTieFromStroke",
       "isGraphCanvasWireTieKeyboardEvent",
+      "isGraphCanvasAnnotationKeyboardEvent",
+      "getGraphCanvasRenderedAnnotations",
+      "graphCanvasOverlayAttribute",
     ],
   },
   {
@@ -108,6 +118,7 @@ const modules = [
       "createGraphEditorWireTieOperation",
       "createGraphEditorCollapseGroupsOperation",
       "createGraphEditorAlignOperation",
+      "createGraphEditorAnnotationOperation",
     ],
   },
   {

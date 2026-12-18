@@ -1,4 +1,5 @@
 export * from "./core/adapter";
+export * from "./core/annotations";
 export * from "./core/bounds";
 export * from "./core/clipboard";
 export * from "./core/clipboard-types";

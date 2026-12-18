@@ -53,6 +53,7 @@ function recordNotifications(
     pins: 0,
     wireTie: 0,
     edgeDrop: 0,
+    annotation: 0,
   };
   for (const domain of Object.keys(counts) as GraphCanvasInteractionDomain[]) {
     controller.subscribe(domain, () => {
@@ -97,6 +98,7 @@ describe("GraphCanvas interaction controller", () => {
       pins: 0,
       wireTie: 0,
       edgeDrop: 0,
+      annotation: 0,
     });
   });
 

@@ -1,6 +1,7 @@
 import type { EditorOperation } from "@moenarch/editor-core/operations";
 
 import type {
+  GraphEditorAnnotationChange,
   GraphEditorConnectionInput,
   GraphEditorConnectionValidationOptions,
   GraphEditorConnectionValidity,
@@ -34,7 +35,8 @@ export type GraphEditorOperationId =
   | "graph.update-viewport"
   | "graph.replace-document"
   | "graph.patch"
-  | "graph.wire-tie";
+  | "graph.wire-tie"
+  | "graph.annotation";
 
 export type GraphEditorOperation<
   TNodeData = Record<string, unknown>,
@@ -55,6 +57,7 @@ export type GraphEditorOperation<
       layoutResult?: GraphEditorLayoutResult<TNodeData, TEdgeData, TPortType>;
       patch?: GraphEditorDocumentPatch;
       wireTieChange?: GraphEditorWireTieChange;
+      annotationChange?: GraphEditorAnnotationChange;
       collapseGroups?: { groupIds: string[]; collapsed: boolean };
       align?: GraphEditorAlignOperationPayload;
     };

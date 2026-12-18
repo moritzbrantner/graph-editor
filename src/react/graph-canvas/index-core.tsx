@@ -25,6 +25,8 @@ import {
   type GraphEditorSelectionMode,
   type GraphEditorSelectionState,
   type GraphEditorSpatialIndex,
+  type GraphEditorAnnotation,
+  type GraphEditorAnnotationChange,
   type GraphEditorWireTie,
   type GraphEditorWireTieChange,
 } from "../../core";
@@ -283,6 +285,30 @@ type GraphCanvasProps = Omit<React.ComponentProps<"div">, "onChange"> & {
   wireTieMode?: boolean;
   /** Called with false when a stroke completes or is cancelled, so a host toggle resets. */
   onWireTieModeChange?: (enabled: boolean) => void;
+  /**
+   * Canvas notes (#218): plain-text boxes in graph coordinates, optionally attached to a node or
+   * group. They are presentation metadata only. A note attached to a hidden node is not drawn;
+   * below the `labels` detail level a note shrinks to an icon.
+   */
+  annotations?: GraphEditorAnnotation[];
+  /**
+   * Receives the next notes and the one change behind them when the user adds, edits, moves,
+   * resizes, attaches, detaches or deletes a note; each completed gesture is one change. Without
+   * it notes render read-only.
+   */
+  onAnnotationsChange?: (
+    annotations: GraphEditorAnnotation[],
+    change: GraphEditorAnnotationChange,
+  ) => void;
+  /** Default true. When false the canvas draws no notes and offers no note controls. */
+  enableAnnotations?: boolean;
+  /**
+   * The note whose text editor is open (controlled), or null. Without it the canvas keeps this
+   * state itself; a host that creates a note sets it to open the new note's editor.
+   */
+  editingAnnotationId?: string | null;
+  /** Called when a note's editor opens (its id) or closes (null). */
+  onEditingAnnotationIdChange?: (annotationId: string | null) => void;
   onNodesChange?: (nodes: GraphCanvasNodeData[]) => void;
   onNodesChangeEnd?: (nodes: GraphCanvasNodeData[]) => void;
   onEdgesChange?: (edges: GraphCanvasEdge[]) => void;
@@ -596,6 +622,11 @@ export type GraphCanvasToolbarProps = React.ComponentProps<"div"> & {
   onTraceDependencies?: (direction: GraphEditorDependencyDirection | null) => void;
   /** Whether nodes are selected to trace from; the trace buttons are disabled otherwise. */
   canTraceDependencies?: boolean;
+  /**
+   * Adds a note (#218): attached beside the selected node or group, else in the middle of the
+   * view, with its editor open. Without it the toolbar shows no Add note button.
+   */
+  onAddAnnotation?: () => void;
 };
 
 export type GraphCanvasMiniMapProps = React.ComponentProps<"div"> & {
@@ -1464,6 +1495,7 @@ function isGraphCanvasInteractiveTarget(target: EventTarget) {
           "[data-slot='workflow-node-menu-trigger']",
           "[data-slot='workflow-builder-wire-tie']",
           "[data-slot='workflow-builder-wire-tie-remove']",
+          "[data-slot='workflow-builder-annotation']",
         ].join(", "),
       ),
     )
@@ -1477,7 +1509,8 @@ function isGraphCanvasInteractiveTarget(target: EventTarget) {
  * inside it (a port bundle list). Input there is the overlay's: a press starts no pan, marquee or
  * drag, takes no capture, selects nothing and is no empty-canvas click, and keys there are no
  * canvas shortcuts. Any overlay that portals or uses the `popover` attribute is covered without
- * marking it.
+ * marking it. An editor drawn in place on the canvas, such as a note's text editor (#218), marks
+ * itself with `graphCanvasOverlayAttribute`.
  */
 function isGraphCanvasOverlayTarget(target: EventTarget | null, container: Node | null) {
   if (!(target instanceof Node)) {
@@ -1487,8 +1520,14 @@ function isGraphCanvasOverlayTarget(target: EventTarget | null, container: Node 
     return true;
   }
   const element = target instanceof Element ? target : target.parentElement;
-  return Boolean(element?.closest("[popover]"));
+  return Boolean(element?.closest(`[popover], [${graphCanvasOverlayAttribute}]`));
 }
+
+/**
+ * Marks an in-place overlay inside the canvas (#218), such as a note's text editor: input there
+ * follows the overlay rule of `isGraphCanvasOverlayTarget`.
+ */
+const graphCanvasOverlayAttribute = "data-graph-canvas-overlay";
 
 function getWorkflowPointer(event: React.PointerEvent<Element> | React.MouseEvent<Element>) {
   const nativeEvent = event.nativeEvent as (PointerEvent | MouseEvent) & {
@@ -1614,6 +1653,7 @@ export {
   isGraphCanvasEditableTarget,
   isGraphCanvasInteractiveTarget,
   isGraphCanvasOverlayTarget,
+  graphCanvasOverlayAttribute,
   getWorkflowPointer,
   getWorkflowPointDistance,
   getGraphCanvasPointerPoint,

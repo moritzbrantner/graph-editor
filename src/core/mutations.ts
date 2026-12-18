@@ -1,3 +1,10 @@
+import {
+  applyGraphEditorAnnotationChange,
+  detachGraphEditorAnnotationsFromMissingTargets,
+  followGraphEditorAttachmentsToNodes,
+  getGraphEditorAnnotationTargetIds,
+  type GraphEditorAnnotationChange,
+} from "./annotations";
 import { normalizeGraphEditorDocument } from "./document";
 import { normalizeGraphEditorSelection } from "./selection";
 import type {
@@ -13,7 +20,6 @@ import type {
 import { cloneGraphEditorNode, createUniqueId, orderedUnique } from "./utils";
 import {
   applyGraphEditorWireTieChange,
-  followGraphEditorWireTiesToNodes,
   normalizeGraphEditorWireTies,
   type GraphEditorWireTieChange,
 } from "./wire-ties";
@@ -57,16 +63,32 @@ export function removeGraphEditorNode<
   const edges = document.edges.filter(
     (edge) => edge.sourceNodeId !== nodeId && edge.targetNodeId !== nodeId,
   );
-  return normalizeGraphEditorDocument({
-    ...document,
-    nodes: document.nodes.filter((node) => node.id !== nodeId),
-    edges,
-    wireTies: pruneGraphEditorWireTies(document.wireTies, edges),
-    groups: (document.groups ?? []).flatMap((group) => {
-      const nodeIds = group.nodeIds.filter((id) => id !== nodeId);
-      return nodeIds.length > 0 ? [{ ...group, nodeIds }] : [];
+  return normalizeGraphEditorDocument(
+    withDetachedAnnotations({
+      ...document,
+      nodes: document.nodes.filter((node) => node.id !== nodeId),
+      edges,
+      wireTies: pruneGraphEditorWireTies(document.wireTies, edges),
+      groups: (document.groups ?? []).flatMap((group) => {
+        const nodeIds = group.nodeIds.filter((id) => id !== nodeId);
+        return nodeIds.length > 0 ? [{ ...group, nodeIds }] : [];
+      }),
     }),
-  });
+  );
+}
+
+/**
+ * Notes attached to a node or group that is gone stay where they are, free-standing (#218), so a
+ * removal never deletes a note's text and never leaves a dangling attachment.
+ */
+function withDetachedAnnotations<TDocument extends GraphEditorDocument<any, any, any>>(
+  document: TDocument,
+): TDocument {
+  const annotations = detachGraphEditorAnnotationsFromMissingTargets(
+    document.annotations,
+    getGraphEditorAnnotationTargetIds(document),
+  );
+  return annotations === document.annotations ? document : { ...document, annotations };
 }
 
 export function moveGraphEditorNode<
@@ -153,6 +175,29 @@ export function changeGraphEditorWireTies<
     return document;
   }
   return normalizeGraphEditorDocument({ ...document, wireTies });
+}
+
+/** Applies one note change (create, edit, move, resize, attach, remove) to a document (#218). */
+export function changeGraphEditorAnnotations<
+  TNodeData = Record<string, unknown>,
+  TEdgeData = Record<string, unknown>,
+  TPortType = unknown,
+>(
+  document: GraphEditorDocument<TNodeData, TEdgeData, TPortType>,
+  change: GraphEditorAnnotationChange,
+) {
+  const annotations = applyGraphEditorAnnotationChange(
+    document.annotations,
+    change,
+    getGraphEditorAnnotationTargetIds(document),
+  );
+  if (
+    annotations === document.annotations ||
+    (annotations.length === 0 && !document.annotations?.length)
+  ) {
+    return document;
+  }
+  return normalizeGraphEditorDocument({ ...document, annotations });
 }
 
 export function duplicateGraphEditorNode<
@@ -247,17 +292,11 @@ export function moveGraphEditorGroup<
   const nodes = document.nodes.map((node) =>
     nodeIds.has(node.id) ? { ...node, x: node.x + delta.x, y: node.y + delta.y } : node,
   );
-  return normalizeGraphEditorDocument({
-    ...document,
-    nodes,
-    // A tie whose members all start and end inside the group moves with it.
-    wireTies: followGraphEditorWireTiesToNodes(
-      document.wireTies,
-      document.edges,
-      document.nodes,
-      nodes,
-    ),
-  });
+  // A tie whose members all start and end inside the group moves with it, and so do notes
+  // attached to the group or to its members (#218).
+  return normalizeGraphEditorDocument(
+    followGraphEditorAttachmentsToNodes({ ...document, nodes }, document.nodes),
+  );
 }
 
 export function ungroupGraphEditorGroup<
@@ -265,10 +304,12 @@ export function ungroupGraphEditorGroup<
   TEdgeData = Record<string, unknown>,
   TPortType = unknown,
 >(document: GraphEditorDocument<TNodeData, TEdgeData, TPortType>, groupId: string) {
-  return normalizeGraphEditorDocument({
-    ...document,
-    groups: (document.groups ?? []).filter((group) => group.id !== groupId),
-  });
+  return normalizeGraphEditorDocument(
+    withDetachedAnnotations({
+      ...document,
+      groups: (document.groups ?? []).filter((group) => group.id !== groupId),
+    }),
+  );
 }
 
 export function removeGraphEditorSelection<
@@ -287,16 +328,18 @@ export function removeGraphEditorSelection<
     (edge) =>
       !edgeIds.has(edge.id) && !nodeIds.has(edge.sourceNodeId) && !nodeIds.has(edge.targetNodeId),
   );
-  return normalizeGraphEditorDocument({
-    ...document,
-    nodes: document.nodes.filter((node) => !nodeIds.has(node.id)),
-    edges,
-    wireTies: pruneGraphEditorWireTies(document.wireTies, edges),
-    groups: (document.groups ?? [])
-      .filter((group) => !groupIds.has(group.id))
-      .flatMap((group) => {
-        const selectedNodeIds = group.nodeIds.filter((id) => !nodeIds.has(id));
-        return selectedNodeIds.length > 0 ? [{ ...group, nodeIds: selectedNodeIds }] : [];
-      }),
-  });
+  return normalizeGraphEditorDocument(
+    withDetachedAnnotations({
+      ...document,
+      nodes: document.nodes.filter((node) => !nodeIds.has(node.id)),
+      edges,
+      wireTies: pruneGraphEditorWireTies(document.wireTies, edges),
+      groups: (document.groups ?? [])
+        .filter((group) => !groupIds.has(group.id))
+        .flatMap((group) => {
+          const selectedNodeIds = group.nodeIds.filter((id) => !nodeIds.has(id));
+          return selectedNodeIds.length > 0 ? [{ ...group, nodeIds: selectedNodeIds }] : [];
+        }),
+    }),
+  );
 }

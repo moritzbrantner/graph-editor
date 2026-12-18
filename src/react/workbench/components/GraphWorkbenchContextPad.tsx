@@ -8,6 +8,7 @@ import {
   GroupIcon,
   PlusIcon,
   Rows3Icon,
+  StickyNoteIcon,
   Trash2Icon,
 } from "lucide-react";
 import * as React from "react";
@@ -136,6 +137,12 @@ export function GraphWorkbenchContextPad<
       <GraphWorkbenchCommandButton controller={controller} commandId="group-selection">
         <GroupIcon />
       </GraphWorkbenchCommandButton>
+      {controller.view.annotationsEnabled ? (
+        // A note added from the pad is attached to this node (#218).
+        <GraphWorkbenchCommandButton controller={controller} commandId="add-note">
+          <StickyNoteIcon />
+        </GraphWorkbenchCommandButton>
+      ) : null}
       <GraphWorkbenchCommandButton controller={controller} commandId="trace-upstream">
         <ArrowLeftFromLineIcon />
       </GraphWorkbenchCommandButton>

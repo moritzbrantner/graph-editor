@@ -70,6 +70,7 @@ export const graphEditorHotkeyDefinitions: readonly GraphEditorHotkeyDefinition[
   { id: "trace-downstream", label: "Trace downstream", group: "Navigation" },
   { id: "collapse-groups", label: "Collapse group", group: "Commands" },
   { id: "expand-groups", label: "Expand group", group: "Commands" },
+  { id: "add-note", label: "Add note", group: "Commands" },
   ...graphEditorAlignModes.map((id) => ({
     id,
     label: graphEditorAlignModeLabels[id],
