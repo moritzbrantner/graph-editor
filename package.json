@@ -95,12 +95,16 @@
     "lint": "oxlint --format=github",
     "prepack": "bun run build",
     "prepare": "bun ./scripts/prepare-git-install.ts",
+    "dist:git": "bun run build && bun run pack:packages && bun ./scripts/publish-git-dist.ts",
+    "pack:packages": "bun ./scripts/pack-packages.ts",
+    "verify:git-dist": "bun ./scripts/verify-git-dist-install.ts",
     "verify:git-install": "bun ./scripts/verify-git-install.ts",
     "check-types": "tsc --noEmit",
     "check-types:tests": "tsc --noEmit -p tsconfig.test.json",
     "pack:check": "bun pm pack --dry-run",
     "smoke:package": "bun scripts/smoke-package-exports.ts",
     "test": "vitest run",
+    "test:scripts": "bun test ./scripts",
     "test:coverage": "node node_modules/vitest/vitest.mjs run --coverage",
     "test:e2e": "playwright test",
     "bench": "vitest bench --passWithNoTests --run",
@@ -109,7 +113,7 @@
     "check:package": "node scripts/check-package-metadata.mjs",
     "check:pages": "node scripts/check-pages-build.mjs",
     "verify:pages": "bun run build:pages && bun run check:pages",
-    "verify:checks": "bun run format:check && bun run lint && bun run check:conventions && bun run check:package && bun run check:editor-core && bun run check-types && bun run check-types:tests && bun run test && bun run build && bun run smoke:package && bun run pack:check",
+    "verify:checks": "bun run format:check && bun run lint && bun run check:conventions && bun run check:package && bun run check:editor-core && bun run check-types && bun run check-types:tests && bun run test && bun run test:scripts && bun run build && bun run smoke:package && bun run pack:check",
     "verify:source": "bun run source:prepare && bun run source:smoke && bun run format:check && bun run lint && bun run check:conventions && bun run check:package && bun run check:editor-core && bun run check-types && bun run check-types:tests && bun run test && bun run build && bun run smoke:package",
     "verify:pinned": "bun run source:restore && bun run verify:checks",
     "verify": "bun run verify:pinned",
@@ -117,8 +121,8 @@
   },
   "dependencies": {
     "@dagrejs/dagre": "^3.0.0",
-    "@moenarch/editor-core": "git+https://github.com/moritzbrantner/editor-core.git#905ac18acf5d23421d56b4a041f8b94b9fc13d9a",
-    "@moritzbrantner/ui": "git+https://github.com/moritzbrantner/ui.git#ba5b5b81e997fa7e43250c27291a62ff0fd31211",
+    "@moenarch/editor-core": "github:moritzbrantner/editor-core#d2c68a2366d1d98b417dbc17ce6f58c9317ef8d0",
+    "@moritzbrantner/ui": "github:moritzbrantner/ui#5647bf64a4b113ab78090ba92ef6f0b0b7b0d5ec",
     "lucide-react": "^1.21.0"
   },
   "devDependencies": {
@@ -150,12 +154,5 @@
   "peerDependencies": {
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
-  },
-  "overrides": {
-    "@moritzbrantner/ui": "git+https://github.com/moritzbrantner/ui.git#ba5b5b81e997fa7e43250c27291a62ff0fd31211"
-  },
-  "trustedDependencies": [
-    "@moenarch/editor-core",
-    "@moritzbrantner/ui"
-  ]
+  }
 }
