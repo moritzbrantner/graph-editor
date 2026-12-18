@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 
+import { EditorJsonParseError } from "@moenarch/editor-core/serialization";
 import { readGraphEditorOperationLog } from "@moritzbrantner/graph-editor";
 
 const operationLogEnvelope = (type: string, payload: Record<string, unknown>) => ({
@@ -78,6 +79,93 @@ describe("graph operation payload hardening", () => {
     ],
   ])("rejects malformed %s payloads before replay", (type, payload, message) => {
     expect(() => readGraphEditorOperationLog(operationLogEnvelope(type, payload))).toThrow(message);
+  });
+
+  test.each([
+    [
+      "blank operation id",
+      { ...operationLogEnvelope("graph.remove-edge", { edgeId: "edge" }).operations[0], id: " " },
+      { path: "operations.0.id", message: "Operation id is required." },
+    ],
+    [
+      "mismatched payload type",
+      { ...operationLogEnvelope("graph.remove-edge", {}).operations[0], type: "graph.add-edge" },
+      {
+        path: "operations.0.payload.type",
+        message: "Operation payload type must match operation type.",
+      },
+    ],
+    [
+      "unlabelled port",
+      operationLogEnvelope("graph.add-node", {
+        node: { id: "n", label: "N", x: 0, y: 0, inputs: [{ id: "a", label: "A" }, { id: "b" }] },
+      }).operations[0],
+      { path: "operations.0.payload.node.inputs.1.label", message: "Port label must be a string." },
+    ],
+    [
+      "duplicate trimmed port id",
+      operationLogEnvelope("graph.update-node", {
+        nodeId: "n",
+        patch: {
+          outputs: [
+            { id: "out", label: "A" },
+            { id: " out ", label: "B" },
+          ],
+        },
+      }).operations[0],
+      { path: "operations.0.payload.patch.outputs.1.id", message: "Duplicate port id: out." },
+    ],
+    [
+      "whitespace-only group id",
+      operationLogEnvelope("graph.ungroup", { groupIds: ["group", "  "] }).operations[0],
+      {
+        path: "operations.0.payload.groupIds",
+        message: "Group ids must be an array of non-empty strings.",
+      },
+    ],
+    [
+      "non-boolean collapse state",
+      operationLogEnvelope("graph.collapse-groups", { groupIds: ["group"], collapsed: "yes" })
+        .operations[0],
+      {
+        path: "operations.0.payload.collapsed",
+        message: "Group collapse state must be a boolean.",
+      },
+    ],
+    [
+      "non-finite position",
+      operationLogEnvelope("graph.move-nodes", {
+        positionsByNodeId: { node: { x: 0, y: "1" } },
+      }).operations[0],
+      {
+        path: "operations.0.payload.positionsByNodeId.node.y",
+        message: "Node position y must be a finite number.",
+      },
+    ],
+    [
+      "unsupported patch operation",
+      operationLogEnvelope("graph.patch", { patch: [{ op: "move", path: [] }] }).operations[0],
+      { path: "operations.0.payload.patch.0.op", message: "Patch operation type is unsupported." },
+    ],
+    [
+      "non-finite wire tie coordinate",
+      operationLogEnvelope("graph.wire-tie", {
+        change: { type: "create", tie: { id: "tie", edgeIds: ["edge"], x: 0, y: Number.NaN } },
+      }).operations[0],
+      { path: "operations.0.payload.change.tie.y", message: "Wire tie y must be a finite number." },
+    ],
+  ])("reports the %s issue at its exact path", (_case, operation, issue) => {
+    let caught: unknown;
+    try {
+      readGraphEditorOperationLog({
+        ...operationLogEnvelope("graph.remove-edge", {}),
+        operations: [operation],
+      });
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(EditorJsonParseError);
+    expect((caught as EditorJsonParseError).issues).toEqual([issue]);
   });
 
   test("keeps semantic cycle policy outside serialized payload shape validation", () => {
