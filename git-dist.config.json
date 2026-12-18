@@ -1,0 +1,5 @@
+{
+  "repository": "moritzbrantner/graph-editor",
+  "packages": ["."],
+  "skipImport": []
+}
