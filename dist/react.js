@@ -30,6 +30,7 @@ import {
   diffGraphCanvasWorkCounters,
   filterGraphWorkbenchPaletteTemplates,
   findGraphCanvasEdgeNearPoint,
+  getGraphCanvasBoundsUnion,
   getGraphCanvasConnectionTargets,
   getGraphCanvasConnectionValidity,
   getGraphCanvasCubicsDistance,
@@ -95,7 +96,7 @@ import {
   resolveGraphCanvasVirtualization,
   resolveGraphCanvasWheelAction,
   useGraphWorkbenchController
-} from "./chunk-Y7PI2DJD.js";
+} from "./chunk-TIP5PKIQ.js";
 import "./chunk-VC4VVABX.js";
 import {
   getGraphEditorCommandFromKeyboardEvent,
@@ -140,6 +141,7 @@ export {
   diffGraphCanvasWorkCounters,
   filterGraphWorkbenchPaletteTemplates,
   findGraphCanvasEdgeNearPoint,
+  getGraphCanvasBoundsUnion,
   getGraphCanvasConnectionTargets,
   getGraphCanvasConnectionValidity,
   getGraphCanvasCubicsDistance,

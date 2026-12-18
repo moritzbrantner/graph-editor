@@ -2831,6 +2831,19 @@ function diffGraphCanvasWorkCounters(after, before) {
 }
 
 // src/react/graph-canvas/viewport.ts
+function getGraphCanvasBoundsUnion(boxes) {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const box of boxes) {
+    minX = Math.min(minX, box.x);
+    minY = Math.min(minY, box.y);
+    maxX = Math.max(maxX, box.x + box.width);
+    maxY = Math.max(maxY, box.y + box.height);
+  }
+  return minX <= maxX && minY <= maxY ? { x: minX, y: minY, width: maxX - minX, height: maxY - minY } : null;
+}
 var graphCanvasViewportPadding = 48;
 function getGraphCanvasViewportForBounds(bounds, area, {
   minZoom,
@@ -2840,8 +2853,8 @@ function getGraphCanvasViewportForBounds(bounds, area, {
   align = "start"
 }) {
   const fitZoom = Math.min(
-    area.width / Math.max(bounds.width + padding * 2, 1),
-    area.height / Math.max(bounds.height + padding * 2, 1)
+    Math.max(area.width - padding * 2, 1) / Math.max(bounds.width, 1),
+    Math.max(area.height - padding * 2, 1) / Math.max(bounds.height, 1)
   );
   const nextZoom = Math.min(
     maxZoom,
@@ -5093,6 +5106,7 @@ function GraphCanvas({
   viewport,
   defaultViewport,
   onViewportChange,
+  viewportControlRef,
   isConnectionValid = getGraphCanvasConnectionValidity,
   onConnectionStart,
   onConnectionCancel,
@@ -6942,23 +6956,49 @@ function GraphCanvas({
     },
     [nodes, onNodesChange]
   );
+  const getVisibleSurfaceArea = () => {
+    const surface = surfaceRef.current;
+    return surface && surface.clientWidth > 0 && surface.clientHeight > 0 ? {
+      width: surface.clientWidth,
+      height: surface.clientHeight,
+      scrollLeft: surface.scrollLeft,
+      scrollTop: surface.scrollTop
+    } : canvasSize;
+  };
   const fitView = () => {
-    if (!canvasSize || nodes.length === 0) {
+    const area = getVisibleSurfaceArea();
+    const bounds = area ? getGraphCanvasBoundsUnion([
+      ...nodes.flatMap((node) => {
+        const box = hiddenNodeIdSet.has(node.id) ? void 0 : nodeBounds.get(node.id);
+        return box ? [box] : [];
+      }),
+      ...groupBounds.map((group) => group.bounds),
+      ...committedWireTies.flatMap((tie) => {
+        const memberCount = tie.edgeIds.filter(
+          (edgeId) => tieRoutes.get(edgeId)?.tieId === tie.id
+        ).length;
+        return memberCount > 0 ? [getGraphCanvasWireTieBounds(tie, memberCount)] : [];
+      })
+    ]) : null;
+    if (!area || !bounds) {
       interaction.commitViewport({ x: 0, y: 0, zoom: 1 });
       return;
     }
-    const bounds = collapseProjection ? getWorkflowBounds(
-      nodes.filter((node) => !collapseProjection.hiddenNodeIds.has(node.id)),
-      layoutOptions,
-      collapseProjection.groups.map((group) => group.bounds)
-    ) : getWorkflowBounds(nodes, layoutOptions);
     interaction.commitViewport(
-      getGraphCanvasViewportForBounds(bounds, canvasSize, {
-        minZoom,
-        maxZoom
-      })
+      getGraphCanvasViewportForBounds(bounds, area, { minZoom, maxZoom, align: "center" })
     );
   };
+  const viewportControl = React12.useRef({ zoomTo: commitZoom, fitView });
+  viewportControl.current.zoomTo = commitZoom;
+  viewportControl.current.fitView = fitView;
+  React12.useImperativeHandle(
+    viewportControlRef,
+    () => ({
+      zoomTo: (nextZoom) => viewportControl.current.zoomTo(nextZoom),
+      fitView: () => viewportControl.current.fitView()
+    }),
+    []
+  );
   const focusFoundNode = (nodeId, reveal = true) => {
     const hidingGroupId = collapseMembership?.groupIdByNodeId.get(nodeId);
     if (hidingGroupId && nodeBounds.has(nodeId) && !hostHiddenNodeIdSet.has(nodeId)) {
@@ -6994,13 +7034,7 @@ function GraphCanvas({
     if (!bounds) {
       return;
     }
-    const surface = surfaceRef.current;
-    const area = surface && surface.clientWidth > 0 && surface.clientHeight > 0 ? {
-      width: surface.clientWidth,
-      height: surface.clientHeight,
-      scrollLeft: surface.scrollLeft,
-      scrollTop: surface.scrollTop
-    } : canvasSize;
+    const area = getVisibleSurfaceArea();
     if (area) {
       const viewport2 = interaction.getViewport();
       const next = getGraphCanvasViewportForBounds(bounds, area, {
@@ -9344,6 +9378,8 @@ function useGraphWorkbenchController({
   selectedGroupIds,
   readOnly = false,
   showMiniMap = true,
+  minZoom = 0.5,
+  maxZoom = 1.75,
   disableHistory = false,
   initialSelection,
   historyLimit,
@@ -9730,7 +9766,12 @@ function useGraphWorkbenchController({
     }
     dispatch(createGraphEditorDuplicateSelectionOperation(selection));
   }, [commitDocument, customDuplicateSelection, dispatch, document2, readOnly, selection]);
+  const viewportControlRef = React18.useRef(null);
   const fitView = React18.useCallback(() => {
+    if (viewportControlRef.current) {
+      viewportControlRef.current.fitView();
+      return;
+    }
     const bounds = getGraphWorkbenchDocumentBounds(document2);
     const viewport = {
       x: Math.round(48 - bounds.x * graphWorkbenchDefaultZoom),
@@ -9754,11 +9795,15 @@ function useGraphWorkbenchController({
   );
   const setZoom = React18.useCallback(
     (zoom) => {
-      const safeZoom = Math.min(Math.max(zoom, 0.5), 1.75);
+      if (viewportControlRef.current) {
+        viewportControlRef.current.zoomTo(zoom);
+        return;
+      }
+      const safeZoom = Math.min(Math.max(zoom, minZoom), maxZoom);
       const viewport = { ...document2.viewport ?? { x: 0, y: 0, zoom: 1 }, zoom: safeZoom };
       updateViewport(viewport);
     },
-    [document2, updateViewport]
+    [document2, maxZoom, minZoom, updateViewport]
   );
   const deleteSelection = React18.useCallback(() => {
     if (readOnly) {
@@ -10046,7 +10091,10 @@ function useGraphWorkbenchController({
         setShowPalette,
         setShowInspector,
         setShowMiniMap,
+        minZoom,
+        maxZoom,
         setZoom,
+        viewportControlRef,
         wireTieMode,
         setWireTieMode,
         nodeFinderOpen,
@@ -10101,6 +10149,8 @@ function useGraphWorkbenchController({
     dispatch,
     runtimeState,
     customCommands,
+    maxZoom,
+    minZoom,
     setZoom,
     showInspector,
     showPalette,
@@ -10514,6 +10564,9 @@ function GraphWorkbenchCanvas({
             showToolbar: false,
             showPortColumnHeaders: false,
             viewport: controller.document.viewport,
+            viewportControlRef: controller.view.viewportControlRef,
+            minZoom: controller.view.minZoom,
+            maxZoom: controller.view.maxZoom,
             onViewportChange: (viewport) => {
               controller.actions.updateDocument(
                 { ...controller.document, viewport },
@@ -11075,7 +11128,7 @@ function GraphWorkbenchToolbar({ controller }) {
               {
                 label: "Zoom out",
                 icon: /* @__PURE__ */ jsx37(MinusIcon2, {}),
-                disabled: zoom <= 0.5,
+                disabled: zoom <= controller.view.minZoom,
                 onClick: () => controller.view.setZoom(zoom - 0.1)
               }
             ),
@@ -11088,7 +11141,7 @@ function GraphWorkbenchToolbar({ controller }) {
               {
                 label: "Zoom in",
                 icon: /* @__PURE__ */ jsx37(PlusIcon3, {}),
-                disabled: zoom >= 1.75,
+                disabled: zoom >= controller.view.maxZoom,
                 onClick: () => controller.view.setZoom(zoom + 0.1)
               }
             )
@@ -11507,6 +11560,7 @@ export {
   createGraphCanvasWorkCounters,
   resetGraphCanvasWorkCounters,
   diffGraphCanvasWorkCounters,
+  getGraphCanvasBoundsUnion,
   graphCanvasViewportPadding,
   getGraphCanvasViewportForBounds,
   isGraphCanvasBoundsInView,
