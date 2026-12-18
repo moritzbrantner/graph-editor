@@ -1470,6 +1470,26 @@ function isGraphCanvasInteractiveTarget(target: EventTarget) {
   );
 }
 
+/**
+ * Whether an input event's target is an overlay above the canvas rather than the canvas (#214):
+ * content a canvas descendant portals out of `container` (the node and Edge menus, a host popover
+ * in a node body), whose React events still bubble through the canvas's handlers, or a popover
+ * inside it (a port bundle list). Input there is the overlay's: a press starts no pan, marquee or
+ * drag, takes no capture, selects nothing and is no empty-canvas click, and keys there are no
+ * canvas shortcuts. Any overlay that portals or uses the `popover` attribute is covered without
+ * marking it.
+ */
+function isGraphCanvasOverlayTarget(target: EventTarget | null, container: Node | null) {
+  if (!(target instanceof Node)) {
+    return false;
+  }
+  if (container && !container.contains(target)) {
+    return true;
+  }
+  const element = target instanceof Element ? target : target.parentElement;
+  return Boolean(element?.closest("[popover]"));
+}
+
 function getWorkflowPointer(event: React.PointerEvent<Element> | React.MouseEvent<Element>) {
   const nativeEvent = event.nativeEvent as (PointerEvent | MouseEvent) & {
     pageX?: number;
@@ -1593,6 +1613,7 @@ export {
   graphCanvasPortPointMapsAreEqual,
   isGraphCanvasEditableTarget,
   isGraphCanvasInteractiveTarget,
+  isGraphCanvasOverlayTarget,
   getWorkflowPointer,
   getWorkflowPointDistance,
   getGraphCanvasPointerPoint,
