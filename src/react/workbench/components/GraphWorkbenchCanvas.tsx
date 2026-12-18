@@ -38,7 +38,11 @@ import {
   type GraphCanvasKeyboardDirection,
 } from "../../graph-canvas/index-core";
 import { isGraphCanvasWireTieKeyboardEvent } from "../../graph-canvas/wire-ties";
-import type { GraphWorkbenchCommitOptions, GraphWorkbenchController } from "../index-core";
+import type {
+  GraphWorkbenchCommitOptions,
+  GraphWorkbenchController,
+  GraphWorkbenchProps,
+} from "../index-core";
 import { createGraphWorkbenchConnectionValidationOptions } from "../index-core";
 import { GraphWorkbenchContextPad } from "./GraphWorkbenchContextPad";
 
@@ -61,6 +65,9 @@ export function GraphWorkbenchCanvas<
   onCanvasContextMenuCapture,
   onCanvasDoubleClickCapture,
   onConnectionDrop,
+  getNodeDropOnEdge,
+  onNodeDropOnEdge,
+  getEdgeMenuItems,
 }: {
   controller: GraphWorkbenchController<TNodeData, TEdgeData, TPortType>;
   hotkeys?: GraphEditorHotkeyMap;
@@ -110,7 +117,10 @@ export function GraphWorkbenchCanvas<
     drop: GraphCanvasConnectionDrop,
     controller: GraphWorkbenchController<TNodeData, TEdgeData, TPortType>,
   ) => boolean | void;
-}) {
+} & Pick<
+  GraphWorkbenchProps<TNodeData, TEdgeData, TPortType>,
+  "getNodeDropOnEdge" | "onNodeDropOnEdge" | "getEdgeMenuItems"
+>) {
   const containerRef = React.useRef<HTMLDivElement | null>(null);
   const canvasNodes = controller.document.nodes as unknown as GraphCanvasNodeData[];
   const canvasEdges = controller.document.edges as unknown as GraphCanvasEdge[];
@@ -151,7 +161,12 @@ export function GraphWorkbenchCanvas<
   };
 
   const handleConfiguredKeyDownCapture = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (isEditorEditableTarget(event.target) || isGraphCanvasWireTieKeyboardEvent(event)) {
+    if (
+      isEditorEditableTarget(event.target) ||
+      isGraphCanvasWireTieKeyboardEvent(event) ||
+      // A portaled menu (node or Edge actions) owns its keys; Delete there deletes nothing.
+      !(event.target instanceof Node && event.currentTarget.contains(event.target))
+    ) {
       // A focused wire tie owns its arrows and Delete (#83); the selection is not moved or deleted.
       return;
     }
@@ -377,6 +392,9 @@ export function GraphWorkbenchCanvas<
         }}
         onConnectionReject={onConnectionReject}
         onConnectionDrop={onConnectionDrop && ((drop) => onConnectionDrop(drop, controller))}
+        getNodeDropOnEdge={getNodeDropOnEdge && ((input) => getNodeDropOnEdge(input, controller))}
+        onNodeDropOnEdge={onNodeDropOnEdge && ((drop) => onNodeDropOnEdge(drop, controller))}
+        getEdgeMenuItems={getEdgeMenuItems && ((edge) => getEdgeMenuItems(edge, controller))}
         getConnectionRejectionMessage={getConnectionRejectionMessage}
         onConnectionDelete={(edge) => {
           controller.dispatch(

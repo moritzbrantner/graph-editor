@@ -64,6 +64,9 @@ export function GraphWorkbench<
     onCanvasContextMenuCapture,
     onCanvasDoubleClickCapture,
     onConnectionDrop,
+    getNodeDropOnEdge,
+    onNodeDropOnEdge,
+    getEdgeMenuItems,
     hotkeys: controlledHotkeys,
     defaultHotkeys = {},
     onHotkeysChange,
@@ -284,6 +287,9 @@ export function GraphWorkbench<
                 onCanvasContextMenuCapture={onCanvasContextMenuCapture}
                 onCanvasDoubleClickCapture={onCanvasDoubleClickCapture}
                 onConnectionDrop={onConnectionDrop}
+                getNodeDropOnEdge={getNodeDropOnEdge}
+                onNodeDropOnEdge={onNodeDropOnEdge}
+                getEdgeMenuItems={getEdgeMenuItems}
               />
             </div>
           </EditorPaneMain>

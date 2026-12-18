@@ -14,6 +14,12 @@ export {
   type GraphCanvasConnectionValidityInput,
   type GraphCanvasDisconnectReason,
   type GraphCanvasEdge,
+  type GraphCanvasEdgeDrop,
+  type GraphCanvasEdgeDropInput,
+  type GraphCanvasEdgeDropItem,
+  type GraphCanvasEdgeDropVerdict,
+  type GraphCanvasEdgeMenuContext,
+  type GraphCanvasEdgeMenuItem,
   type GraphCanvasGroup,
   type GraphCanvasMiniMapProps,
   type GraphCanvasNodeBodyContext,
@@ -62,6 +68,14 @@ export {
   type GraphCanvasWireTie,
   type GraphCanvasWireTieRoute,
 } from "./wire-ties";
+export {
+  findGraphCanvasEdgeNearPoint,
+  getGraphCanvasCubicsDistance,
+  getGraphCanvasEdgeAnchorPoint,
+  getGraphCanvasEdgeDropTolerance,
+  graphCanvasEdgeDropScreenTolerance,
+  type GraphCanvasEdgeHitCandidate,
+} from "./edge-drop";
 export {
   createGraphCanvasWorkCounters,
   diffGraphCanvasWorkCounters,

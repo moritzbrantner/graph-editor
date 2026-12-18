@@ -4,6 +4,8 @@ import type {
   GraphCanvasConnectionDrag,
   GraphCanvasConnectionValidity,
   GraphCanvasEdge,
+  GraphCanvasEdgeDropItem,
+  GraphCanvasEdgeDropVerdict,
   GraphCanvasNodeData,
   GraphCanvasPoint,
   GraphCanvasViewport,
@@ -29,6 +31,9 @@ import type {
  * - `pins`: focus, keyboard target, and hover, which keep items rendered while culling.
  * - `wireTie`: the active wire-tie move and the tie-creation stroke (#83). Like every other
  *   gesture they live here, so a tie gesture never runs beside a marquee, pan, or node drag.
+ * - `edgeDrop`: the Edge a dragged node or drag-and-drop payload would be inserted into, with the
+ *   host's verdict (#200). It is a preview of the node drag or payload drag, never a gesture of
+ *   its own: ending, cancelling or escaping that drag clears it.
  */
 export type GraphCanvasInteractionDomain =
   | "viewport"
@@ -37,7 +42,17 @@ export type GraphCanvasInteractionDomain =
   | "connection"
   | "surfaceGesture"
   | "pins"
-  | "wireTie";
+  | "wireTie"
+  | "edgeDrop";
+
+/** The Edge under a dragged node or payload, and the host's verdict on inserting it there. */
+export type GraphCanvasEdgeDropCandidate = {
+  edgeId: string;
+  item: GraphCanvasEdgeDropItem;
+  verdict: GraphCanvasEdgeDropVerdict;
+  /** The pointer in graph coordinates. */
+  graphPoint: GraphCanvasPoint;
+};
 
 /** A wire tie being moved: positions are graph coordinates, the start pointer is screen pixels. */
 export type GraphCanvasWireTieDrag = {
@@ -76,6 +91,9 @@ export type GraphCanvasInteractionState = {
   wireTie: {
     drag: GraphCanvasWireTieDrag | null;
     stroke: GraphCanvasWireTieStroke | null;
+  };
+  edgeDrop: {
+    candidate: GraphCanvasEdgeDropCandidate | null;
   };
 };
 
@@ -135,6 +153,7 @@ const graphCanvasInteractionDomains: readonly GraphCanvasInteractionDomain[] = [
   "surfaceGesture",
   "pins",
   "wireTie",
+  "edgeDrop",
 ];
 
 const emptySelection: GraphEditorSelectionState = { nodeIds: [], edgeIds: [] };
@@ -180,6 +199,7 @@ export function createGraphCanvasInteractionController(
       focusedEdgeId: null,
     },
     wireTie: { drag: null, stroke: null },
+    edgeDrop: { candidate: null },
   };
   const listeners = new Map<GraphCanvasInteractionDomain, Set<() => void>>(
     graphCanvasInteractionDomains.map((domain) => [domain, new Set()]),
@@ -201,6 +221,8 @@ export function createGraphCanvasInteractionController(
   let nodeDragMoved = false;
   /** A press on the empty surface (screen pixels); a release that never moved is a click. */
   let surfacePress: { start: GraphCanvasPoint; moved: boolean } | null = null;
+  /** Escape during a node drag: the rest of that drag is an ordinary move, never an insertion. */
+  let edgeDropDisarmed = false;
   let dragFrame: { handle: unknown; scheduler: GraphCanvasInteractionFrameScheduler } | null = null;
 
   const getScheduler = () =>
@@ -426,6 +448,7 @@ export function createGraphCanvasInteractionController(
 
     beginNodeDrag(drag: NonNullable<DragState>) {
       nodeDragMoved = false;
+      edgeDropDisarmed = false;
       update({ nodeDrag: drag });
     },
     /**
@@ -464,20 +487,32 @@ export function createGraphCanvasInteractionController(
         }),
       };
     },
+    /** The latest dragged nodes, including a frame not yet reported, or `fallbackNodes`. */
+    getNodeDragNodes(fallbackNodes: GraphCanvasNodeData[]) {
+      return pendingDragNodes ?? fallbackNodes;
+    },
     /**
-     * Ends an active drag, reporting the latest dragged nodes (or `fallbackNodes`). A drag that
-     * ends in a `released` pointer without leaving the click tolerance was a click and commits the
-     * drag's `clickSelection`; a drag ended by leave or cancel never does.
+     * Ends an active drag, reporting the latest dragged nodes (or `fallbackNodes`) unless `report`
+     * is false: a host that took the drop commits them itself (#200). A drag that ends in a
+     * `released` pointer without leaving the click tolerance was a click and commits the drag's
+     * `clickSelection`; a drag ended by leave or cancel never does. Its Edge drop preview ends
+     * with it.
      */
-    endNodeDrag(fallbackNodes: GraphCanvasNodeData[], released = false) {
+    endNodeDrag(fallbackNodes: GraphCanvasNodeData[], released = false, report = true) {
       const drag = state.nodeDrag;
       if (!drag) {
         return false;
       }
       const nextNodes = pendingDragNodes ?? fallbackNodes;
       pendingDragNodes = null;
-      options.onNodesChangeEnd?.(nextNodes);
-      update({ nodeDrag: null });
+      if (report) {
+        options.onNodesChangeEnd?.(nextNodes);
+      }
+      edgeDropDisarmed = false;
+      update({
+        nodeDrag: null,
+        edgeDrop: state.edgeDrop.candidate ? { candidate: null } : state.edgeDrop,
+      });
       if (released && drag.clickSelection && !nodeDragMoved) {
         controller.commitSelection(drag.clickSelection);
       }
@@ -659,10 +694,42 @@ export function createGraphCanvasInteractionController(
       return stroke;
     },
 
+    // Edge drop preview -------------------------------------------------------------------------
+
+    /**
+     * Shows (or with null, clears) the Edge a dragged node or payload would be inserted into.
+     * Returns false when the preview is disarmed: Escape keeps the rest of a node drag an
+     * ordinary move.
+     */
+    setEdgeDropCandidate(candidate: GraphCanvasEdgeDropCandidate | null) {
+      if (candidate && edgeDropDisarmed) {
+        return false;
+      }
+      const current = state.edgeDrop.candidate;
+      if (
+        current === candidate ||
+        (current &&
+          candidate &&
+          current.edgeId === candidate.edgeId &&
+          graphCanvasEdgeDropItemsEqual(current.item, candidate.item) &&
+          current.verdict === candidate.verdict &&
+          current.graphPoint.x === candidate.graphPoint.x &&
+          current.graphPoint.y === candidate.graphPoint.y)
+      ) {
+        return true;
+      }
+      update({ edgeDrop: { candidate } });
+      return true;
+    },
+    isEdgeDropDisarmed: () => edgeDropDisarmed,
+
     /** Escape: drops every transient gesture and the keyboard target. */
     cancelGestures() {
       surfacePress = null;
+      // A node drag survives Escape, but it no longer inserts into an Edge.
+      edgeDropDisarmed = state.nodeDrag !== null;
       update({
+        edgeDrop: state.edgeDrop.candidate ? { candidate: null } : state.edgeDrop,
         connection:
           state.connection.pending || state.connection.drag
             ? { pending: null, drag: null }
@@ -689,6 +756,17 @@ export function createGraphCanvasInteractionController(
   };
 
   return controller;
+}
+
+/** Whether two Edge drop items are the same dragged node, or the same payload. */
+export function graphCanvasEdgeDropItemsEqual(
+  left: GraphCanvasEdgeDropItem,
+  right: GraphCanvasEdgeDropItem,
+) {
+  if (left.type === "node") {
+    return right.type === "node" && left.nodeId === right.nodeId;
+  }
+  return right.type === "external" && left.dataTransfer === right.dataTransfer;
 }
 
 /** Node ids that interaction state keeps rendered while the canvas culls. */

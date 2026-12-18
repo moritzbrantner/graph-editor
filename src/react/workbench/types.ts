@@ -20,6 +20,11 @@ import { type GraphEditorRuntimeState } from "../../runtime";
 import {
   type GraphCanvasConnectionDrop,
   type GraphCanvasConnectionRejection,
+  type GraphCanvasEdge,
+  type GraphCanvasEdgeDrop,
+  type GraphCanvasEdgeDropInput,
+  type GraphCanvasEdgeDropVerdict,
+  type GraphCanvasEdgeMenuItem,
 } from "../graph-canvas/index-core";
 import { type InspectorFieldValue, type InspectorPanelSectionData } from "../inspector-panel";
 import {
@@ -299,6 +304,25 @@ export type GraphWorkbenchProps<
     drop: GraphCanvasConnectionDrop,
     controller: GraphWorkbenchController<TNodeData, TEdgeData, TPortType>,
   ) => boolean | void;
+  /** `GraphCanvas` `getNodeDropOnEdge` (#200): the host's verdict on a node or payload over an Edge. */
+  getNodeDropOnEdge?: (
+    input: GraphCanvasEdgeDropInput,
+    controller: GraphWorkbenchController<TNodeData, TEdgeData, TPortType>,
+  ) => GraphCanvasEdgeDropVerdict | null;
+  /**
+   * `GraphCanvas` `onNodeDropOnEdge` (#200). Return `true` to take the drop. Commit the split with
+   * `controller.actions.updateDocument` (with `drop.nodes` for a dragged node): a recorded commit
+   * ends the node drag, so the move and the split are one undo step.
+   */
+  onNodeDropOnEdge?: (
+    drop: GraphCanvasEdgeDrop,
+    controller: GraphWorkbenchController<TNodeData, TEdgeData, TPortType>,
+  ) => boolean | void;
+  /** `GraphCanvas` `getEdgeMenuItems` (#200): context actions of an Edge. */
+  getEdgeMenuItems?: (
+    edge: GraphCanvasEdge,
+    controller: GraphWorkbenchController<TNodeData, TEdgeData, TPortType>,
+  ) => GraphCanvasEdgeMenuItem[];
   commands?:
     | GraphWorkbenchAction[]
     | ((

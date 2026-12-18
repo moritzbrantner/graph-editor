@@ -151,6 +151,75 @@ type GraphCanvasConnectionDrop = {
   pointerType: string;
 };
 
+/**
+ * What is dragged onto an Edge (#200): one node of the canvas, or an external HTML drag-and-drop
+ * payload such as a palette template. During `dragover` browsers expose only
+ * `dataTransfer.types`; the data itself is readable once dropped.
+ */
+type GraphCanvasEdgeDropItem =
+  | { type: "node"; nodeId: string }
+  | { type: "external"; dataTransfer: DataTransfer | null };
+
+/** A dragged node or payload over an Edge, offered to `getNodeDropOnEdge` (#200). */
+type GraphCanvasEdgeDropInput = {
+  /** The Edge whose path is under the pointer. */
+  edge: GraphCanvasEdge;
+  item: GraphCanvasEdgeDropItem;
+  /** Pointer in graph coordinates at the current pan and zoom. */
+  graphPoint: GraphCanvasPoint;
+  /** Pointer in client (viewport) pixels, for placing a host menu. */
+  clientPoint: GraphCanvasPoint;
+  /** The dragging pointer's type: `mouse`, `pen` or `touch` (`mouse` for HTML drag and drop). */
+  pointerType: string;
+};
+
+/**
+ * The host's verdict on inserting the dragged item into an Edge. The canvas never interprets
+ * types or ports: it shows the verdict and reports a drop on a `valid` one.
+ */
+type GraphCanvasEdgeDropVerdict = {
+  /** Whether a drop here inserts the item. An invalid verdict previews as refused. */
+  valid: boolean;
+  /** Short sentence shown beside the preview and announced, such as the refusal reason. */
+  label?: string;
+  /**
+   * The dragged node's input that would receive the Edge's source and its output that would feed
+   * the Edge's target; the preview's ghost wires end on them. Omit it when the host will ask the
+   * user at the drop (several port pairs) or when the item is not a node yet.
+   */
+  preview?: { inputPortId: string; outputPortId: string };
+};
+
+/** A node or payload released over an Edge whose verdict was valid (#200). */
+type GraphCanvasEdgeDrop = GraphCanvasEdgeDropInput & {
+  verdict: GraphCanvasEdgeDropVerdict;
+  /**
+   * For a dragged node: every node with the dragged positions at release. A host that takes the
+   * drop commits these positions with the split, because the canvas then does not call
+   * `onNodesChangeEnd`.
+   */
+  nodes?: GraphCanvasNodeData[];
+};
+
+/** How an Edge menu was opened, and where (#200). */
+type GraphCanvasEdgeMenuContext = {
+  /** `pointer` for a right-click or long-press, `keyboard` for ContextMenu or Shift+F10. */
+  input: "pointer" | "keyboard";
+  /** The press point, or the middle of the Edge for the keyboard, in graph coordinates. */
+  graphPoint: GraphCanvasPoint;
+  /** The same point in client (viewport) pixels, for placing a follow-up host menu. */
+  clientPoint: GraphCanvasPoint;
+};
+
+/** One action in an Edge's context menu. */
+type GraphCanvasEdgeMenuItem = {
+  id: string;
+  label: React.ReactNode;
+  disabled?: boolean;
+  destructive?: boolean;
+  onSelect?: (edge: GraphCanvasEdge, context: GraphCanvasEdgeMenuContext) => void;
+};
+
 type GraphCanvasProps = Omit<React.ComponentProps<"div">, "onChange"> & {
   nodes: GraphCanvasNodeData[];
   edges: GraphCanvasEdge[];
@@ -213,6 +282,30 @@ type GraphCanvasProps = Omit<React.ComponentProps<"div">, "onChange"> & {
    * as without this callback.
    */
   onConnectionDrop?: (drop: GraphCanvasConnectionDrop) => boolean | void;
+  /**
+   * Judges a single dragged node, or an external drag-and-drop payload, over an Edge (#200). The
+   * canvas hit-tests Edges under the pointer (the dragged node's own Edges excluded) and calls this
+   * when the hovered Edge changes. Return a verdict to preview it (highlighted Edge, ghost wires
+   * and the label), or null to ignore the Edge. Without it, a dragged node over an Edge previews
+   * as valid when `onNodeDropOnEdge` is set; external payloads always need it.
+   */
+  getNodeDropOnEdge?: (input: GraphCanvasEdgeDropInput) => GraphCanvasEdgeDropVerdict | null;
+  /**
+   * Called when the item is released over an Edge with a valid verdict. Return `true` to take the
+   * drop, for example to split the Edge in one operation or to open a choice at `clientPoint`. A
+   * taken node drop skips `onNodesChangeEnd` (`drop.nodes` has the final positions); a taken
+   * payload drop stops the `drop` event. Otherwise, and after Escape, a cancelled pointer or an
+   * invalid verdict, the release is an ordinary node move or payload drop and the Edge is
+   * untouched.
+   */
+  onNodeDropOnEdge?: (drop: GraphCanvasEdgeDrop) => boolean | void;
+  /**
+   * Context actions for an Edge (#200), opened by a right-click or a touch long-press on its hit
+   * path, or by ContextMenu or Shift+F10 on a focused Edge. An empty list opens nothing.
+   */
+  getEdgeMenuItems?: (edge: GraphCanvasEdge) => GraphCanvasEdgeMenuItem[];
+  /** Heading of the Edge menu (default: the Edge's endpoints, "Source · port → Target · port"). */
+  edgeMenuLabel?: React.ReactNode;
   onConnectionComplete?: (connection: GraphCanvasConnection) => boolean | void;
   onConnectionDisconnect?: (edge: GraphCanvasEdge, reason: GraphCanvasDisconnectReason) => void;
   onConnectionCreate?: (connection: GraphCanvasConnection) => boolean | void;
@@ -1353,7 +1446,9 @@ export {
   getGraphCanvasEdgeStatusColor,
   getWorkflowEdgeLine,
   getWorkflowConnectionDragLine,
+  getGraphCanvasConnectionPreviewLine,
   getWorkflowEdgeEndpointPoint,
+  getGraphNodePortPoint,
   getWorkflowBounds,
   getNextGraphCanvasNodeSelection,
   getNextGraphCanvasNodeSelectionByScan,
@@ -1390,6 +1485,12 @@ export type {
   GraphCanvasConnectionValidityInput,
   GraphCanvasDisconnectReason,
   GraphCanvasEdge,
+  GraphCanvasEdgeDrop,
+  GraphCanvasEdgeDropInput,
+  GraphCanvasEdgeDropItem,
+  GraphCanvasEdgeDropVerdict,
+  GraphCanvasEdgeMenuContext,
+  GraphCanvasEdgeMenuItem,
   GraphCanvasGroup,
   GraphCanvasKeyboardDirection,
   GraphCanvasNodeData,

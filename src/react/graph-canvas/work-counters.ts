@@ -43,6 +43,10 @@ export type GraphCanvasWorkCounters = {
   marqueeQueries: number;
   /** Spatial-index candidates visited by marquee selection. */
   marqueeCandidates: number;
+  /** Edge hit tests of a node or payload dragged over the canvas (#200). */
+  edgeHitQueries: number;
+  /** Edges tested by those hit tests: spatial-index candidates, or the rendered edges. */
+  edgeHitCandidates: number;
   /** `measurePorts="dom"` measurement passes. */
   portMeasurementPasses: number;
   /** Port elements measured in the DOM, summed over passes. */
@@ -75,6 +79,8 @@ export const graphCanvasWorkCounterNames: readonly GraphCanvasWorkCounter[] = [
   "navigationCandidates",
   "marqueeQueries",
   "marqueeCandidates",
+  "edgeHitQueries",
+  "edgeHitCandidates",
   "portMeasurementPasses",
   "portMeasurements",
   "nodeScans",

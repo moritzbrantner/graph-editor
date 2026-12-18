@@ -521,6 +521,74 @@ edge endpoints; a drag from an unconnected input (a reverse, "find me a source" 
 keyboard equivalent are not part of this callback. Keyboard and touch users can reach the same
 host search from a port command.
 
+#### Inserting a node into a connection
+
+Dragging one node, or an HTML drag-and-drop payload such as a palette template, onto an edge can
+split that edge through the node. The canvas owns the gesture: it hit-tests the edge under the
+pointer on the drawn path (wire-tie detours included, within 8 screen pixels and never less than
+the 16px hit stroke) through the edge spatial index on large graphs and the edge render plan
+otherwise, and it draws the preview. The host owns the meaning: which ports, whether it is
+allowed, and the edit.
+
+- `getNodeDropOnEdge(input)` is called when the hovered edge changes. `input` has the `edge`, the
+  `item` (`{ type: "node", nodeId }` or `{ type: "external", dataTransfer }`), `graphPoint`,
+  `clientPoint` and `pointerType`. Return `{ valid, label?, preview? }` to preview it, or `null`
+  to ignore that edge. `preview: { inputPortId, outputPortId }` names the dragged node's ports, so
+  the ghost wires end on them. Omit it when the node has several matching port pairs: the
+  canvas then draws the wires to the node's sides, and the host asks at the drop.
+- A valid verdict outlines the edge with a wide band and draws two dashed ghost wires (source to
+  node, node to target). A refused one draws the edge dotted. The `label`, or a default sentence,
+  is shown beside the pointer and announced in a polite status region
+  (`data-slot="workflow-builder-edge-drop-status"`). The state does not depend on color alone.
+- `onNodeDropOnEdge(drop)` is called on release over a valid verdict. `drop` has the same fields,
+  plus `verdict` and, for a dragged node, `nodes` with the dragged positions. Return `true` to
+  take the drop. A taken node drop skips `onNodesChangeEnd`, so the host commits the positions
+  and the split as one edit. A taken payload drop stops the `drop` event, so the host's own
+  canvas drop handler does not add the payload again.
+
+Escape keeps the rest of a node drag an ordinary move. A cancelled pointer, a refused verdict, or
+a drop the host does not take ends as an ordinary move or payload drop, and the edge is untouched.
+Only a single dragged node is offered. Multi-node and group drags, and the dragged node's own
+edges, are never candidates. Without these callbacks nothing changes. With only
+`onNodeDropOnEdge`, every edge under a dragged node previews as valid. Payloads always need
+`getNodeDropOnEdge`. During `dragover`, browsers expose only `dataTransfer.types`, so a palette
+remembers the template it started dragging (see `?fixture=edge-insert`).
+
+```tsx
+<GraphCanvas
+  nodes={nodes}
+  edges={edges}
+  getNodeDropOnEdge={({ edge, item }) => {
+    if (item.type !== "node") return null;
+    const pairs = findBridgePorts(edge, item.nodeId); // host-owned validation
+    if (pairs.length === 0) return { valid: false, label: "No matching ports" };
+    return pairs.length === 1 ? { valid: true, preview: pairs[0] } : { valid: true };
+  }}
+  onNodeDropOnEdge={(drop) => {
+    const pairs = findBridgePorts(drop.edge, drop.item.nodeId);
+    if (pairs.length > 1) openPortChoice(drop.clientPoint, drop); // ambiguity stays host-owned
+    else commit(splitEdge(drop.nodes, drop.edge, pairs[0])); // one undoable edit
+    return true;
+  }}
+/>
+```
+
+`GraphWorkbench` passes all three Edge callbacks with its controller (`getNodeDropOnEdge(input,
+controller)`, `onNodeDropOnEdge(drop, controller)`, `getEdgeMenuItems(edge, controller)`). A
+recorded `controller.actions.updateDocument` during a node drag ends the drag, so the move and
+the split are one undo step.
+
+#### Edge context actions
+
+`getEdgeMenuItems(edge)` gives an edge a context menu. It uses the node menu's primitive and the
+same item shape (`id`, `label`, `disabled`, `destructive`), and `onSelect(edge, context)`.
+A right-click or a touch long-press on the edge opens it at the press point. ContextMenu or
+Shift+F10 on a focused edge opens it at the middle of the edge, or at its wire tie. Opening
+selects the edge. `context` has `input` (`pointer` or `keyboard`) and the `graphPoint` and
+`clientPoint` of that anchor, so an "Insert node…" action can open the host's node search there.
+Closing returns focus to the edge, unless the action moved focus elsewhere. An empty list opens
+nothing. `edgeMenuLabel` replaces the default heading, "Source · port → Target · port".
+
 #### Composing node content
 
 Domain editors put their own controls inside nodes through `renderNodeBody`. They don't need
