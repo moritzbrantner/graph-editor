@@ -8,6 +8,12 @@
       "matchManagers": ["github-actions"],
       "matchDepNames": ["ubuntu"],
       "allowedVersions": "<26"
+    },
+    {
+      "description": "Sibling packages are pinned to built dist commits (dist/<package> branches); a digest update would follow the unbuilt default branch instead. Bump these pins by hand to the latest dist commit (moritzbrantner/workflow-editor#291). Consumers of graph-editor pin its dist/graph-editor commits the same way.",
+      "matchPackageNames": ["@moenarch/editor-core", "@moritzbrantner/ui"],
+      "matchUpdateTypes": ["digest"],
+      "enabled": false
     }
   ]
 }
