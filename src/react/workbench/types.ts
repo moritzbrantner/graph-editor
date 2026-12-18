@@ -26,6 +26,7 @@ import {
   type GraphCanvasEdgeDropVerdict,
   type GraphCanvasEdgeMenuItem,
 } from "../graph-canvas/index-core";
+import { type GraphCanvasSemanticZoom } from "../graph-canvas/semantic-zoom";
 import { type GraphCanvasSurfaceGestures } from "../graph-canvas/surface-gestures";
 import { type InspectorFieldValue, type InspectorPanelSectionData } from "../inspector-panel";
 import {
@@ -183,6 +184,11 @@ export type GraphWorkbenchProps<
    * pans, zooms or draws a marquee on the empty canvas. Omitted fields keep the defaults.
    */
   surfaceGestures?: GraphCanvasSurfaceGestures;
+  /**
+   * `GraphCanvas` `semanticZoom` (#160): how much of each node is drawn at the current zoom
+   * (overview, labels and ports, full). On by default; `false` always draws full detail.
+   */
+  semanticZoom?: GraphCanvasSemanticZoom;
   disableHistory?: boolean;
   initialSelection?: GraphEditorSelectionState | null;
   historyLimit?: number;

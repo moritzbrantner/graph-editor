@@ -12,8 +12,10 @@ import {
 import * as React from "react";
 
 import {
+  describeGraphNodeOverview,
   getGraphNodeConnectionTargetState,
   getGraphNodeGeometry,
+  getGraphNodeOverviewFontSize,
   getGraphNodePackageLabel,
   getGraphNodePortLayout,
   getGraphNodeShellBorderClass,
@@ -52,8 +54,16 @@ const graphNodeBorderWidth = 1;
  * surface react to hover, focus and selection.
  */
 const graphNodeShellStateClassName =
-  "group/graph-node has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-foreground";
+  // The focus outline keeps at least 2 screen pixels when a canvas zooms out (#160): the canvas
+  // sets `--graph-canvas-zoom` on its viewport; elsewhere the outline is 2px.
+  "group/graph-node has-[:focus-visible]:outline-solid has-[:focus-visible]:[outline-width:max(2px,calc(2px/var(--graph-canvas-zoom,1)))] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-foreground";
 const graphNodeSelectedClassName = "border-primary ring-2 ring-primary/25";
+/**
+ * Selection at overview detail (#160): an attached primary halo of at least 3 screen pixels, so a
+ * selected node still reads at a small zoom where a 2px ring would vanish.
+ */
+const graphNodeOverviewSelectedClassName =
+  "border-primary [box-shadow:0_0_0_max(2px,calc(3px/var(--graph-canvas-zoom,1)))_var(--color-primary)]";
 
 function getGraphNodeStatusIcon(tone: GraphNodeData["tone"], status: string | undefined) {
   const resolved = resolveGraphNodeTone(tone);
@@ -81,6 +91,7 @@ export function GraphNode({
   outputDisabled = false,
   showPortColumnHeaders = true,
   showCategory = true,
+  detailLevel = "full",
   body,
   minimizedContent,
   renderPortContent,
@@ -132,7 +143,16 @@ export function GraphNode({
   const presentation = geometry.presentation;
   const compact = presentation === "compact";
   const collapsed = presentation === "minimized";
+  // Semantic zoom (#160) leaves parts out but never changes `geometry`. Conditional parts keep
+  // their place in the tree, so a focused select button survives a level change.
+  const overview = detailLevel === "overview";
+  const inlineSettings = detailLevel === "full";
   const bodyHeight = body ? geometry.bodyHeight : 0;
+  const selectedClassName = overview
+    ? graphNodeOverviewSelectedClassName
+    : graphNodeSelectedClassName;
+  // Overview text may grow up to most of a one-line node, or a share of a taller one.
+  const overviewMaxFontSize = geometry.height * (presentation === "default" ? 0.4 : 0.65);
   // A controlled `minimized` without a handler cannot change, so it shows no control.
   const minimizable = node.minimized === undefined || onMinimizedChange !== undefined;
   // An idle status carries no information, so it draws no indicator (#49).
@@ -167,6 +187,7 @@ export function GraphNode({
         data-graph-node-drag="handle"
         data-compact="true"
         data-presentation="compact"
+        data-detail-level={detailLevel}
         data-selected={selected ? "true" : undefined}
         data-connection-target={connectionTargetState}
         data-status={resolvedNode.status}
@@ -175,28 +196,35 @@ export function GraphNode({
           // Drag surfaces take touch drags and never start text selection (#46).
           !readOnly && "touch-none select-none",
           graphNodeShellStateClassName,
-          selected ? graphNodeSelectedClassName : getGraphNodeShellBorderClass(statusTone),
+          selected ? selectedClassName : getGraphNodeShellBorderClass(statusTone),
           className,
         )}
         style={{ width: geometry.width, height: geometry.height, ...style }}
         {...props}
       >
-        <GraphNodeInline node={resolvedNode} onNodeSelect={onNodeSelect} />
-        <GraphNodeMinimizedPorts
+        <GraphNodeInline
           node={resolvedNode}
-          geometry={geometry}
-          slot="workflow-node-compact-ports"
-          inputDisabled={inputDisabled}
-          outputDisabled={outputDisabled || readOnly}
-          onInputClick={onInputClick}
-          onOutputClick={onOutputClick}
-          onInputPointerUp={onInputPointerUp}
-          onOutputPointerDown={onOutputPointerDown}
-          onOutputPointerUp={onOutputPointerUp}
-          getInputAriaLabel={getInputAriaLabel}
-          getOutputAriaLabel={getOutputAriaLabel}
-          connectionTargets={connectionTargets}
+          overview={overview}
+          overviewMaxFontSize={overviewMaxFontSize}
+          onNodeSelect={onNodeSelect}
         />
+        {overview ? null : (
+          <GraphNodeMinimizedPorts
+            node={resolvedNode}
+            geometry={geometry}
+            slot="workflow-node-compact-ports"
+            inputDisabled={inputDisabled}
+            outputDisabled={outputDisabled || readOnly}
+            onInputClick={onInputClick}
+            onOutputClick={onOutputClick}
+            onInputPointerUp={onInputPointerUp}
+            onOutputPointerDown={onOutputPointerDown}
+            onOutputPointerUp={onOutputPointerUp}
+            getInputAriaLabel={getInputAriaLabel}
+            getOutputAriaLabel={getOutputAriaLabel}
+            connectionTargets={connectionTargets}
+          />
+        )}
       </div>
     );
   }
@@ -207,6 +235,7 @@ export function GraphNode({
       data-graph-node-drag="handle"
       data-minimized={collapsed ? "true" : undefined}
       data-presentation={presentation}
+      data-detail-level={detailLevel}
       data-selected={selected ? "true" : undefined}
       data-connection-target={connectionTargetState}
       data-status={resolvedNode.status}
@@ -216,7 +245,7 @@ export function GraphNode({
         "relative flex overflow-visible rounded-lg border bg-card text-left text-card-foreground shadow-sm transition-colors",
         collapsed ? "flex-row items-stretch" : "flex-col",
         graphNodeShellStateClassName,
-        selected ? graphNodeSelectedClassName : getGraphNodeShellBorderClass(statusTone),
+        selected ? selectedClassName : getGraphNodeShellBorderClass(statusTone),
         className,
       )}
       style={{ width: geometry.width, height: geometry.height, ...style }}
@@ -231,22 +260,25 @@ export function GraphNode({
           !readOnly && "touch-none select-none",
           collapsed
             ? "relative z-10 flex min-w-0 flex-1 items-center rounded-lg px-2 py-1"
-            : "rounded-t-lg border-b px-2 py-1",
+            : overview
+              ? // The header fills the overview node, so its tone reads at any zoom.
+                "flex min-h-0 flex-1 items-center rounded-lg px-2 py-1"
+              : "rounded-t-lg border-b px-2 py-1",
           getGraphNodeToneClasses(statusTone),
         )}
         style={{
           backgroundColor: tint,
           // Include the shell border in the modelled header height.
-          height: collapsed ? undefined : geometry.headerHeight - graphNodeBorderWidth,
+          height: collapsed || overview ? undefined : geometry.headerHeight - graphNodeBorderWidth,
         }}
       >
         <div
           className={cn(
             "flex justify-between gap-1",
-            collapsed ? "w-full min-w-0 items-center" : "items-center",
+            collapsed || overview ? "w-full min-w-0 items-center" : "items-center",
           )}
         >
-          {titleContent !== undefined ? (
+          {titleContent !== undefined && !overview ? (
             <div
               data-slot="graph-node-title"
               data-graph-node-drag="none"
@@ -261,32 +293,44 @@ export function GraphNode({
                 data-slot="workflow-node-select"
                 data-graph-node-drag="handle"
                 aria-label={resolvedNode.label}
+                // At overview the ports and status are no longer drawn; they stay announced.
+                aria-description={overview ? describeGraphNodeOverview(resolvedNode) : undefined}
                 className="block w-full min-w-0 rounded-md text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
                 onClick={(event) => {
                   event.stopPropagation();
                   onNodeSelect?.(resolvedNode, event);
                 }}
               >
-                <div className="truncate text-sm font-semibold text-card-foreground">
+                <div
+                  className="truncate text-sm font-semibold text-card-foreground"
+                  style={
+                    overview
+                      ? {
+                          fontSize: getGraphNodeOverviewFontSize(overviewMaxFontSize),
+                          lineHeight: 1.2,
+                        }
+                      : undefined
+                  }
+                >
                   {resolvedNode.label}
                 </div>
               </button>
               {/* Outside the button, so its accessible name stays the node label. */}
-              {getGraphNodePackageLabel(resolvedNode) && !collapsed ? (
+              {getGraphNodePackageLabel(resolvedNode) && !collapsed && !overview ? (
                 <div className="mt-0.5 truncate text-[11px] font-medium text-muted-foreground">
                   {getGraphNodePackageLabel(resolvedNode)}
                 </div>
               ) : null}
             </div>
           )}
-          {minimizable ? (
+          {minimizable && !overview ? (
             <GraphNodeMinimizeButton
               node={resolvedNode}
               minimized={collapsed}
               onMinimizedChange={changeMinimized}
             />
           ) : null}
-          {collapsed && minimizedContent ? (
+          {collapsed && minimizedContent && inlineSettings ? (
             <div
               data-slot="graph-node-minimized-content"
               data-graph-node-drag="none"
@@ -297,7 +341,7 @@ export function GraphNode({
           ) : null}
           <div className="mt-0.5 flex shrink-0 items-center gap-1.5">
             {/* Contextual actions sit inward of the persistent category and status. */}
-            {hasActions ? (
+            {hasActions && !overview ? (
               <GraphNodeActions>
                 {actions}
                 <GraphNodeMenu
@@ -308,7 +352,7 @@ export function GraphNode({
                 />
               </GraphNodeActions>
             ) : null}
-            {chip && !collapsed ? (
+            {chip && !collapsed && !overview ? (
               <span
                 data-slot="graph-node-category"
                 className="rounded bg-background/70 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-muted-foreground"
@@ -326,20 +370,38 @@ export function GraphNode({
                   "block size-3.5 shrink-0",
                   getGraphNodeToneIndicatorClass(statusTone),
                 )}
+                style={
+                  overview
+                    ? {
+                        width: getGraphNodeOverviewFontSize(overviewMaxFontSize, 14),
+                        height: getGraphNodeOverviewFontSize(overviewMaxFontSize, 14),
+                      }
+                    : undefined
+                }
               />
             ) : null}
           </div>
         </div>
-        {resolvedNode.description && !collapsed ? (
+        {resolvedNode.description && !collapsed && !overview ? (
           <p className="mt-2 line-clamp-4 text-xs leading-5 text-muted-foreground">
             {resolvedNode.description}
           </p>
         ) : null}
       </div>
-      {body && bodyHeight > 0 && !collapsed ? (
-        <GraphNodeBody height={bodyHeight}>{body}</GraphNodeBody>
+      {collapsed || overview ? null : inlineSettings ? (
+        body && bodyHeight > 0 ? (
+          <GraphNodeBody height={bodyHeight}>{body}</GraphNodeBody>
+        ) : null
+      ) : geometry.bodyHeight > 0 ? (
+        // Inline settings are left out at `labels`; their reserved space keeps the ports in place.
+        <GraphNodeBody
+          height={geometry.bodyHeight}
+          aria-hidden="true"
+          data-detail-placeholder="true"
+          className="bg-muted/30"
+        />
       ) : null}
-      {collapsed ? (
+      {overview ? null : collapsed ? (
         <GraphNodeMinimizedPorts
           node={resolvedNode}
           geometry={geometry}
@@ -378,7 +440,7 @@ export function GraphNode({
               ports={resolvedNode.inputs ?? []}
               disabled={inputDisabled}
               showHeader={showPortColumnHeaders}
-              renderPortContent={renderPortContent}
+              renderPortContent={inlineSettings ? renderPortContent : undefined}
               onClick={onInputClick}
               onPointerUp={onInputPointerUp}
               getAriaLabel={getInputAriaLabel}
@@ -393,7 +455,7 @@ export function GraphNode({
               ports={resolvedNode.outputs ?? []}
               disabled={outputDisabled || readOnly}
               showHeader={showPortColumnHeaders}
-              renderPortContent={renderPortContent}
+              renderPortContent={inlineSettings ? renderPortContent : undefined}
               onClick={onOutputClick}
               onPointerDown={onOutputPointerDown}
               onPointerUp={onOutputPointerUp}

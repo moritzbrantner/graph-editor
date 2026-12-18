@@ -703,6 +703,48 @@ and geometry:
   computes the states headlessly, `GraphNode` renders them from `connectionTargets`, and
   `renderPortContent` receives the port's `connectionTarget`.
 
+#### Semantic zoom
+
+`GraphCanvas` draws each node at a detail level chosen from the zoom (`semanticZoom`, also on
+`GraphWorkbench`). At low zoom it keeps graph structure and node identity; zooming in reveals
+labels and ports, then inline settings:
+
+| Level      | Zoom (default)           | A node draws                                                                                        |
+| ---------- | ------------------------ | --------------------------------------------------------------------------------------------------- |
+| `overview` | below `labelsZoom` (0.6) | shell, tone, selection, status icon, and a label that stays about 12 screen pixels tall             |
+| `labels`   | from `labelsZoom`        | header, description, chip, menu, labels and ports; the body keeps its space as an empty placeholder |
+| `full`     | from `fullZoom` (0.75)   | everything, including `renderNodeBody`, `renderPortContent` and `renderMinimizedNodeContent`        |
+
+- Geometry never depends on the level. Every node keeps the size and port anchors of
+  `getGraphEditorNodeGeometry`, so edges, hit testing, snapping, bounds and the minimap are the
+  same at every level and a level change moves nothing. Manual minimize/restore is a separate,
+  persisted presentation that applies at every level.
+- Transitions are stable: once the zoom crosses a threshold, it must move back past it by
+  `hysteresis` (0.03) before the level returns, so a resting or jittery zoom never flips the
+  level. Wheel and pinch zoom stay anchored at the pointer, and toolbar zoom at the middle of the
+  view, so **Fit view** and zooming back in return to the same place.
+- Interaction reveals detail where it is needed. The focused node is drawn in full, so Tab
+  into an overview node reaches its ports and settings and its focus outline stays at least 2
+  screen pixels wide. The nodes of a connection gesture, and the node a connection drag hovers,
+  are drawn with their ports, so a connection can be targeted at any level. A level change keeps
+  focus, selection and the viewport, and never edits the document.
+- Nothing is only visual: an overview node's select button keeps the label as its name and
+  describes its ports and status (`describeGraphNodeOverview`, as `aria-description`). The
+  toolbar shows the level next to the zoom in a polite status region. At overview, edges keep a
+  stroke of at least 2 screen pixels.
+- Hosts choose per node type with `getNodeDetailLevel(node, level)`, for example `full` for a
+  preview node that stays useful when small; focus and connection gestures can still raise it.
+  `onDetailLevelChange(level)` reports changes, `semanticZoom={{ labelsZoom, fullZoom,
+  hysteresis }}` moves the thresholds, and `semanticZoom={false}` draws full detail at every
+  zoom. Surfaces and nodes carry `data-detail-level`. `GraphNode` takes the same `detailLevel`
+  outside a canvas; `getGraphCanvasDetailLevel` and `resolveGraphCanvasSemanticZoom` compute
+  levels headlessly.
+- Less detail is less work. Overview nodes mount no port rows or host content: on the 5,000-node
+  fixture at zoom 0.1 (`?fixture=large-graph&zoom=0.1`, compare `&semanticZoom=off`), the same
+  1,015 rendered nodes mount 17,478 instead of 41,838 viewport elements and no ports. Work
+  counters `nodeDetailPlans` and `portsRendered` record it. `?fixture=semantic-zoom` shows a mixed
+  graph at every level.
+
 #### Theme tokens
 
 The React layer draws its nodes, ports, edges and canvas chrome only from the semantic tokens of
