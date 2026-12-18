@@ -30,6 +30,7 @@ import * as React from "react";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
+import { ConnectionDropFixture } from "./connection-drop-fixture";
 import {
   ProcessMap,
   type ProcessMapStatus,
@@ -260,6 +261,10 @@ function App() {
 
   if (fixture === "canvas-connection-validation") {
     return <CanvasConnectionValidationFixture />;
+  }
+
+  if (fixture === "connection-drop") {
+    return <ConnectionDropFixture />;
   }
 
   if (fixture === "compact-ports") {

@@ -32,6 +32,7 @@ import {
 } from "../../nodes";
 import {
   describeGraphCanvasConnectionRejection,
+  getGraphCanvasConnectionDropTarget,
   getGraphCanvasConnectionTargets,
   getGraphCanvasConnectionValidity,
   getGraphCanvasEdgeStatusColor,
@@ -57,6 +58,7 @@ import {
   type GraphCanvasConnection,
   type GraphCanvasConnectionAttemptInput,
   type GraphCanvasConnectionDrag,
+  type GraphCanvasConnectionDrop,
   type GraphCanvasConnectionGesture,
   type GraphCanvasConnectionRejection,
   type GraphCanvasDisconnectReason,
@@ -193,6 +195,7 @@ export function GraphCanvas({
   isConnectionValid = getGraphCanvasConnectionValidity,
   onConnectionStart,
   onConnectionCancel,
+  onConnectionDrop,
   onConnectionComplete,
   onConnectionDisconnect,
   onConnectionCreate,
@@ -1728,7 +1731,53 @@ export function GraphCanvas({
       return;
     }
 
+    // A release on a matching port was an attempt (refused or not), never a drop.
+    if (!portElement && reportConnectionDrop(event, connectionDrag)) {
+      interaction.clearConnection();
+      return;
+    }
+
     cancelOrDetachConnectionDrag();
+  };
+
+  /**
+   * Offers a drag released away from any port to `onConnectionDrop` (#193). A release within the
+   * click tolerance of the press is a tap, not a drop. Returns true when the host took the drop.
+   */
+  const reportConnectionDrop = (
+    event: React.PointerEvent<HTMLElement> | React.MouseEvent<HTMLElement>,
+    connectionDrag: GraphCanvasConnectionDrag,
+  ) => {
+    if (!onConnectionDrop) {
+      return false;
+    }
+    const { zoom } = interaction.getViewport();
+    const graphPoint = getGraphCanvasPointerPoint(event, viewportRef.current, zoom);
+    if (
+      !isBeyondClickTolerance(
+        { x: connectionDrag.startPoint.x * zoom, y: connectionDrag.startPoint.y * zoom },
+        { x: graphPoint.x * zoom, y: graphPoint.y * zoom },
+      )
+    ) {
+      return false;
+    }
+    const clientPoint = getWorkflowPointer(event);
+    const target = getGraphCanvasConnectionDropTarget(
+      document.elementFromPoint?.(clientPoint.x, clientPoint.y),
+      surfaceRef.current,
+      clientPoint,
+    );
+    if (!target) {
+      return false;
+    }
+    const drop: GraphCanvasConnectionDrop = {
+      ...getGraphCanvasConnectionDropOrigin(connectionDrag),
+      ...target,
+      clientPoint,
+      graphPoint,
+      pointerType: (isGraphCanvasPointerEvent(event) && event.pointerType) || "mouse",
+    };
+    return onConnectionDrop(drop) === true;
   };
 
   const changeNodeMinimized = React.useCallback(
@@ -2517,6 +2566,31 @@ type GraphCanvasGestureCapture = {
 };
 
 type GraphCanvasInputEvent = React.PointerEvent<Element> | React.MouseEvent<Element>;
+
+/**
+ * The attached end of a dropped drag: a new connection's source output, or the end of a rewired
+ * Edge that is not being dragged (its source for a dragged target, its target for a dragged
+ * source).
+ */
+function getGraphCanvasConnectionDropOrigin(
+  drag: GraphCanvasConnectionDrag,
+): Pick<GraphCanvasConnectionDrop, "operation" | "endpoint" | "edge"> {
+  if (drag.type === "new") {
+    return {
+      operation: "create",
+      endpoint: { nodeId: drag.sourceNodeId, portId: drag.sourcePortId, direction: "output" },
+    };
+  }
+  const { edge } = drag;
+  return {
+    operation: "rewire",
+    endpoint:
+      drag.type === "rewire-target"
+        ? { nodeId: edge.sourceNodeId, portId: edge.sourcePortId, direction: "output" }
+        : { nodeId: edge.targetNodeId, portId: edge.targetPortId, direction: "input" },
+    edge,
+  };
+}
 
 const isGraphCanvasPointerEvent = (
   event: GraphCanvasInputEvent,

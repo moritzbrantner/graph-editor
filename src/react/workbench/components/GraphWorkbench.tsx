@@ -63,6 +63,7 @@ export function GraphWorkbench<
     renderCanvasOverlay,
     onCanvasContextMenuCapture,
     onCanvasDoubleClickCapture,
+    onConnectionDrop,
     hotkeys: controlledHotkeys,
     defaultHotkeys = {},
     onHotkeysChange,
@@ -282,6 +283,7 @@ export function GraphWorkbench<
                 renderCanvasOverlay={renderCanvasOverlay}
                 onCanvasContextMenuCapture={onCanvasContextMenuCapture}
                 onCanvasDoubleClickCapture={onCanvasDoubleClickCapture}
+                onConnectionDrop={onConnectionDrop}
               />
             </div>
           </EditorPaneMain>

@@ -479,6 +479,48 @@ domain details, which the canvas shows verbatim:
 />
 ```
 
+#### Contextual create from a released wire
+
+A connection drag released away from any port it could connect to calls `onConnectionDrop`
+before the preview clears. Hosts use it for the "drag a port into empty space, pick a node,
+auto-connect" loop without tracking the gesture themselves. The drop carries:
+
+- `operation`: `create` for a new drag, `rewire` for a dragged endpoint of an existing edge (then
+  also `edge`);
+- `endpoint`: `{ nodeId, portId, direction }`, the port the drag is still attached to. A new drag
+  and a dragged edge target report the source `output`; a dragged edge source reports the target
+  `input`;
+- `target`: `canvas` for the empty workspace (edges and group frames included, with `groupId`
+  inside a group frame), or `node` with `nodeId` for a release on a node body;
+- `clientPoint` (to place a menu) and `graphPoint` (graph coordinates at the current pan and zoom,
+  to place the new node), and the `pointerType`.
+
+Return `true` to take the drop. The canvas then does nothing else: a new drag does not call
+`onConnectionCancel`, and a rewired edge stays attached, so the host can replace it in the same
+edit. Otherwise the release behaves as before (cancel, or detach the rewired endpoint). No drop is
+reported for a tap (click-to-connect), a release on a port of the needed direction (accepted or
+refused, see `onConnectionReject`), a release outside the canvas or over the minimap, Escape, or a
+cancelled pointer. `GraphWorkbench` passes the same drop with its controller as
+`onConnectionDrop(drop, controller)`.
+
+```tsx
+<GraphCanvas
+  nodes={nodes}
+  edges={edges}
+  onConnectionDrop={(drop) => {
+    if (drop.target !== "canvas" || drop.operation !== "create") return;
+    // The host owns candidates, validation and the atomic create-and-connect edit.
+    openNodeSearch({ at: drop.clientPoint, place: drop.graphPoint, from: drop.endpoint });
+    return true;
+  }}
+/>
+```
+
+The canvas never offers candidates or creates nodes. Drags start from outputs or from existing
+edge endpoints; a drag from an unconnected input (a reverse, "find me a source" drag) and a
+keyboard equivalent are not part of this callback. Keyboard and touch users can reach the same
+host search from a port command.
+
 #### Composing node content
 
 Domain editors put their own controls inside nodes through `renderNodeBody`. They don't need
