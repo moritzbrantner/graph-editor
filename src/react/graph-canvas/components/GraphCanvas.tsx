@@ -104,6 +104,7 @@ import {
   type GraphCanvasEdgeDropItem,
   type GraphCanvasEdgeDropVerdict,
   type GraphCanvasEdgeMenuContext,
+  type GraphCanvasGroupMenuContext,
   type GraphCanvasGroup,
   type GraphCanvasNodeData,
   type GraphCanvasPoint,
@@ -168,6 +169,7 @@ import {
   type GraphCanvasWireTieRoute,
 } from "../wire-ties";
 import { GraphCanvasAnnotationLayer } from "./GraphCanvasAnnotations";
+import { GraphCanvasContextMenu, type GraphCanvasContextMenuState } from "./GraphCanvasContextMenu";
 import { GraphCanvasDependencyTraceBar } from "./GraphCanvasDependencyTraceBar";
 import {
   GraphCanvasEdgeDropHint,
@@ -175,7 +177,6 @@ import {
   GraphCanvasEdgeDropStatus,
 } from "./GraphCanvasEdgeDrop";
 import { GraphCanvasEdgeHandle } from "./GraphCanvasEdgeHandle";
-import { GraphCanvasEdgeMenu, type GraphCanvasEdgeMenuState } from "./GraphCanvasEdgeMenu";
 import { GraphCanvasGroupFrame } from "./GraphCanvasGroupFrame";
 import {
   GraphCanvasConnectionPreview,
@@ -203,8 +204,8 @@ const noEdgeIds: readonly string[] = [];
 const noNodeSearchResults: GraphEditorNodeSearchResults = { results: [], total: 0, candidates: 0 };
 /** A dragged node over an Edge when the host gives no `getNodeDropOnEdge`. */
 const graphCanvasValidEdgeDropVerdict: GraphCanvasEdgeDropVerdict = { valid: true };
-/** A touch press held this long on an Edge opens its menu (#200). */
-const graphCanvasEdgeLongPressDelay = 500;
+/** A touch press held this long on an Edge (#200) or a group frame (#221) opens its menu. */
+const graphCanvasMenuLongPressDelay = 500;
 /** Screen pixels kept free around a node the finder brings into view (#161). */
 const graphCanvasFocusPadding = 32;
 
@@ -290,6 +291,9 @@ export function GraphCanvas({
   onNodeDropOnEdge,
   getEdgeMenuItems,
   edgeMenuLabel,
+  getGroupMenuItems,
+  groupMenuLabel,
+  renderGroupTitle,
   onConnectionComplete,
   onConnectionDisconnect,
   onConnectionCreate,
@@ -395,11 +399,15 @@ export function GraphCanvas({
     item: GraphCanvasEdgeDropItem;
     verdict: GraphCanvasEdgeDropVerdict | null;
   } | null>(null);
-  // The Edge context menu (#200), and a touch press that opens it after a long press.
-  const [edgeMenu, setEdgeMenu] = React.useState<GraphCanvasEdgeMenuState | null>(null);
-  /** The Edge whose menu is open, read at event time to ignore a second open of the same menu. */
-  const edgeMenuOpenRef = React.useRef<string | null>(null);
-  const edgeLongPressRef = React.useRef<{
+  // The Edge (#200) or group (#221) context menu, and a touch press that opens one after a long
+  // press.
+  const [contextMenu, setContextMenu] = React.useState<GraphCanvasContextMenuState | null>(null);
+  /**
+   * The target whose menu is open (`edge:<id>` or `group:<id>`), read at event time to ignore a
+   * second open of the same menu.
+   */
+  const contextMenuOpenRef = React.useRef<string | null>(null);
+  const menuLongPressRef = React.useRef<{
     pointerId: number;
     start: GraphCanvasPoint;
     timer: ReturnType<typeof setTimeout>;
@@ -2717,45 +2725,249 @@ export function GraphCanvas({
     ) {
       selectEdge(edge);
     }
-    edgeMenuOpenRef.current = edge.id;
-    setEdgeMenu({ edge, items, context, open: true });
+    cancelMenuLongPress();
+    contextMenuOpenRef.current = `edge:${edge.id}`;
+    setContextMenu((current) => ({
+      kind: "edge",
+      target: edge,
+      items,
+      context,
+      open: true,
+      openId: (current?.openId ?? 0) + 1,
+    }));
     return true;
   };
 
-  const closeEdgeMenu = React.useCallback(() => {
-    edgeMenuOpenRef.current = null;
-    setEdgeMenu((current) => (current?.open ? { ...current, open: false } : current));
+  /**
+   * Opens a group's menu (#221) when the host offers actions for it; returns whether it opened. A
+   * group drag the press started (a touch long-press) ends first, unmoved, so the finger lifting
+   * off the menu moves nothing.
+   */
+  const openGroupMenu = (
+    group: GraphCanvasGroup,
+    context: GraphCanvasGroupMenuContext,
+    returnFocus: "trigger" | "frame",
+  ) => {
+    const items = getGroupMenuItems?.(group) ?? [];
+    if (items.length === 0) {
+      return false;
+    }
+    cancelMenuLongPress();
+    if (interaction.getState().nodeDrag) {
+      abortGestures();
+    }
+    if (
+      !isGraphCanvasSelectionItemSelected(interaction.getSelection(), {
+        type: "group",
+        id: group.id,
+      })
+    ) {
+      selectItem({ type: "group", id: group.id });
+    }
+    contextMenuOpenRef.current = `group:${group.id}`;
+    setContextMenu((current) => ({
+      kind: "group",
+      target: group,
+      items,
+      context,
+      open: true,
+      returnFocus,
+      openId: (current?.openId ?? 0) + 1,
+    }));
+    return true;
+  };
+
+  const closeContextMenu = React.useCallback(() => {
+    contextMenuOpenRef.current = null;
+    setContextMenu((current) => (current?.open ? { ...current, open: false } : current));
   }, []);
 
-  /** Back to the Edge the menu belonged to, or to the canvas when it is gone. */
-  const restoreEdgeFocus = React.useCallback((edgeId: string) => {
+  /**
+   * Back to what the menu belonged to (the Edge, or the group's trigger or frame), or to the canvas
+   * when it is gone.
+   */
+  const restoreContextMenuFocus = React.useCallback((menu: GraphCanvasContextMenuState) => {
     const surface = surfaceRef.current;
-    const edgeElement = [
-      ...(surface?.querySelectorAll<SVGElement>("[data-slot='workflow-builder-edge-hit']") ?? []),
-    ].find((element) => element.dataset.edgeId === edgeId);
-    (edgeElement ?? surface)?.focus({ preventScroll: true });
+    const slot =
+      menu.kind === "edge"
+        ? "workflow-builder-edge-hit"
+        : menu.returnFocus === "trigger"
+          ? "workflow-builder-group-menu-trigger"
+          : "workflow-builder-group";
+    const element = [
+      ...(surface?.querySelectorAll<HTMLElement | SVGElement>(`[data-slot='${slot}']`) ?? []),
+    ].find((candidate) =>
+      menu.kind === "edge"
+        ? candidate.dataset.edgeId === menu.target.id
+        : candidate.dataset.groupId === menu.target.id,
+    );
+    (element ?? surface)?.focus({ preventScroll: true });
   }, []);
 
-  const cancelEdgeLongPress = () => {
-    const press = edgeLongPressRef.current;
+  const cancelMenuLongPress = () => {
+    const press = menuLongPressRef.current;
     if (press) {
       clearTimeout(press.timer);
-      edgeLongPressRef.current = null;
+      menuLongPressRef.current = null;
     }
   };
   React.useEffect(
     () => () => {
-      const press = edgeLongPressRef.current;
+      const press = menuLongPressRef.current;
       if (press) clearTimeout(press.timer);
     },
     [],
   );
+
+  /**
+   * Starts a touch long-press that calls `open` at the press point unless the finger moves past
+   * the click tolerance or lifts first (#200, #221). Other pointers start nothing.
+   */
+  const startMenuLongPress = (
+    event: React.PointerEvent<Element>,
+    open: (context: GraphCanvasEdgeMenuContext) => void,
+  ) => {
+    if (event.pointerType !== "touch" || !event.isPrimary) {
+      return;
+    }
+    cancelMenuLongPress();
+    const start = getWorkflowPointer(event);
+    const graphPoint = getGraphCanvasPointerPoint(
+      event,
+      viewportRef.current,
+      interaction.getViewport().zoom,
+    );
+    menuLongPressRef.current = {
+      pointerId: event.pointerId,
+      start,
+      timer: setTimeout(() => {
+        menuLongPressRef.current = null;
+        open({ input: "pointer", clientPoint: start, graphPoint });
+      }, graphCanvasMenuLongPressDelay),
+    };
+  };
+
+  /** Ends a pending long-press once its finger moves past the click tolerance. */
+  const trackMenuLongPress = (event: React.PointerEvent<Element>) => {
+    const press = menuLongPressRef.current;
+    if (
+      press &&
+      press.pointerId === event.pointerId &&
+      isBeyondClickTolerance(press.start, getWorkflowPointer(event))
+    ) {
+      cancelMenuLongPress();
+    }
+  };
+
+  /** Whether a key opens a context menu: ContextMenu, or Shift+F10. */
+  const isContextMenuKey = (event: React.KeyboardEvent<Element>) =>
+    event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey);
+
+  /** The press point of a right-click, in client and graph coordinates. */
+  const getContextMenuPressContext = (
+    event: React.MouseEvent<Element>,
+  ): GraphCanvasEdgeMenuContext => ({
+    input: "pointer",
+    clientPoint: getWorkflowPointer(event),
+    graphPoint: getGraphCanvasPointerPoint(
+      event,
+      viewportRef.current,
+      interaction.getViewport().zoom,
+    ),
+  });
 
   /** The client point of a graph point at the current pan and zoom. */
   const getGraphCanvasClientPoint = (point: GraphCanvasPoint): GraphCanvasPoint => {
     const rect = viewportRef.current?.getBoundingClientRect();
     const { zoom } = interaction.getViewport();
     return rect ? { x: rect.left + point.x * zoom, y: rect.top + point.y * zoom } : point;
+  };
+
+  /** The graph point of a client point at the current pan and zoom. */
+  const getGraphCanvasGraphPoint = (point: GraphCanvasPoint): GraphCanvasPoint => {
+    const rect = viewportRef.current?.getBoundingClientRect();
+    const { zoom } = interaction.getViewport();
+    return rect && zoom > 0
+      ? { x: (point.x - rect.left) / zoom, y: (point.y - rect.top) / zoom }
+      : point;
+  };
+
+  /**
+   * Where a group menu opened from its trigger or the keyboard is anchored (#221): below the
+   * trigger while it is in view, else at the visible part of the frame's header or the card's, so
+   * a group wider or taller than the visible canvas still gets its menu on screen.
+   */
+  const getGroupMenuAnchor = (
+    groupId: string,
+    input: "pointer" | "keyboard",
+  ): GraphCanvasGroupMenuContext => {
+    const surface = surfaceRef.current;
+    const find = (slot: string) =>
+      [...(surface?.querySelectorAll<HTMLElement>(`[data-slot='${slot}']`) ?? [])].find(
+        (element) => element.dataset.groupId === groupId,
+      );
+    const visible = surface?.getBoundingClientRect();
+    const trigger = find("workflow-builder-group-menu-trigger")?.getBoundingClientRect();
+    const inView = (rect: DOMRect) =>
+      !visible ||
+      (rect.left >= visible.left &&
+        rect.right <= visible.right &&
+        rect.top >= visible.top &&
+        rect.bottom <= visible.bottom);
+    let clientPoint: GraphCanvasPoint;
+    if (trigger && (trigger.width > 0 || trigger.height > 0) && inView(trigger)) {
+      clientPoint = { x: trigger.left, y: trigger.bottom };
+    } else {
+      const frameRect = find("workflow-builder-group")?.getBoundingClientRect();
+      const inset = 8;
+      const clamp = (value: number, min: number, max: number) =>
+        Math.min(Math.max(value, min), Math.max(min, max));
+      clientPoint =
+        frameRect && visible
+          ? {
+              x: clamp(frameRect.left + inset, visible.left + inset, visible.right - inset),
+              y: clamp(frameRect.top, visible.top + inset, visible.bottom - inset),
+            }
+          : frameRect
+            ? { x: frameRect.left, y: frameRect.top }
+            : { x: 0, y: 0 };
+    }
+    return { input, clientPoint, graphPoint: getGraphCanvasGraphPoint(clientPoint) };
+  };
+
+  /** Right-click and long-press on one group's frame or card (#221); none without the seam. */
+  const getGroupFrameMenuHandlers = (group: GraphCanvasGroup) =>
+    getGroupMenuItems
+      ? {
+          "aria-haspopup": "menu" as const,
+          onContextMenu: (event: React.MouseEvent<HTMLDivElement>) => {
+            event.preventDefault();
+            event.stopPropagation();
+            cancelMenuLongPress();
+            // A long press already opened it, or the keyboard did before its native event.
+            if (contextMenuOpenRef.current === `group:${group.id}`) {
+              return;
+            }
+            openGroupMenu(group, getContextMenuPressContext(event), "frame");
+          },
+          onPointerMove: trackMenuLongPress,
+          onPointerUp: cancelMenuLongPress,
+          onPointerCancel: cancelMenuLongPress,
+        }
+      : null;
+
+  /** ContextMenu or Shift+F10 on a focused frame or card opens the group's menu (#221). */
+  const handleGroupMenuKey = (
+    event: React.KeyboardEvent<HTMLDivElement>,
+    group: GraphCanvasGroup,
+  ) => {
+    if (!getGroupMenuItems || !isContextMenuKey(event)) {
+      return false;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    openGroupMenu(group, getGroupMenuAnchor(group.id, "keyboard"), "frame");
+    return true;
   };
 
   /** Edge-menu handlers for one Edge's hit path; none without `getEdgeMenuItems`. */
@@ -2765,62 +2977,24 @@ export function GraphCanvas({
           "aria-haspopup": "menu" as const,
           onContextMenu: (event: React.MouseEvent<SVGPathElement>) => {
             event.preventDefault();
-            cancelEdgeLongPress();
+            cancelMenuLongPress();
             // A long press already opened it, or the keyboard did before its native event.
-            if (edgeMenuOpenRef.current === edge.id) {
+            if (contextMenuOpenRef.current === `edge:${edge.id}`) {
               return;
             }
-            openEdgeMenu(edge, {
-              input: "pointer",
-              clientPoint: getWorkflowPointer(event),
-              graphPoint: getGraphCanvasPointerPoint(
-                event,
-                viewportRef.current,
-                interaction.getViewport().zoom,
-              ),
-            });
+            openEdgeMenu(edge, getContextMenuPressContext(event));
           },
-          onPointerDown: (event: React.PointerEvent<SVGPathElement>) => {
-            if (event.pointerType !== "touch" || !event.isPrimary) {
-              return;
-            }
-            cancelEdgeLongPress();
-            const start = getWorkflowPointer(event);
-            const graphPoint = getGraphCanvasPointerPoint(
-              event,
-              viewportRef.current,
-              interaction.getViewport().zoom,
-            );
-            edgeLongPressRef.current = {
-              pointerId: event.pointerId,
-              start,
-              timer: setTimeout(() => {
-                edgeLongPressRef.current = null;
-                openEdgeMenu(edge, { input: "pointer", clientPoint: start, graphPoint });
-              }, graphCanvasEdgeLongPressDelay),
-            };
-          },
-          onPointerMove: (event: React.PointerEvent<SVGPathElement>) => {
-            const press = edgeLongPressRef.current;
-            if (
-              press &&
-              press.pointerId === event.pointerId &&
-              isBeyondClickTolerance(press.start, getWorkflowPointer(event))
-            ) {
-              cancelEdgeLongPress();
-            }
-          },
-          onPointerUp: cancelEdgeLongPress,
-          onPointerCancel: cancelEdgeLongPress,
+          onPointerDown: (event: React.PointerEvent<SVGPathElement>) =>
+            startMenuLongPress(event, (context) => openEdgeMenu(edge, context)),
+          onPointerMove: trackMenuLongPress,
+          onPointerUp: cancelMenuLongPress,
+          onPointerCancel: cancelMenuLongPress,
         }
       : null;
 
   /** ContextMenu or Shift+F10 on a focused Edge opens its menu at the Edge's middle. */
   const handleEdgeMenuKey = (event: React.KeyboardEvent<SVGPathElement>, edge: GraphCanvasEdge) => {
-    if (
-      !getEdgeMenuItems ||
-      !(event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey))
-    ) {
+    if (!getEdgeMenuItems || !isContextMenuKey(event)) {
       return false;
     }
     event.preventDefault();
@@ -3398,12 +3572,18 @@ export function GraphCanvas({
     >
       {/* Outside the surface, so presses in the (portaled) menu never reach canvas gestures. First,
           so its zero-size anchor never takes part in the stacked layout. */}
-      {edgeMenu && getEdgeMenuItems ? (
-        <GraphCanvasEdgeMenu
-          menu={edgeMenu}
-          label={edgeMenuLabel ?? describeEdgeEndpoints(edgeMenu.edge, nodeById)}
-          onClose={closeEdgeMenu}
-          restoreFocus={restoreEdgeFocus}
+      {contextMenu &&
+      (contextMenu.kind === "edge" ? getEdgeMenuItems : getGroupMenuItems) !== undefined ? (
+        <GraphCanvasContextMenu
+          key={contextMenu.openId}
+          menu={contextMenu}
+          label={
+            contextMenu.kind === "edge"
+              ? (edgeMenuLabel ?? describeEdgeEndpoints(contextMenu.target, nodeById))
+              : (groupMenuLabel ?? contextMenu.target.label)
+          }
+          onClose={closeContextMenu}
+          restoreFocus={restoreContextMenuFocus}
         />
       ) : null}
       {showToolbar ? (
@@ -3576,6 +3756,9 @@ export function GraphCanvas({
             const sourceGroup = groups.find((candidate) => candidate.id === group.groupId);
             const selected = currentSelectedGroupIds.includes(group.groupId);
             const card = collapseProjection?.groupById.get(group.groupId) ?? null;
+            // Host group actions (#221): a trigger and frame gestures only when there are actions.
+            const hasMenu =
+              sourceGroup !== undefined && (getGroupMenuItems?.(sourceGroup).length ?? 0) > 0;
             return (
               <GraphCanvasGroupFrame
                 key={group.groupId}
@@ -3583,6 +3766,33 @@ export function GraphCanvas({
                 label={sourceGroup?.label ?? group.groupId}
                 bounds={group.bounds}
                 collapsed={card}
+                menu={
+                  hasMenu
+                    ? {
+                        open:
+                          contextMenu?.kind === "group" &&
+                          contextMenu.open &&
+                          contextMenu.target.id === group.groupId,
+                        onOpen: (_trigger, input) =>
+                          openGroupMenu(
+                            sourceGroup,
+                            getGroupMenuAnchor(group.groupId, input),
+                            "trigger",
+                          ),
+                      }
+                    : null
+                }
+                frameMenuHandlers={hasMenu ? getGroupFrameMenuHandlers(sourceGroup) : null}
+                titleContent={
+                  sourceGroup
+                    ? renderGroupTitle?.({
+                        group: sourceGroup,
+                        collapsed: card !== null,
+                        selected,
+                        readOnly,
+                      })
+                    : undefined
+                }
                 // A collapsed card stands for its members on a dependency trace (#161).
                 dependencyTrace={
                   card && traceResult
@@ -3604,6 +3814,12 @@ export function GraphCanvas({
                     { type: "group", id: group.groupId },
                     getSelectionModeFromEvent(event),
                   );
+                  if (hasMenu) {
+                    // A touch held still opens the group menu (#221); moving first drags.
+                    startMenuLongPress(event, (context) =>
+                      openGroupMenu(sourceGroup, context, "frame"),
+                    );
+                  }
                   if (readOnly || (event.button !== 0 && event.button !== undefined)) {
                     return;
                   }
@@ -3638,6 +3854,9 @@ export function GraphCanvas({
                   );
                 }}
                 onFrameKeyDown={(event) => {
+                  if (hasMenu && handleGroupMenuKey(event, sourceGroup)) {
+                    return;
+                  }
                   if (event.key === "Enter" || event.key === " ") {
                     event.preventDefault();
                     selectItem({ type: "group", id: group.groupId });

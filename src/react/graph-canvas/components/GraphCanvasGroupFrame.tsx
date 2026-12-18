@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@moritzbrantner/ui";
-import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
+import { ChevronDownIcon, ChevronRightIcon, MoreHorizontalIcon } from "lucide-react";
 import * as React from "react";
 
 import {
@@ -11,7 +11,31 @@ import {
   type GraphEditorBounds,
   type GraphEditorCollapsedGroup,
 } from "../../../core";
+import { graphCanvasOverlayAttribute } from "../index-core";
 import type { GraphCanvasDetailLevel } from "../semantic-zoom";
+
+/** Header control sizes and the inset from the frame's or card's edge, in graph pixels. */
+const expandedControlSize = 20;
+const collapsedControlSize = 28;
+const controlInset = 8;
+/** Where the title starts after the collapse toggle, or without it. */
+const expandedTitleLeft = { toggle: 32, plain: 8 };
+const collapsedTitleLeft = { toggle: 40, plain: 12 };
+/** The collapsed card's count chip, right of the title. */
+const collapsedCountReserve = 80;
+
+/** The group menu trigger of one frame (#221). */
+export type GraphCanvasGroupFrameMenu = {
+  open: boolean;
+  /** Opens the menu from the trigger; `input` is `keyboard` for a key-activated click. */
+  onOpen: (trigger: HTMLButtonElement, input: "pointer" | "keyboard") => void;
+};
+
+/** Context-menu gestures on the frame itself: right-click and touch long-press (#221). */
+export type GraphCanvasGroupFrameMenuHandlers = Pick<
+  React.HTMLAttributes<HTMLDivElement>,
+  "aria-haspopup" | "onContextMenu" | "onPointerMove" | "onPointerUp" | "onPointerCancel"
+>;
 
 type GraphCanvasGroupFrameProps = {
   groupId: string;
@@ -29,13 +53,20 @@ type GraphCanvasGroupFrameProps = {
   onToggle: (groupId: string, collapsed: boolean) => void;
   onFramePointerDown: (event: React.PointerEvent<HTMLDivElement>) => void;
   onFrameKeyDown: (event: React.KeyboardEvent<HTMLDivElement>) => void;
+  /** The group menu trigger; null without host group actions. */
+  menu?: GraphCanvasGroupFrameMenu | null;
+  /** Right-click and long-press handlers on the frame; none without host group actions. */
+  frameMenuHandlers?: GraphCanvasGroupFrameMenuHandlers | null;
+  /** Host title content replacing the label (#221); undefined for the default title. */
+  titleContent?: React.ReactNode;
 };
 
 /**
  * A group's frame (#162). Expanded, a dashed frame with a title chip; collapsed, a card with the
  * title, member count and one row per boundary port, whose anchors the crossing Edges attach to.
- * The frame selects and drags the group (owned by GraphCanvas); the collapse toggle is a sibling
- * button, so the frame never nests an interactive control.
+ * The frame selects and drags the group (owned by GraphCanvas); the collapse toggle, the group
+ * menu trigger and a host title (#221) are siblings, so the frame never nests an interactive
+ * control. The toggle sits at the left of the header, the menu trigger at its right.
  */
 export function GraphCanvasGroupFrame({
   groupId,
@@ -49,6 +80,9 @@ export function GraphCanvasGroupFrame({
   onToggle,
   onFramePointerDown,
   onFrameKeyDown,
+  menu,
+  frameMenuHandlers,
+  titleContent,
 }: GraphCanvasGroupFrameProps) {
   const overview = detailLevel === "overview";
   // The name is the visible title; the state and summary are the description (#162).
@@ -56,9 +90,21 @@ export function GraphCanvasGroupFrame({
     ? `Collapsed group: ${describeGraphEditorCollapsedGroup(collapsed)}`
     : undefined;
   const memberCount = collapsed?.nodeIds.length ?? 0;
+  const controlSize = collapsed ? collapsedControlSize : expandedControlSize;
+  const menuReserve = menu ? controlSize + controlInset * 2 : 0;
+  const titleLeft = collapsed
+    ? canToggle
+      ? collapsedTitleLeft.toggle
+      : collapsedTitleLeft.plain
+    : canToggle
+      ? expandedTitleLeft.toggle
+      : expandedTitleLeft.plain;
+  const collapsedTitleRight = (overview ? controlInset : collapsedCountReserve) + menuReserve;
+  const hostTitle = titleContent !== undefined;
   return (
     <>
       <div
+        {...frameMenuHandlers}
         data-slot="workflow-builder-group"
         data-group-id={groupId}
         data-selected={selected ? "true" : undefined}
@@ -88,37 +134,69 @@ export function GraphCanvasGroupFrame({
         {collapsed ? (
           <div
             data-slot="workflow-builder-group-header"
-            className={cn(
-              "flex items-center border-b",
-              canToggle ? "pl-10" : "pl-3",
-              overview ? "pr-2" : "pr-20",
-              selected && "border-primary/40",
-            )}
-            style={{ height: graphEditorCollapsedGroupHeaderHeight }}
+            className={cn("flex items-center border-b", selected && "border-primary/40")}
+            style={{
+              height: graphEditorCollapsedGroupHeaderHeight,
+              paddingLeft: titleLeft,
+              paddingRight: collapsedTitleRight,
+            }}
           >
-            <span
-              className={cn(
-                "min-w-0 flex-1 truncate font-medium text-foreground",
-                overview
-                  ? "[font-size:max(12px,calc(12px/var(--graph-canvas-zoom,1)))]"
-                  : "text-sm",
-              )}
-            >
-              {label}
-            </span>
+            {hostTitle ? null : (
+              <span
+                className={cn(
+                  "min-w-0 flex-1 truncate font-medium text-foreground",
+                  overview
+                    ? "[font-size:max(12px,calc(12px/var(--graph-canvas-zoom,1)))]"
+                    : "text-sm",
+                )}
+              >
+                {label}
+              </span>
+            )}
           </div>
-        ) : (
+        ) : hostTitle ? null : (
           <span
             data-slot="workflow-builder-group-header"
-            className={cn(
-              "absolute -top-5 max-w-full truncate rounded bg-background px-1.5 py-0.5",
-              canToggle ? "left-8" : "left-2",
-            )}
+            className="absolute -top-5 truncate rounded bg-background px-1.5 py-0.5"
+            style={{
+              left: titleLeft,
+              maxWidth: menu ? `calc(100% - ${titleLeft + menuReserve}px)` : "100%",
+            }}
           >
             {label}
           </span>
         )}
       </div>
+      {hostTitle ? (
+        // A host title, such as a rename field, is drawn in place over the header as an overlay:
+        // presses and keys there are its own, never a group selection, drag or canvas shortcut.
+        <div
+          data-slot="workflow-builder-group-title"
+          data-group-id={groupId}
+          {...{ [graphCanvasOverlayAttribute]: "" }}
+          className={cn(
+            "absolute flex min-w-0 items-center",
+            collapsed ? "text-sm font-medium text-foreground" : "text-xs",
+          )}
+          style={
+            collapsed
+              ? {
+                  left: bounds.x + titleLeft,
+                  top: bounds.y,
+                  width: Math.max(0, bounds.width - titleLeft - collapsedTitleRight),
+                  height: graphEditorCollapsedGroupHeaderHeight,
+                }
+              : {
+                  left: bounds.x + titleLeft,
+                  top: bounds.y - expandedControlSize,
+                  maxWidth: Math.max(0, bounds.width - titleLeft - (menuReserve || controlInset)),
+                  height: expandedControlSize,
+                }
+          }
+        >
+          {titleContent}
+        </div>
+      ) : null}
       {collapsed ? (
         // The count and boundary port rows are drawn beside the frame, not inside it: the frame's
         // accessible name stays its visible title, and the card's description speaks the summary.
@@ -136,8 +214,11 @@ export function GraphCanvasGroupFrame({
           {overview ? null : (
             <span
               data-slot="workflow-builder-group-count"
-              className="absolute right-2 rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground tabular-nums"
-              style={{ top: (graphEditorCollapsedGroupHeaderHeight - 20) / 2 }}
+              className="absolute rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground tabular-nums"
+              style={{
+                top: (graphEditorCollapsedGroupHeaderHeight - 20) / 2,
+                right: menu ? menuReserve : controlInset,
+              }}
             >
               {memberCount === 1 ? "1 node" : `${memberCount} nodes`}
             </span>
@@ -218,6 +299,41 @@ export function GraphCanvasGroupFrame({
           ) : (
             <ChevronDownIcon className="size-3.5" aria-hidden="true" />
           )}
+        </button>
+      ) : null}
+      {menu ? (
+        <button
+          type="button"
+          data-slot="workflow-builder-group-menu-trigger"
+          data-group-id={groupId}
+          aria-haspopup="menu"
+          aria-expanded={menu.open}
+          aria-label={`Open ${label} group menu`}
+          title={`${label} actions`}
+          className={cn(
+            // The collapse toggle's look, and the same larger hit area for a coarse pointer.
+            "absolute flex items-center justify-center rounded border bg-background text-muted-foreground shadow-sm outline-none after:absolute after:-inset-2 after:content-[''] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+            collapsed ? "size-7" : "size-5",
+            menu.open && "text-foreground",
+          )}
+          style={{
+            left: bounds.x + bounds.width - controlInset - controlSize,
+            top: collapsed
+              ? bounds.y + (graphEditorCollapsedGroupHeaderHeight - controlSize) / 2
+              : bounds.y - expandedControlSize,
+          }}
+          onPointerDown={(event) => event.stopPropagation()}
+          onContextMenu={(event) => {
+            // Its own menu, not the frame's context menu or the browser's.
+            event.preventDefault();
+            event.stopPropagation();
+          }}
+          onClick={(event) => {
+            event.stopPropagation();
+            menu.onOpen(event.currentTarget, event.detail === 0 ? "keyboard" : "pointer");
+          }}
+        >
+          <MoreHorizontalIcon className={collapsed ? "size-4" : "size-3.5"} aria-hidden="true" />
         </button>
       ) : null}
     </>

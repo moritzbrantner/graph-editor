@@ -10,6 +10,7 @@ import {
   type GraphEditorConnectionValidity,
   type GraphEditorDocument,
   type GraphEditorEdge,
+  type GraphEditorGroup,
   type GraphEditorViewport,
   followGraphEditorAttachmentsToNodes,
 } from "../../../core";
@@ -33,12 +34,12 @@ import {
   type GraphCanvasEdge,
   type GraphCanvasNodeData,
 } from "../../graph-canvas";
+import { isGraphCanvasAnnotationKeyboardEvent } from "../../graph-canvas/annotations";
 import {
   getGraphCanvasKeyboardNudgeDelta,
   nudgeGraphCanvasNodes,
   type GraphCanvasKeyboardDirection,
 } from "../../graph-canvas/index-core";
-import { isGraphCanvasAnnotationKeyboardEvent } from "../../graph-canvas/annotations";
 import { isGraphCanvasChromeTarget } from "../../graph-canvas/node-finder";
 import { isGraphCanvasWireTieKeyboardEvent } from "../../graph-canvas/wire-ties";
 import type {
@@ -71,6 +72,9 @@ export function GraphWorkbenchCanvas<
   getNodeDropOnEdge,
   onNodeDropOnEdge,
   getEdgeMenuItems,
+  getGroupMenuItems,
+  groupMenuLabel,
+  renderGroupTitle,
   surfaceGestures,
   semanticZoom,
   nodeFinder,
@@ -128,6 +132,9 @@ export function GraphWorkbenchCanvas<
   | "getNodeDropOnEdge"
   | "onNodeDropOnEdge"
   | "getEdgeMenuItems"
+  | "getGroupMenuItems"
+  | "groupMenuLabel"
+  | "renderGroupTitle"
   | "surfaceGestures"
   | "semanticZoom"
   | "nodeFinder"
@@ -428,6 +435,16 @@ export function GraphWorkbenchCanvas<
         getNodeDropOnEdge={getNodeDropOnEdge && ((input) => getNodeDropOnEdge(input, controller))}
         onNodeDropOnEdge={onNodeDropOnEdge && ((drop) => onNodeDropOnEdge(drop, controller))}
         getEdgeMenuItems={getEdgeMenuItems && ((edge) => getEdgeMenuItems(edge, controller))}
+        // The canvas groups are the document's own group objects (`canvasGroups`).
+        getGroupMenuItems={
+          getGroupMenuItems && ((group) => getGroupMenuItems(group as GraphEditorGroup, controller))
+        }
+        groupMenuLabel={groupMenuLabel}
+        renderGroupTitle={
+          renderGroupTitle &&
+          ((context) =>
+            renderGroupTitle({ ...context, group: context.group as GraphEditorGroup }, controller))
+        }
         getConnectionRejectionMessage={getConnectionRejectionMessage}
         onConnectionDelete={(edge) => {
           controller.dispatch(

@@ -36,22 +36,27 @@ const alignModeIcons: Record<GraphEditorAlignMode, React.ComponentType<{ classNa
   "distribute-vertical": AlignVerticalSpaceAroundIcon,
 };
 
+export type GraphWorkbenchAlignMenuProps<
+  TNodeData = Record<string, unknown>,
+  TEdgeData = Record<string, unknown>,
+  TPortType = unknown,
+> = {
+  controller: GraphWorkbenchController<TNodeData, TEdgeData, TPortType>;
+  /** `toolbar`: an `EditorToolbarButton` trigger; `pad`: a compact icon button. */
+  variant: "toolbar" | "pad";
+};
+
 /**
  * "Align and distribute" (#217): one menu of the eight align commands, on the workbench toolbar
- * and the context pad. Items are the controller's commands, so labels, shortcuts and enabled state
- * follow the command registry. Read-only workbenches show no menu.
+ * and the context pad, and exported for hosts with their own toolbar (#222). Items are the
+ * controller's commands, so labels, shortcuts and enabled state follow the command registry.
+ * Read-only workbenches show no menu.
  */
 export function GraphWorkbenchAlignMenu<
   TNodeData = Record<string, unknown>,
   TEdgeData = Record<string, unknown>,
   TPortType = unknown,
->({
-  controller,
-  variant,
-}: {
-  controller: GraphWorkbenchController<TNodeData, TEdgeData, TPortType>;
-  variant: "toolbar" | "pad";
-}) {
+>({ controller, variant }: GraphWorkbenchAlignMenuProps<TNodeData, TEdgeData, TPortType>) {
   if (controller.readOnly) {
     return null;
   }

@@ -1010,6 +1010,64 @@ Try it with `?example=collapsible-groups`.
   `setGroupsCollapsed(groupIds, collapsed)` and `revealNodes(nodeIds)`, which expands the groups
   hiding those nodes in one undoable step and selects them, for find or "go to" features.
 
+#### Group actions
+
+Groups get the same host seam as nodes (#221), so a host offers rename, ungroup or any other group
+action without drawing its own controls over the canvas. `GraphCanvas` keeps owning the frame, the
+card, their geometry, selection, drag and collapse; the host only supplies the actions and,
+optionally, a title.
+
+- `getGroupMenuItems(group)` returns `GraphCanvasGroupMenuItem`s: the node and Edge menus' item
+  shape (`id`, `label`, `disabled`, `destructive`) with `onSelect(group, context)`. A non-empty list
+  adds a "…" trigger (`data-slot="workflow-builder-group-menu-trigger"`, `aria-haspopup="menu"`) at
+  the right of the expanded frame's title chip and of the collapsed card's header. The menu also
+  opens from a right-click or a touch long-press anywhere on the frame or card (at the press point,
+  so a group wider than the screen keeps its menu reachable), and from ContextMenu or Shift+F10 on
+  a focused frame or card (at the trigger when it is in view, else at the visible part of the
+  header). Opening selects the group. A menu opened by a key focuses its first action. Closing
+  returns focus to the trigger or the frame, unless an action moved it elsewhere, such as into a
+  rename field. `context` has `input` (`pointer` or `keyboard`), `graphPoint` and `clientPoint`.
+  `groupMenuLabel` replaces the default heading, the group's label. An empty list shows no trigger
+  and opens nothing; the function runs while frames render, so keep it cheap.
+- `renderGroupTitle({ group, collapsed, selected, readOnly })` replaces the title in the frame's
+  chip or the card's header, for example with an inline rename field; return `undefined` for the
+  default title. It is drawn beside the frame as an in-place overlay (`graphCanvasOverlayAttribute`):
+  presses there never select or drag the group and keys there are no canvas shortcuts. The frame
+  keeps the label as its accessible name.
+- Like the Edge menu, the group menu is the node menu's primitive, portaled outside the canvas, so
+  its presses and keys never become canvas gestures or shortcuts (#214). Both also work read-only;
+  return `[]` to offer nothing.
+- `GraphWorkbench` passes `getGroupMenuItems(group, controller)`, `groupMenuLabel` and
+  `renderGroupTitle(context, controller)` through with the document's own group. Commit edits
+  through `controller.actions` so each is one undo step.
+
+```tsx
+const [renamingId, setRenamingId] = React.useState<string | null>(null);
+
+<GraphWorkbench
+  runtime={runtime}
+  onRuntimeChange={setRuntime}
+  getGroupMenuItems={(group, controller) => [
+    { id: "rename", label: "Rename", onSelect: () => setRenamingId(group.id) },
+    {
+      id: "ungroup",
+      label: "Ungroup",
+      onSelect: () =>
+        controller.actions.updateDocument(ungroupGraphEditorGroup(controller.document, group.id)),
+    },
+  ]}
+  renderGroupTitle={({ group }, controller) =>
+    renamingId === group.id ? (
+      <RenameField label={group.label} onDone={(label) => commitRename(controller, group, label)} />
+    ) : undefined
+  }
+/>;
+```
+
+The playground passes Rename, Collapse/Expand, Ungroup and Delete contents to every example
+(`examples/workbench/src/group-actions.tsx`); try it with `?example=collapsible-groups`. Another
+action is one more item; nothing in the host positions anything.
+
 #### Align and distribute
 
 Select two or more items and line them up, or three or more and space them evenly (#217). Try it
@@ -1057,7 +1115,9 @@ runtime = applyGraphEditorOperation(
   selected, on the context pad. Each mode is also a command with the same id (`align-left`, …),
   unbound by default and rebindable in the hotkey settings or with `hotkeys`.
   `controller.actions.alignSelection(mode)` aligns the selection with `layoutOptions.pinnedNodeIds`
-  pinned. Read-only workbenches show no menu and run no align command.
+  pinned. Read-only workbenches show no menu and run no align command. A host with its own toolbar
+  renders the same menu with `<GraphWorkbenchAlignMenu controller={controller} variant="toolbar" />`
+  (`variant="pad"` for a compact icon button; #222).
 - `alignGraphEditorNodes(document, nodeIds, alignment, layoutOptions, { groupIds, pinnedNodeIds })`
   and `distributeGraphEditorNodes(document, nodeIds, axis, layoutOptions, …)` are the same
   operation for callers that only align nodes.

@@ -27,6 +27,9 @@ export {
   type GraphCanvasEdgeMenuContext,
   type GraphCanvasEdgeMenuItem,
   type GraphCanvasGroup,
+  type GraphCanvasGroupMenuContext,
+  type GraphCanvasGroupMenuItem,
+  type GraphCanvasGroupTitleContext,
   type GraphCanvasNodeBodyContext,
   type GraphCanvasNodeData,
   type GraphCanvasNodeFinderOptions,
@@ -213,6 +216,7 @@ export {
 
 export {
   GraphWorkbench,
+  GraphWorkbenchAlignMenu,
   GraphWorkbenchCanvas,
   GraphWorkbenchContextPad,
   GraphWorkbenchHotkeySettings,
@@ -223,6 +227,7 @@ export {
   useGraphWorkbenchController,
   type GraphWorkbenchActionError,
   type GraphWorkbenchActionErrorCode,
+  type GraphWorkbenchAlignMenuProps,
   type GraphWorkbenchController,
   type GraphWorkbenchInspectorSchema,
   type GraphWorkbenchKeyboardProps,
