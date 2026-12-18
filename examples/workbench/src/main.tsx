@@ -30,6 +30,7 @@ import * as React from "react";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
+import { CanvasToolbarFixture } from "./canvas-toolbar-fixture";
 import { ConnectionDropFixture } from "./connection-drop-fixture";
 import {
   ProcessMap,
@@ -300,6 +301,10 @@ function App() {
 
   if (fixture === "overlay-press") {
     return <OverlayPressFixture />;
+  }
+
+  if (fixture === "canvas-toolbar") {
+    return <CanvasToolbarFixture />;
   }
 
   if (fixture === "find-and-trace") {
