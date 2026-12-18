@@ -1,12 +1,19 @@
 "use client";
 
+import {
+  ArrowLeftFromLineIcon,
+  ArrowRightFromLineIcon,
+  CopyIcon,
+  GroupIcon,
+  PlusIcon,
+  Rows3Icon,
+  Trash2Icon,
+} from "lucide-react";
 import * as React from "react";
-import { CopyIcon, GroupIcon, PlusIcon, Rows3Icon, Trash2Icon } from "lucide-react";
 
 import { updateGraphEditorNode } from "../../../core";
 import { getGraphEditorNodeSize } from "../../../node-metrics";
 import { clampGraphOverlayPosition } from "../../overlay-position";
-
 import type { GraphWorkbenchController } from "../index-core";
 import {
   getGraphWorkbenchContextPadPosition,
@@ -122,6 +129,12 @@ export function GraphWorkbenchContextPad<
       </GraphWorkbenchIconButton>
       <GraphWorkbenchCommandButton controller={controller} commandId="group-selection">
         <GroupIcon />
+      </GraphWorkbenchCommandButton>
+      <GraphWorkbenchCommandButton controller={controller} commandId="trace-upstream">
+        <ArrowLeftFromLineIcon />
+      </GraphWorkbenchCommandButton>
+      <GraphWorkbenchCommandButton controller={controller} commandId="trace-downstream">
+        <ArrowRightFromLineIcon />
       </GraphWorkbenchCommandButton>
       <GraphWorkbenchCommandButton controller={controller} commandId="delete">
         <Trash2Icon />

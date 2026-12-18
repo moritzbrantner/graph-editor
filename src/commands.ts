@@ -1,4 +1,3 @@
-import type * as React from "react";
 import {
   resolveEditorCommands,
   type EditorCommandContext,
@@ -12,6 +11,7 @@ import {
   resolveEditorHotkeys,
   type EditorHotkeyMap,
 } from "@moenarch/editor-core/hotkeys";
+import type * as React from "react";
 
 import {
   getGraphEditorWireTieByEdgeId,
@@ -35,7 +35,10 @@ export type GraphEditorCommandId =
   | "group-selection"
   | "ungroup-selection"
   | "tie-edges"
-  | "untie-edges";
+  | "untie-edges"
+  | "find-node"
+  | "trace-upstream"
+  | "trace-downstream";
 
 export type GraphEditorCommand = EditorResolvedCommandDefinition<GraphEditorCommandId>;
 
@@ -81,6 +84,9 @@ export const graphEditorCommandShortcuts: EditorHotkeyMap<GraphEditorCommandId> 
   "ungroup-selection": [],
   "tie-edges": [],
   "untie-edges": [],
+  "find-node": ["Mod+F"],
+  "trace-upstream": [],
+  "trace-downstream": [],
 };
 
 export function createGraphEditorCommands<
@@ -184,6 +190,9 @@ function createGraphEditorCommandDefinitions<
         return selection.edgeIds.some((edgeId) => tiedEdgeIds.has(edgeId));
       },
     }),
+    command("find-node", options, hotkeys, { canRun: () => true }),
+    command("trace-upstream", options, hotkeys, { canRun: () => nodeSelectionCount > 0 }),
+    command("trace-downstream", options, hotkeys, { canRun: () => nodeSelectionCount > 0 }),
   ];
 }
 
@@ -220,7 +229,16 @@ function command<
 }
 
 function isReadOnlyAllowedCommand(id: GraphEditorCommandId) {
-  return id === "copy" || id === "export-json" || id === "fit-view" || id === "select-all";
+  // Navigation commands (#161) never edit the document, so read-only canvases keep them.
+  return (
+    id === "copy" ||
+    id === "export-json" ||
+    id === "fit-view" ||
+    id === "select-all" ||
+    id === "find-node" ||
+    id === "trace-upstream" ||
+    id === "trace-downstream"
+  );
 }
 
 const graphEditorCommandLabels: Record<GraphEditorCommandId, string> = {
@@ -239,4 +257,7 @@ const graphEditorCommandLabels: Record<GraphEditorCommandId, string> = {
   "ungroup-selection": "Ungroup selection",
   "tie-edges": "Tie connections",
   "untie-edges": "Untie connections",
+  "find-node": "Find node",
+  "trace-upstream": "Trace upstream",
+  "trace-downstream": "Trace downstream",
 };

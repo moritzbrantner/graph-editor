@@ -1,8 +1,17 @@
 "use client";
 
-import { Maximize2Icon, MinusIcon, PlusIcon, Trash2Icon, WorkflowIcon } from "lucide-react";
-
 import { Badge, Button, Separator, cn } from "@moritzbrantner/ui";
+import {
+  ArrowLeftFromLineIcon,
+  ArrowRightFromLineIcon,
+  Maximize2Icon,
+  MinusIcon,
+  PlusIcon,
+  SearchIcon,
+  Trash2Icon,
+  WorkflowIcon,
+} from "lucide-react";
+import type * as React from "react";
 
 import { type GraphCanvasToolbarProps } from "../index-core";
 import { type GraphCanvasDetailLevel } from "../semantic-zoom";
@@ -25,9 +34,33 @@ export function GraphCanvasToolbar({
   onZoomChange,
   onFitView,
   onDeleteSelection,
+  onFindNode,
+  dependencyTraceDirection,
+  onTraceDependencies,
+  canTraceDependencies = false,
   className,
   ...props
 }: GraphCanvasToolbarProps) {
+  const traceButton = (
+    direction: "upstream" | "downstream",
+    label: string,
+    icon: React.ReactNode,
+  ) => {
+    const pressed = dependencyTraceDirection === direction;
+    return (
+      <Button
+        type="button"
+        variant={pressed ? "secondary" : "outline"}
+        size="icon-sm"
+        aria-label={label}
+        aria-pressed={pressed}
+        disabled={!pressed && !canTraceDependencies}
+        onClick={() => onTraceDependencies?.(pressed ? null : direction)}
+      >
+        {icon}
+      </Button>
+    );
+  };
   return (
     <div
       data-slot="workflow-builder-toolbar"
@@ -86,6 +119,27 @@ export function GraphCanvasToolbar({
         >
           <Maximize2Icon />
         </Button>
+        {onFindNode || onTraceDependencies ? (
+          <Separator orientation="vertical" className="h-6" />
+        ) : null}
+        {onFindNode ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="icon-sm"
+            aria-label="Find node"
+            aria-keyshortcuts="Control+F Meta+F"
+            onClick={onFindNode}
+          >
+            <SearchIcon />
+          </Button>
+        ) : null}
+        {onTraceDependencies ? (
+          <>
+            {traceButton("upstream", "Trace upstream", <ArrowLeftFromLineIcon />)}
+            {traceButton("downstream", "Trace downstream", <ArrowRightFromLineIcon />)}
+          </>
+        ) : null}
         <Separator orientation="vertical" className="h-6" />
         <Button
           type="button"

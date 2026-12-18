@@ -190,6 +190,15 @@ describe("@moritzbrantner/graph-editor", () => {
       "untie-edges": () => {
         calls.push("untie-edges");
       },
+      "find-node": () => {
+        calls.push("find-node");
+      },
+      "trace-upstream": () => {
+        calls.push("trace-upstream");
+      },
+      "trace-downstream": () => {
+        calls.push("trace-downstream");
+      },
     };
     const commands = createGraphEditorCommands({
       actions,

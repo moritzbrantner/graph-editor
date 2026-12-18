@@ -15,8 +15,11 @@ import {
   updateGraphEditorSelection,
   validateGraphEditorConnection,
   type GraphEditorConnectionInput,
+  type GraphEditorDependencyDirection,
+  type GraphEditorDependencyTraceRole,
   type GraphEditorConnectionValidity,
   type GraphEditorDocument,
+  type GraphEditorNodeSearchText,
   type GraphEditorSelectionItem,
   type GraphEditorSelectionMode,
   type GraphEditorSelectionState,
@@ -222,6 +225,30 @@ type GraphCanvasEdgeMenuItem = {
   onSelect?: (edge: GraphCanvasEdge, context: GraphCanvasEdgeMenuContext) => void;
 };
 
+/** The roots and direction of a dependency trace (#161). */
+type GraphCanvasDependencyTrace = {
+  nodeIds: readonly string[];
+  direction: GraphEditorDependencyDirection;
+};
+
+type GraphCanvasNodeFinderOptions = {
+  /** `false` turns the finder off. Default true. */
+  enabled?: boolean;
+  /**
+   * Host text for a node's search entry: a title, a disambiguating detail line, and more
+   * searchable keywords. A host that collapses nodes into one visible node can list the hidden
+   * nodes' labels as that node's keywords, so finding a nested node reveals its container.
+   */
+  getNodeSearchText?: (node: GraphCanvasNodeData) => GraphEditorNodeSearchText | undefined;
+  /** Results listed at most (default 50); the status says how many more match. */
+  limit?: number;
+  /**
+   * The zoom a found node is shown at, unless the canvas is already closer or the node needs a
+   * smaller zoom to fit (default 1). Always within `minZoom` and `maxZoom`.
+   */
+  focusZoom?: number;
+};
+
 type GraphCanvasProps = Omit<React.ComponentProps<"div">, "onChange"> & {
   nodes: GraphCanvasNodeData[];
   edges: GraphCanvasEdge[];
@@ -395,6 +422,29 @@ type GraphCanvasProps = Omit<React.ComponentProps<"div">, "onChange"> & {
   /** Called after the canvas detail level changes, with the new level. */
   onDetailLevelChange?: (level: GraphCanvasDetailLevel) => void;
   /**
+   * Node finder (#161): searches the existing nodes by label, id, category, group and host text,
+   * and brings the chosen node into view, selected and focused. On by default (Ctrl/Cmd+F on the
+   * canvas, or the toolbar's Find button); `false` turns it off. Hidden nodes are never results.
+   */
+  nodeFinder?: boolean | GraphCanvasNodeFinderOptions;
+  /** Controlled open state of the node finder. */
+  nodeFinderOpen?: boolean;
+  /** Called when the finder asks to open (Ctrl/Cmd+F, toolbar) or close (Escape, a choice). */
+  onNodeFinderOpenChange?: (open: boolean) => void;
+  /**
+   * Dependency trace (#161), controlled: the root nodes and direction whose dependency paths are
+   * highlighted while unrelated nodes and connections are dimmed. `null` shows no trace. Roots that
+   * are not in `nodes` are ignored. Tracing never edits the document.
+   */
+  dependencyTrace?: GraphCanvasDependencyTrace | null;
+  /** Uncontrolled initial dependency trace. */
+  defaultDependencyTrace?: GraphCanvasDependencyTrace | null;
+  /**
+   * Called when the trace changes from the canvas: a direction toggle or the toolbar's trace
+   * buttons, or `null` when it is cleared (the clear button or Escape).
+   */
+  onDependencyTraceChange?: (trace: GraphCanvasDependencyTrace | null) => void;
+  /**
    * Diagnostics: a counter object (`createGraphCanvasWorkCounters()`) that the canvas increments
    * with deterministic work counts (plans, candidates, index maintenance, DOM port measurements,
    * whole-document passes) while it renders and handles interactions. Never affects behavior.
@@ -475,6 +525,11 @@ export type GraphCanvasNodeProps = Omit<React.ComponentProps<"div">, "onSelect">
   connectionTargets?: GraphNodeConnectionTargets;
   /** How much of the node to draw (default `full`, #160). */
   detailLevel?: GraphCanvasDetailLevel;
+  /**
+   * The node's part in the active dependency trace (#161): a trace root, on an upstream or
+   * downstream path, or `dimmed` when it is on none. Omitted when no trace is active.
+   */
+  dependencyTrace?: GraphEditorDependencyTraceRole | "dimmed";
   onNodeSelect?: (node: GraphCanvasNodeData) => void;
   onNodeMinimizedChange?: (nodeId: string, minimized: boolean) => void;
   onStartConnection?: (nodeId: string, portId: string) => void;
@@ -512,6 +567,17 @@ export type GraphCanvasToolbarProps = React.ComponentProps<"div"> & {
   onZoomChange?: (zoom: number) => void;
   onFitView?: () => void;
   onDeleteSelection?: () => void;
+  /** Opens the node finder (#161). Without it the toolbar shows no Find button. */
+  onFindNode?: () => void;
+  /** The active dependency trace direction, shown as a pressed trace button. */
+  dependencyTraceDirection?: GraphEditorDependencyDirection | null;
+  /**
+   * Traces the selected nodes upstream or downstream, or clears the trace with `null` (#161).
+   * Without it the toolbar shows no trace buttons.
+   */
+  onTraceDependencies?: (direction: GraphEditorDependencyDirection | null) => void;
+  /** Whether nodes are selected to trace from; the trace buttons are disabled otherwise. */
+  canTraceDependencies?: boolean;
 };
 
 export type GraphCanvasMiniMapProps = React.ComponentProps<"div"> & {
@@ -1517,6 +1583,7 @@ export type {
   GraphCanvasConnectionRejection,
   GraphCanvasConnectionValidity,
   GraphCanvasConnectionValidityInput,
+  GraphCanvasDependencyTrace,
   GraphCanvasDisconnectReason,
   GraphCanvasEdge,
   GraphCanvasEdgeDrop,
@@ -1527,6 +1594,7 @@ export type {
   GraphCanvasEdgeMenuItem,
   GraphCanvasGroup,
   GraphCanvasKeyboardDirection,
+  GraphCanvasNodeFinderOptions,
   GraphCanvasNodeData,
   GraphCanvasPoint,
   GraphCanvasPort,

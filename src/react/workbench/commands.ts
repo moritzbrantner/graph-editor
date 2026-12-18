@@ -1,5 +1,6 @@
 import { type EditorCommandDefinition } from "@moenarch/editor-core/hotkeys";
 import { createEditorDocumentIoCommands } from "@moenarch/editor-core/runtime";
+
 import { type GraphEditorDocument, type GraphEditorSelectionState } from "../../core";
 import { type GraphEditorRuntimeState } from "../../runtime";
 import {
@@ -169,6 +170,26 @@ export function createGraphWorkbenchActions<
       label: "Untie connections",
       disabled: readOnly || selectedTiedEdgeCount < 1,
       run: actions.untieSelection,
+    },
+    // Navigation (#161): available read-only; none of them edits the document.
+    {
+      id: "find-node",
+      label: "Find node",
+      shortcut: getGraphWorkbenchShortcutLabel("find-node"),
+      disabled: false,
+      run: actions.findNode,
+    },
+    {
+      id: "trace-upstream",
+      label: "Trace upstream",
+      disabled: nodeSelectionCount === 0,
+      run: () => actions.traceSelection("upstream"),
+    },
+    {
+      id: "trace-downstream",
+      label: "Trace downstream",
+      disabled: nodeSelectionCount === 0,
+      run: () => actions.traceSelection("downstream"),
     },
   ];
 }

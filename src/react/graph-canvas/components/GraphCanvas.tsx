@@ -5,6 +5,14 @@ import * as React from "react";
 
 import {
   clearGraphEditorSelection,
+  createGraphEditorDocumentContext,
+  createGraphEditorNodeSearch,
+  describeGraphEditorDependencyTrace,
+  traceGraphEditorDependencies,
+  type GraphEditorDependencyDirection,
+  type GraphEditorDocument,
+  type GraphEditorNodeSearchResult,
+  type GraphEditorNodeSearchResults,
   getGraphEditorGroupBounds,
   getGraphEditorSelectionFromSpatialIndex,
   normalizeGraphEditorBounds,
@@ -68,6 +76,7 @@ import {
   type GraphCanvasConnectionDrop,
   type GraphCanvasConnectionGesture,
   type GraphCanvasConnectionRejection,
+  type GraphCanvasDependencyTrace,
   type GraphCanvasDisconnectReason,
   type GraphCanvasEdge,
   type GraphCanvasEdgeDrop,
@@ -93,6 +102,7 @@ import {
   isBeyondClickTolerance,
   type GraphCanvasEdgeDropCandidate,
 } from "../interaction-controller";
+import { isGraphCanvasChromeTarget, resolveGraphCanvasNodeFinder } from "../node-finder";
 import {
   boundsIntersect,
   createGraphCanvasEdgeIndexTracker,
@@ -118,6 +128,7 @@ import {
   resolveGraphCanvasSurfaceDragAction,
   resolveGraphCanvasWheelAction,
 } from "../surface-gestures";
+import { getGraphCanvasViewportForBounds, isGraphCanvasBoundsInView } from "../viewport";
 import {
   getGraphCanvasCubicsPath,
   getGraphCanvasEdgeCubics,
@@ -129,6 +140,7 @@ import {
   type GraphCanvasCubic,
   type GraphCanvasWireTieRoute,
 } from "../wire-ties";
+import { GraphCanvasDependencyTraceBar } from "./GraphCanvasDependencyTraceBar";
 import {
   GraphCanvasEdgeDropHint,
   GraphCanvasEdgeDropPreview,
@@ -147,6 +159,7 @@ import {
 } from "./GraphCanvasInteractionLayers";
 import { GraphCanvasMiniMap } from "./GraphCanvasMiniMap";
 import { GraphCanvasNode } from "./GraphCanvasNode";
+import { GraphCanvasNodeFinder } from "./GraphCanvasNodeFinder";
 import { GraphCanvasToolbar } from "./GraphCanvasToolbar";
 import {
   GraphCanvasWireTieHandle,
@@ -157,10 +170,13 @@ import {
 const noGroupBounds: ReturnType<typeof getGraphEditorGroupBounds> = [];
 const noWireTies: GraphEditorWireTie[] = [];
 const noEdgeIds: readonly string[] = [];
+const noNodeSearchResults: GraphEditorNodeSearchResults = { results: [], total: 0, candidates: 0 };
 /** A dragged node over an Edge when the host gives no `getNodeDropOnEdge`. */
 const graphCanvasValidEdgeDropVerdict: GraphCanvasEdgeDropVerdict = { valid: true };
 /** A touch press held this long on an Edge opens its menu (#200). */
 const graphCanvasEdgeLongPressDelay = 500;
+/** Screen pixels kept free around a node the finder brings into view (#161). */
+const graphCanvasFocusPadding = 32;
 
 type GraphCanvasEdgeGeometry = {
   line: { path: string };
@@ -269,6 +285,12 @@ export function GraphCanvas({
   semanticZoom,
   getNodeDetailLevel,
   onDetailLevelChange,
+  nodeFinder,
+  nodeFinderOpen,
+  onNodeFinderOpenChange,
+  dependencyTrace,
+  defaultDependencyTrace,
+  onDependencyTraceChange,
   workCounters,
   renderNodeBody,
   getNodeBodyHeight,
@@ -762,6 +784,104 @@ export function GraphCanvas({
       ? groupBounds.filter((group) => boundsIntersect(group.bounds, queryBounds))
       : groupBounds;
   }, [groupBounds, renderPlan.queryBounds]);
+
+  // Node finder (#161): open state is controllable; the search entries exist only while it is open.
+  const finderOptions = resolveGraphCanvasNodeFinder(nodeFinder);
+  const [internalFinderOpen, setInternalFinderOpen] = React.useState(false);
+  const finderOpen = finderOptions.enabled && (nodeFinderOpen ?? internalFinderOpen);
+  const setFinderOpen = (open: boolean) => {
+    if (nodeFinderOpen === undefined) {
+      setInternalFinderOpen(open);
+    }
+    onNodeFinderOpenChange?.(open);
+  };
+  const getNodeSearchText = finderOptions.getNodeSearchText;
+  const nodeSearch = React.useMemo(() => {
+    if (!finderOpen) {
+      return null;
+    }
+    if (workRef.current) workRef.current.nodeScans += 1;
+    return createGraphEditorNodeSearch(nodes, {
+      groups,
+      getNodeSearchText,
+      excludeNodeIds: hiddenNodeIdSet,
+    });
+  }, [finderOpen, getNodeSearchText, groups, hiddenNodeIdSet, nodes]);
+  const finderLimit = finderOptions.limit;
+  const searchNodes = React.useCallback(
+    (query: string): GraphEditorNodeSearchResults => {
+      const results = nodeSearch?.search(query, { limit: finderLimit }) ?? noNodeSearchResults;
+      const work = workRef.current;
+      if (work && results.candidates > 0) {
+        work.nodeSearches += 1;
+        work.nodeSearchCandidates += results.candidates;
+      }
+      return results;
+    },
+    [finderLimit, nodeSearch],
+  );
+  // A chosen result's node receives DOM focus once it has rendered (it is pinned while culling).
+  const [pendingNodeFocus, setPendingNodeFocus] = React.useState<string | null>(null);
+
+  // Dependency trace (#161): controllable roots and direction; the walk reads the document
+  // context's edge lists, built only while a trace is shown.
+  const [internalDependencyTrace, setInternalDependencyTrace] = React.useState(
+    defaultDependencyTrace ?? null,
+  );
+  const requestedTrace = dependencyTrace === undefined ? internalDependencyTrace : dependencyTrace;
+  const changeDependencyTrace = (next: GraphCanvasDependencyTrace | null) => {
+    if (dependencyTrace === undefined) {
+      setInternalDependencyTrace(next);
+    }
+    onDependencyTraceChange?.(next);
+  };
+  // Roots as a key, so a node drag (new node objects, same ids) never retraces.
+  const traceRootKey = requestedTrace
+    ? requestedTrace.nodeIds.filter((nodeId) => nodeById.has(nodeId)).join("\u0000")
+    : "";
+  const traceDirection = requestedTrace?.direction ?? "upstream";
+  const traceActive = traceRootKey !== "";
+  const traceAdjacency = React.useMemo(
+    () => {
+      if (!traceActive) {
+        return null;
+      }
+      const work = workRef.current;
+      if (work) {
+        work.nodeScans += 1;
+        work.edgeScans += 1;
+      }
+      return createGraphEditorDocumentContext({ nodes, edges } as unknown as GraphEditorDocument);
+    },
+    // Topology lives in `edges`; moving nodes never changes it. The node list only scopes which
+    // edges count, so its length (an added or removed node) is enough to rebuild on.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+    [traceActive, edges, nodes.length],
+  );
+  const traceResult = React.useMemo(() => {
+    if (!traceAdjacency || !traceRootKey) {
+      return null;
+    }
+    const trace = traceGraphEditorDependencies(
+      traceAdjacency,
+      traceRootKey.split("\u0000"),
+      traceDirection,
+    );
+    const work = workRef.current;
+    if (work) {
+      work.dependencyTraces += 1;
+      work.dependencyTraceVisits += trace.visits;
+    }
+    return trace;
+  }, [traceAdjacency, traceDirection, traceRootKey]);
+  const traceDescription = traceResult
+    ? describeGraphEditorDependencyTrace(
+        traceResult,
+        traceResult.rootNodeIds.length === 1
+          ? (nodeById.get(traceResult.rootNodeIds[0]!)?.label ?? traceResult.rootNodeIds[0]!)
+          : `${traceResult.rootNodeIds.length} nodes`,
+      )
+    : "";
 
   const nodeByIdRef = React.useRef(nodeById);
   nodeByIdRef.current = nodeById;
@@ -1938,7 +2058,8 @@ export function GraphCanvas({
     const surface = event.currentTarget;
     if (
       !(surface instanceof HTMLElement) ||
-      (event.target instanceof Element && event.target.closest("[popover]"))
+      (event.target instanceof Element && event.target.closest("[popover]")) ||
+      isGraphCanvasChromeTarget(event.target)
     ) {
       return;
     }
@@ -2375,24 +2496,124 @@ export function GraphCanvas({
       return;
     }
 
-    const bounds = getWorkflowBounds(nodes, layoutOptions);
-    const padding = 48;
-    const nextZoom = Math.min(
-      maxZoom,
-      Math.max(
+    interaction.commitViewport(
+      getGraphCanvasViewportForBounds(getWorkflowBounds(nodes, layoutOptions), canvasSize, {
         minZoom,
-        Math.min(
-          canvasSize.width / Math.max(bounds.width + padding * 2, 1),
-          canvasSize.height / Math.max(bounds.height + padding * 2, 1),
-        ),
-      ),
+        maxZoom,
+      }),
     );
+  };
 
-    interaction.commitViewport({
-      x: Math.round(padding - bounds.x * nextZoom),
-      y: Math.round(padding - bounds.y * nextZoom),
-      zoom: nextZoom,
+  /**
+   * Focuses a found node (#161): selects it and keeps it rendered as the keyboard target. Once
+   * the selection has rendered, `bringFoundNodeIntoView` moves the viewport and DOM focus; one
+   * commit per render, so a host that stores selection and viewport together (GraphWorkbench)
+   * never overwrites one with the other. The document never changes.
+   */
+  const focusFoundNode = (nodeId: string) => {
+    if (!nodeBounds.has(nodeId) || hiddenNodeIdSet.has(nodeId)) {
+      return;
+    }
+    interaction.setKeyboardTarget(nodeId);
+    commitSelectionState({
+      nodeIds: [nodeId],
+      edgeIds: [],
+      primary: { type: "node", id: nodeId },
     });
+    setPendingNodeFocus(nodeId);
+  };
+
+  /**
+   * Unless the node already sits inside the visible surface at a useful zoom, centers its full
+   * bounds at `focusZoom` (or the current, closer zoom), zooming out as far as needed for it to
+   * fit, within `minZoom` and `maxZoom`. Then DOM focus moves to the node, so it draws in full
+   * detail and the keyboard continues from it.
+   */
+  const bringFoundNodeIntoView = (nodeId: string) => {
+    const bounds = nodeBounds.get(nodeId);
+    if (!bounds) {
+      return;
+    }
+    const surface = surfaceRef.current;
+    const area =
+      surface && surface.clientWidth > 0 && surface.clientHeight > 0
+        ? {
+            width: surface.clientWidth,
+            height: surface.clientHeight,
+            scrollLeft: surface.scrollLeft,
+            scrollTop: surface.scrollTop,
+          }
+        : canvasSize;
+    if (area) {
+      const viewport = interaction.getViewport();
+      const next = getGraphCanvasViewportForBounds(bounds, area, {
+        minZoom,
+        maxZoom,
+        padding: graphCanvasFocusPadding,
+        zoom: Math.max(viewport.zoom, finderOptions.focusZoom),
+        align: "center",
+      });
+      if (
+        next.zoom !== viewport.zoom ||
+        !isGraphCanvasBoundsInView(bounds, viewport, area, graphCanvasFocusPadding)
+      ) {
+        interaction.commitViewport(next);
+      }
+    }
+    const nodeElement = [
+      ...(viewportRef.current?.querySelectorAll<HTMLElement>(
+        "[data-slot='workflow-builder-node']",
+      ) ?? []),
+    ].find((element) => element.dataset.nodeId === nodeId);
+    (
+      nodeElement?.querySelector<HTMLElement>("[data-slot='workflow-node-select']") ?? nodeElement
+    )?.focus({ preventScroll: true });
+  };
+  const bringFoundNodeIntoViewRef = React.useRef(bringFoundNodeIntoView);
+  bringFoundNodeIntoViewRef.current = bringFoundNodeIntoView;
+
+  /** Opens the node finder, or moves focus back into it when it is already open. */
+  const openFinder = () => {
+    if (finderOpen) {
+      surfaceRef.current
+        ?.querySelector<HTMLElement>("[data-slot='workflow-builder-node-finder-input']")
+        ?.focus({ preventScroll: true });
+      return;
+    }
+    setFinderOpen(true);
+  };
+
+  const chooseFoundNode = (result: GraphEditorNodeSearchResult) => {
+    setFinderOpen(false);
+    focusFoundNode(result.nodeId);
+  };
+
+  const closeFinder = (returnFocusTo: Element | null) => {
+    setFinderOpen(false);
+    const target =
+      returnFocusTo instanceof HTMLElement &&
+      returnFocusTo.isConnected &&
+      returnFocusTo !== returnFocusTo.ownerDocument.body
+        ? returnFocusTo
+        : surfaceRef.current;
+    target?.focus({ preventScroll: true });
+  };
+
+  React.useEffect(() => {
+    if (!pendingNodeFocus) {
+      return;
+    }
+    setPendingNodeFocus(null);
+    bringFoundNodeIntoViewRef.current(pendingNodeFocus);
+  }, [pendingNodeFocus]);
+
+  /** The toolbar's trace buttons (#161): trace the selected nodes, or clear with `null`. */
+  const traceSelectedNodes = (direction: GraphEditorDependencyDirection | null) => {
+    changeDependencyTrace(
+      direction && currentSelectedNodeIds.length > 0
+        ? { nodeIds: [...currentSelectedNodeIds], direction }
+        : null,
+    );
   };
 
   /** Selects the nearest node in `direction` through the retained spatial index. */
@@ -2444,7 +2665,30 @@ export function GraphCanvas({
         onWireTieModeChange?.(false);
       }
       clearConnectionRejection();
+      // A dependency trace is cleared first; the selection stays for the next Escape (#161).
+      if (traceActive) {
+        changeDependencyTrace(null);
+        return;
+      }
       commitSelectionState(clearGraphEditorSelection());
+      return;
+    }
+
+    // Canvas chrome (the trace bar's buttons) keeps arrows and Delete to itself.
+    if (isGraphCanvasChromeTarget(event.target)) {
+      return;
+    }
+
+    // Ctrl/Cmd+F opens the node finder (#161).
+    if (
+      finderOptions.enabled &&
+      (event.ctrlKey || event.metaKey) &&
+      !event.altKey &&
+      !event.shiftKey &&
+      event.key.toLowerCase() === "f"
+    ) {
+      event.preventDefault();
+      openFinder();
       return;
     }
 
@@ -2635,6 +2879,10 @@ export function GraphCanvas({
           onZoomChange={commitZoom}
           onFitView={fitView}
           onDeleteSelection={deleteSelection}
+          onFindNode={finderOptions.enabled ? openFinder : undefined}
+          dependencyTraceDirection={traceActive ? traceDirection : null}
+          onTraceDependencies={traceSelectedNodes}
+          canTraceDependencies={currentSelectedNodeIds.length > 0}
         />
       ) : null}
       <div
@@ -2729,6 +2977,28 @@ export function GraphCanvas({
           </div>
         ) : null}
         {edgeDropEnabled ? <GraphCanvasEdgeDropStatus controller={interaction} /> : null}
+        {traceResult ? (
+          <GraphCanvasDependencyTraceBar
+            className="absolute top-3 left-3 z-30"
+            description={traceDescription}
+            direction={traceDirection}
+            onDirectionChange={(direction) =>
+              changeDependencyTrace({ nodeIds: traceResult.rootNodeIds, direction })
+            }
+            onClear={() => {
+              changeDependencyTrace(null);
+              surfaceRef.current?.focus({ preventScroll: true });
+            }}
+          />
+        ) : null}
+        {finderOpen ? (
+          <GraphCanvasNodeFinder
+            className="absolute top-3 right-3 z-30"
+            search={searchNodes}
+            onChoose={chooseFoundNode}
+            onClose={closeFinder}
+          />
+        ) : null}
         {showGrid ? <GraphCanvasGridSync controller={interaction} surfaceRef={surfaceRef} /> : null}
         <GraphCanvasViewportLayer
           ref={viewportRef}
@@ -2843,6 +3113,11 @@ export function GraphCanvas({
                 revealedEdgeId !== edge.id &&
                 getEdgeRoute(revealedEdgeId)?.tieId === route.tieId;
               const selected = edge.id === currentSelectedEdgeId;
+              // Dependency trace (#161): edges on a traced path draw heavier, the rest fade.
+              const edgeTrace = traceResult
+                ? (traceResult.edges.get(edge.id) ?? "dimmed")
+                : undefined;
+              const traced = edgeTrace !== undefined && edgeTrace !== "dimmed";
               const showEndpointHandles = !readOnly && (selected || edge.id === hoveredEdgeId);
               const edgeStroke = getGraphCanvasEdgeStatusColor(edge.status) ?? edge.color;
               const sourcePoint =
@@ -2897,21 +3172,26 @@ export function GraphCanvas({
                     data-selected={selected ? "true" : undefined}
                     data-wire-tie-id={route?.tieId}
                     data-dimmed={dimmed ? "true" : undefined}
+                    data-dependency-trace={edgeTrace}
                     d={line.path}
                     className={cn(
                       "fill-none stroke-muted-foreground/80",
+                      traced && "stroke-foreground",
                       // At overview an edge keeps a readable on-screen stroke (#160).
                       edgeOverview &&
-                        (selected
-                          ? "[stroke-width:max(3px,calc(3px/var(--graph-canvas-zoom,1)))]"
-                          : "[stroke-width:max(2px,calc(2px/var(--graph-canvas-zoom,1)))]"),
+                        (traced
+                          ? "[stroke-width:max(4px,calc(4px/var(--graph-canvas-zoom,1)))]"
+                          : selected
+                            ? "[stroke-width:max(3px,calc(3px/var(--graph-canvas-zoom,1)))]"
+                            : "[stroke-width:max(2px,calc(2px/var(--graph-canvas-zoom,1)))]"),
                       selected && "stroke-primary",
                       edge.status === "error" && "stroke-destructive",
                       edge.status === "success" && "stroke-success",
                       edge.status === "running" && "stroke-info",
                       dimmed && "opacity-40",
+                      edgeTrace === "dimmed" && "opacity-20",
                     )}
-                    strokeWidth={selected ? 3 : 2}
+                    strokeWidth={traced ? 4 : selected ? 3 : 2}
                     stroke={edgeStroke}
                     // Inline, so a consumer color beats the default and selected stroke classes.
                     style={edgeStroke ? { stroke: edgeStroke } : undefined}
@@ -3023,6 +3303,9 @@ export function GraphCanvas({
               renderNodeActions={renderNodeActions}
               connectionTargets={connectionTargets.get(node.id)}
               detailLevel={nodeDetailLevels.get(node.id) ?? canvasDetailLevel}
+              dependencyTrace={
+                traceResult ? (traceResult.nodes.get(node.id) ?? "dimmed") : undefined
+              }
               onNodeSelect={selectNodeFromKeyboard}
               onNodeMinimizedChange={onNodesChange ? changeNodeMinimized : undefined}
               onStartConnection={handleStartConnection}
@@ -3048,6 +3331,9 @@ export function GraphCanvas({
                   return edge ? describeEdgeEndpoints(edge, nodeById) : edgeId;
                 })}
                 dragging={tie.id === draggedTieId && draggedTiePosition !== null}
+                dimmed={
+                  traceResult !== null && !memberIds.some((edgeId) => traceResult.edges.has(edgeId))
+                }
                 editable={canEditWireTies}
                 zIndex={nodeLayerIndex.size + 2}
                 onPointerDown={(event) => {
@@ -3158,14 +3444,16 @@ function getGraphCanvasSelectionDragNodeIds(
 
 /**
  * A press on surface chrome rather than on the empty canvas: the surface's own scrollbars and the
- * minimap overview. Such a press starts no pan or marquee and is never an empty-canvas click.
+ * minimap overview, the node finder and the dependency trace bar (#161). Such a press starts no
+ * pan or marquee and is never an empty-canvas click.
  */
 function isGraphCanvasSurfaceChromePress(
   event: React.PointerEvent<HTMLDivElement> | React.MouseEvent<HTMLDivElement>,
 ) {
   if (
-    event.target instanceof Element &&
-    event.target.closest("[data-slot='workflow-builder-minimap']")
+    (event.target instanceof Element &&
+      event.target.closest("[data-slot='workflow-builder-minimap']")) ||
+    isGraphCanvasChromeTarget(event.target)
   ) {
     return true;
   }

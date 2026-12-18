@@ -12,6 +12,7 @@ export {
   type GraphCanvasConnectionRejection,
   type GraphCanvasConnectionValidity,
   type GraphCanvasConnectionValidityInput,
+  type GraphCanvasDependencyTrace,
   type GraphCanvasDisconnectReason,
   type GraphCanvasEdge,
   type GraphCanvasEdgeDrop,
@@ -24,6 +25,7 @@ export {
   type GraphCanvasMiniMapProps,
   type GraphCanvasNodeBodyContext,
   type GraphCanvasNodeData,
+  type GraphCanvasNodeFinderOptions,
   type GraphCanvasNodeProps,
   type GraphCanvasPort,
   type GraphCanvasProps,
@@ -111,7 +113,27 @@ export {
   type GraphCanvasWorkCounters,
 } from "./work-counters";
 
+export {
+  getGraphCanvasViewportForBounds,
+  graphCanvasViewportPadding,
+  isGraphCanvasBoundsInView,
+  type GraphCanvasViewportArea,
+  type GraphCanvasViewportForBoundsOptions,
+} from "./viewport";
+export {
+  graphCanvasChromeAttribute,
+  graphCanvasNodeFinderDefaults,
+  isGraphCanvasChromeTarget,
+  resolveGraphCanvasNodeFinder,
+  type GraphCanvasResolvedNodeFinder,
+} from "./node-finder";
+
 export { GraphCanvas } from "./components/GraphCanvas";
+export {
+  GraphCanvasNodeFinder,
+  describeGraphCanvasNodeFinderResult,
+} from "./components/GraphCanvasNodeFinder";
+export { GraphCanvasDependencyTraceBar } from "./components/GraphCanvasDependencyTraceBar";
 export { GraphCanvasNode } from "./components/GraphCanvasNode";
 export { GraphCanvasToolbar } from "./components/GraphCanvasToolbar";
 export { GraphCanvasMiniMap } from "./components/GraphCanvasMiniMap";
