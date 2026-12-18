@@ -47,3 +47,8 @@ export {
   isGraphNodeDragTarget,
   type GraphNodeDragOwnership,
 } from "./drag-ownership";
+export {
+  graphConnectionDragEnterEvent,
+  graphConnectionDragHoverAttribute,
+  graphConnectionDragLeaveEvent,
+} from "../connection-drag-hover";

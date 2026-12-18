@@ -810,9 +810,8 @@ function desktopChapters(page: Page): Array<{ name: string; steps: Step[] }> {
             await page.mouse.up();
           },
           observe: nodeOf("sink"),
-          // GraphCanvas ends the drag where the pointer crosses into the heading; the way back is lost.
-          expected: { GraphCanvas: { x: 230, y: 8 }, "React Flow": { x: 400, y: 280 } },
-          divergence: { classification: "graph-editor defect", issue: 178 },
+          // Both keep the drag until release: GraphCanvas through pointer capture (#178).
+          expected: { GraphCanvas: { x: 400, y: 280 }, "React Flow": { x: 400, y: 280 } },
         },
         {
           id: "escape-during-drag",
@@ -894,15 +893,17 @@ function touchChapters(page: Page, session: CDPSession): Array<{ name: string; s
           id: "touch-pan",
           title: "a touch drag on the empty canvas pans",
           gesture: async (pane) => {
+            // The panes stack on a phone: the touch must land on this pane's visible canvas.
+            await pane.header("audit").scrollIntoViewIfNeeded();
             const point = await graphPoint(pane, 280, 250);
             await touchDrag(page, session, point, offset(point, 30, 18));
           },
           observe: async (pane) => (await readModel(pane)).viewport,
+          // The editable surface takes one-finger drags instead of native scrolling (#179).
           expected: {
-            GraphCanvas: { x: 0, y: 0, zoom: 0.6 },
+            GraphCanvas: { x: 30, y: 18, zoom: 0.6 },
             "React Flow": { x: 30, y: 18, zoom: 0.6 },
           },
-          divergence: { classification: "graph-editor defect", issue: 179 },
         },
         {
           id: "touch-cancel-drag",
@@ -965,9 +966,9 @@ function touchChapters(page: Page, session: CDPSession): Array<{ name: string; s
             GraphCanvas: ["source.out->audit.in", ...fixtureEdges],
             "React Flow": ["source.out->audit.in", ...fixtureEdges],
           },
-          // Neither clears its connection preview on pointercancel: a GraphCanvas defect (#178)
-          // that the reference shares, so it is a finding, not a divergence.
-          leavesFeedback: ["GraphCanvas", "React Flow"],
+          // GraphCanvas drops the connection preview on pointercancel (#178); the reference leaves
+          // its connection line behind. The models agree, so it is a finding, not a divergence.
+          leavesFeedback: ["React Flow"],
         },
       ],
     },

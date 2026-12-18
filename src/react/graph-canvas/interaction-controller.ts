@@ -142,7 +142,8 @@ const graphCanvasConnectionDragThreshold = 4;
 /** A press that stays within this many screen pixels of where it started is a click. */
 const graphCanvasClickTolerance = 4;
 
-const isBeyondClickTolerance = (from: GraphCanvasPoint, to: GraphCanvasPoint) =>
+/** Whether a pointer (screen pixels) has left the click tolerance around `from`. */
+export const isBeyondClickTolerance = (from: GraphCanvasPoint, to: GraphCanvasPoint) =>
   Math.hypot(to.x - from.x, to.y - from.y) >= graphCanvasClickTolerance;
 
 const isEmptySelection = (selection: GraphEditorSelectionState) =>
@@ -265,11 +266,14 @@ export function createGraphCanvasInteractionController(
      * both ran every press twice, so a toggle undid itself (#176). The first pointer event marks
      * the canvas pointer-driven and later mouse events are refused. Without pointer events, mouse
      * events stay the input.
+     *
+     * Only the first finger drives gestures (#179): a further touch (`isPrimary: false`) never
+     * starts, moves, or ends the first finger's pan or drag.
      */
-    acceptsInput(eventType: string) {
+    acceptsInput(eventType: string, pointer?: { pointerType?: string; isPrimary?: boolean }) {
       if (eventType.startsWith("pointer")) {
         pointerInputSeen = true;
-        return true;
+        return !(pointer?.pointerType === "touch" && pointer.isPrimary === false);
       }
       return !pointerInputSeen;
     },
@@ -523,6 +527,18 @@ export function createGraphCanvasInteractionController(
         connection: { ...state.connection, drag: { ...drag, ...candidate, pointerPoint } },
       });
       return true;
+    },
+    /**
+     * Drops an active connection or rewire drag without completing it (a cancelled pointer, #178)
+     * and returns it, so the caller can report a cancelled new connection. A rewired edge stays
+     * as it was: only a release on the empty canvas detaches it.
+     */
+    cancelConnectionDrag(): GraphCanvasConnectionDrag | null {
+      const drag = state.connection.drag;
+      if (drag) {
+        update({ connection: { pending: null, drag: null } });
+      }
+      return drag;
     },
     clearConnection() {
       const { pending, drag } = state.connection;

@@ -203,6 +203,40 @@ describe("GraphCanvas interaction controller", () => {
     expect(controller.acceptsInput("pointerup")).toBe(true);
   });
 
+  test("only the first finger drives gestures (#179)", () => {
+    const controller = createGraphCanvasInteractionController();
+    expect(controller.acceptsInput("pointerdown", { pointerType: "touch", isPrimary: true })).toBe(
+      true,
+    );
+    expect(controller.acceptsInput("pointerdown", { pointerType: "touch", isPrimary: false })).toBe(
+      false,
+    );
+    expect(controller.acceptsInput("pointermove", { pointerType: "touch", isPrimary: false })).toBe(
+      false,
+    );
+    // Mouse and pen are always primary; an unset flag (synthetic events) is accepted.
+    expect(controller.acceptsInput("pointerdown", { pointerType: "mouse", isPrimary: false })).toBe(
+      true,
+    );
+    expect(controller.acceptsInput("pointerdown", { pointerType: "touch" })).toBe(true);
+  });
+
+  test("a cancelled connection drag is dropped without completing", () => {
+    const controller = createGraphCanvasInteractionController();
+    const drag = {
+      type: "new" as const,
+      sourceNodeId: "a",
+      sourcePortId: "out",
+      startPoint: { x: 0, y: 0 },
+      pointerPoint: { x: 0, y: 0 },
+      started: true,
+    };
+    controller.beginConnectionDrag(drag, { sourceNodeId: "a", sourcePortId: "out" });
+    expect(controller.cancelConnectionDrag()).toEqual(drag);
+    expect(controller.getState().connection).toEqual({ pending: null, drag: null });
+    expect(controller.cancelConnectionDrag()).toBeNull();
+  });
+
   test("a node drag that never moves ends as a click and commits its click selection", () => {
     const onSelectionCommit = vi.fn();
     const controller = createGraphCanvasInteractionController(

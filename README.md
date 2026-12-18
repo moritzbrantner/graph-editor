@@ -620,6 +620,14 @@ The contract is the `data-graph-node-drag` attribute (`graphNodeDragAttribute`):
 `"handle"` themselves. `getGraphNodeDragOwnership(target)` and `isGraphNodeDragTarget(target)`
 resolve a pointer target the same way the canvas does.
 
+Canvas gestures hold pointer capture until release, so a drag keeps its pointer when it leaves
+the canvas or when an overlay appears under it. While it does, the browser sends no
+`pointerenter`/`pointerleave` to what the pointer passes over. Node content that has to react
+while a connection is dragged across it, as a collapsed port bundle opens its sockets, carries the
+`data-graph-connection-drag-hover` attribute (`graphConnectionDragHoverAttribute`) and listens for
+`graphConnectionDragEnterEvent` and `graphConnectionDragLeaveEvent`. The canvas dispatches them by
+hit test as the drag moves, and a leave when the drag ends.
+
 #### Wire ties
 
 Wire ties (`document.wireTies`, `GraphCanvas` `wireTies`) gather existing edges into a visual
