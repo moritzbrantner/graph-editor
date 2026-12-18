@@ -49,6 +49,7 @@ import {
   type GraphCanvasDependencyTrace,
   type GraphCanvasNodeData,
 } from "../../graph-canvas/index-core";
+import { type GraphCanvasViewportControl } from "../../graph-canvas/viewport";
 import { planGraphCanvasWireTieFromEndpoints } from "../../graph-canvas/wire-ties";
 import {
   createGraphWorkbenchPaletteCategoryGroups,
@@ -96,6 +97,8 @@ export function useGraphWorkbenchController<
   selectedGroupIds,
   readOnly = false,
   showMiniMap = true,
+  minZoom = 0.5,
+  maxZoom = 1.75,
   disableHistory = false,
   initialSelection,
   historyLimit,
@@ -589,7 +592,14 @@ export function useGraphWorkbenchController<
     dispatch(createGraphEditorDuplicateSelectionOperation(selection));
   }, [commitDocument, customDuplicateSelection, dispatch, document, readOnly, selection]);
 
+  // The canvas's own zoom and Fit view (#206), wired by the workbench canvas.
+  const viewportControlRef = React.useRef<GraphCanvasViewportControl | null>(null);
+
   const fitView = React.useCallback(() => {
+    if (viewportControlRef.current) {
+      viewportControlRef.current.fitView();
+      return;
+    }
     const bounds = getGraphWorkbenchDocumentBounds(document);
     const viewport = {
       x: Math.round(48 - bounds.x * graphWorkbenchDefaultZoom),
@@ -620,11 +630,15 @@ export function useGraphWorkbenchController<
 
   const setZoom = React.useCallback(
     (zoom: number) => {
-      const safeZoom = Math.min(Math.max(zoom, 0.5), 1.75);
+      if (viewportControlRef.current) {
+        viewportControlRef.current.zoomTo(zoom);
+        return;
+      }
+      const safeZoom = Math.min(Math.max(zoom, minZoom), maxZoom);
       const viewport = { ...(document.viewport ?? { x: 0, y: 0, zoom: 1 }), zoom: safeZoom };
       updateViewport(viewport);
     },
-    [document, updateViewport],
+    [document, maxZoom, minZoom, updateViewport],
   );
 
   const deleteSelection = React.useCallback(() => {
@@ -952,7 +966,10 @@ export function useGraphWorkbenchController<
         setShowPalette,
         setShowInspector,
         setShowMiniMap,
+        minZoom,
+        maxZoom,
         setZoom,
+        viewportControlRef,
         wireTieMode,
         setWireTieMode,
         nodeFinderOpen,
@@ -1010,6 +1027,8 @@ export function useGraphWorkbenchController<
     dispatch,
     runtimeState,
     customCommands,
+    maxZoom,
+    minZoom,
     setZoom,
     showInspector,
     showPalette,

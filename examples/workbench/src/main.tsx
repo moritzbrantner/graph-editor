@@ -61,6 +61,7 @@ import {
 } from "./shell-preferences-panel";
 import { SemanticZoomFixture } from "./semantic-zoom-fixture";
 import { SurfaceGesturesFixture } from "./surface-gestures-fixture";
+import { WorkbenchViewportFixture } from "./workbench-viewport-fixture";
 import {
   cloneWorkbenchExampleDocument,
   defaultWorkbenchExample,
@@ -301,6 +302,10 @@ function App() {
 
   if (fixture === "semantic-zoom") {
     return <SemanticZoomFixture />;
+  }
+
+  if (fixture === "workbench-viewport") {
+    return <WorkbenchViewportFixture />;
   }
 
   if (fixture === "large-graph") {

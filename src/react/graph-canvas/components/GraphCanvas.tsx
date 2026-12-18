@@ -65,7 +65,6 @@ import {
   getGraphCanvasSnapQueryBounds,
   getNextGraphCanvasNodeSelection,
   graphCanvasSnapDistance,
-  getWorkflowBounds,
   getWorkflowEdgeEndpointPoint,
   getWorkflowEdgeLine,
   getWorkflowPointer,
@@ -134,7 +133,13 @@ import {
   resolveGraphCanvasSurfaceDragAction,
   resolveGraphCanvasWheelAction,
 } from "../surface-gestures";
-import { getGraphCanvasViewportForBounds, isGraphCanvasBoundsInView } from "../viewport";
+import {
+  getGraphCanvasBoundsUnion,
+  getGraphCanvasViewportForBounds,
+  isGraphCanvasBoundsInView,
+  type GraphCanvasViewportArea,
+  type GraphCanvasViewportControl,
+} from "../viewport";
 import {
   getGraphCanvasCubicsPath,
   getGraphCanvasEdgeCubics,
@@ -253,6 +258,7 @@ export function GraphCanvas({
   viewport,
   defaultViewport,
   onViewportChange,
+  viewportControlRef,
   isConnectionValid = getGraphCanvasConnectionValidity,
   onConnectionStart,
   onConnectionCancel,
@@ -2631,27 +2637,60 @@ export function GraphCanvas({
     [nodes, onNodesChange],
   );
 
+  /** The visible part of the surface once it has a size, else the host's `canvasSize`. */
+  const getVisibleSurfaceArea = (): GraphCanvasViewportArea | undefined => {
+    const surface = surfaceRef.current;
+    return surface && surface.clientWidth > 0 && surface.clientHeight > 0
+      ? {
+          width: surface.clientWidth,
+          height: surface.clientHeight,
+          scrollLeft: surface.scrollLeft,
+          scrollTop: surface.scrollTop,
+        }
+      : canvasSize;
+  };
+
+  /**
+   * Fits what the canvas draws: the visible nodes, group frames (a collapsed group by its card,
+   * #162) and wire ties, centered in the visible surface within `minZoom` and `maxZoom` (#206).
+   */
   const fitView = () => {
-    if (!canvasSize || nodes.length === 0) {
+    const area = getVisibleSurfaceArea();
+    const bounds = area
+      ? getGraphCanvasBoundsUnion([
+          ...nodes.flatMap((node) => {
+            const box = hiddenNodeIdSet.has(node.id) ? undefined : nodeBounds.get(node.id);
+            return box ? [box] : [];
+          }),
+          ...groupBounds.map((group) => group.bounds),
+          ...committedWireTies.flatMap((tie) => {
+            const memberCount = tie.edgeIds.filter(
+              (edgeId) => tieRoutes.get(edgeId)?.tieId === tie.id,
+            ).length;
+            return memberCount > 0 ? [getGraphCanvasWireTieBounds(tie, memberCount)] : [];
+          }),
+        ])
+      : null;
+    if (!area || !bounds) {
       interaction.commitViewport({ x: 0, y: 0, zoom: 1 });
       return;
     }
-
-    // Collapsed groups (#162) count by their card, not their hidden members.
-    const bounds = collapseProjection
-      ? getWorkflowBounds(
-          nodes.filter((node) => !collapseProjection.hiddenNodeIds.has(node.id)),
-          layoutOptions,
-          collapseProjection.groups.map((group) => group.bounds),
-        )
-      : getWorkflowBounds(nodes, layoutOptions);
     interaction.commitViewport(
-      getGraphCanvasViewportForBounds(bounds, canvasSize, {
-        minZoom,
-        maxZoom,
-      }),
+      getGraphCanvasViewportForBounds(bounds, area, { minZoom, maxZoom, align: "center" }),
     );
   };
+
+  const viewportControl = React.useRef({ zoomTo: commitZoom, fitView });
+  viewportControl.current.zoomTo = commitZoom;
+  viewportControl.current.fitView = fitView;
+  React.useImperativeHandle(
+    viewportControlRef,
+    (): GraphCanvasViewportControl => ({
+      zoomTo: (nextZoom) => viewportControl.current.zoomTo(nextZoom),
+      fitView: () => viewportControl.current.fitView(),
+    }),
+    [],
+  );
 
   /**
    * Focuses a found node (#161): selects it and keeps it rendered as the keyboard target. Once
@@ -2704,16 +2743,7 @@ export function GraphCanvas({
     if (!bounds) {
       return;
     }
-    const surface = surfaceRef.current;
-    const area =
-      surface && surface.clientWidth > 0 && surface.clientHeight > 0
-        ? {
-            width: surface.clientWidth,
-            height: surface.clientHeight,
-            scrollLeft: surface.scrollLeft,
-            scrollTop: surface.scrollTop,
-          }
-        : canvasSize;
+    const area = getVisibleSurfaceArea();
     if (area) {
       const viewport = interaction.getViewport();
       const next = getGraphCanvasViewportForBounds(bounds, area, {

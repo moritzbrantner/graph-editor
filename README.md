@@ -762,7 +762,9 @@ labels and ports, then inline settings:
 - Transitions are stable: once the zoom crosses a threshold, it must move back past it by
   `hysteresis` (0.03) before the level returns, so a resting or jittery zoom never flips the
   level. Wheel and pinch zoom stay anchored at the pointer, and toolbar zoom at the middle of the
-  view, so **Fit view** and zooming back in return to the same place.
+  view, so **Fit view** and zooming back in return to the same place. `GraphWorkbench`'s toolbar
+  runs the canvas's own zoom and Fit view through `GraphCanvas` `viewportControlRef`
+  (`zoomTo(zoom)`, `fitView()`), which other host chrome can use the same way.
 - Interaction reveals detail where it is needed. The focused node is drawn in full, so Tab
   into an overview node reaches its ports and settings and its focus outline stays at least 2
   screen pixels wide. The nodes of a connection gesture, and the node a connection drag hovers,

@@ -338,6 +338,9 @@ export function GraphWorkbenchCanvas<
         showToolbar={false}
         showPortColumnHeaders={false}
         viewport={controller.document.viewport}
+        viewportControlRef={controller.view.viewportControlRef}
+        minZoom={controller.view.minZoom}
+        maxZoom={controller.view.maxZoom}
         onViewportChange={(viewport) => {
           controller.actions.updateDocument(
             { ...controller.document, viewport },

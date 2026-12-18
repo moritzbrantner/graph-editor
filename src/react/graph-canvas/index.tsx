@@ -114,10 +114,12 @@ export {
 } from "./work-counters";
 
 export {
+  getGraphCanvasBoundsUnion,
   getGraphCanvasViewportForBounds,
   graphCanvasViewportPadding,
   isGraphCanvasBoundsInView,
   type GraphCanvasViewportArea,
+  type GraphCanvasViewportControl,
   type GraphCanvasViewportForBoundsOptions,
 } from "./viewport";
 export {

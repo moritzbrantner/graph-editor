@@ -31,6 +31,7 @@ import {
 } from "../graph-canvas/index-core";
 import { type GraphCanvasSemanticZoom } from "../graph-canvas/semantic-zoom";
 import { type GraphCanvasSurfaceGestures } from "../graph-canvas/surface-gestures";
+import { type GraphCanvasViewportControl } from "../graph-canvas/viewport";
 import { type InspectorFieldValue, type InspectorPanelSectionData } from "../inspector-panel";
 import {
   type GraphWorkbenchPaletteCategoryGroup,
@@ -113,7 +114,20 @@ export type GraphWorkbenchController<
     setShowPalette: (show: boolean) => void;
     setShowInspector: (show: boolean) => void;
     setShowMiniMap: (show: boolean) => void;
+    /** The canvas's zoom limits (`minZoom`/`maxZoom` props, default 0.5 and 1.75). */
+    minZoom: number;
+    maxZoom: number;
+    /**
+     * Zooms to `zoom` around the middle of the visible canvas (#206), through the canvas wired to
+     * `viewportControlRef`. Without one, only the zoom changes.
+     */
     setZoom: (zoom: number) => void;
+    /**
+     * Pass to the workbench canvas's `GraphCanvas` `viewportControlRef` (#206), so `setZoom` and
+     * `actions.fitView` run the canvas's own zoom and Fit view. `GraphWorkbench` wires it; a host
+     * rendering its own `GraphCanvas` for this controller passes it the same way.
+     */
+    viewportControlRef: React.RefObject<GraphCanvasViewportControl | null>;
     /** Tie tool (#83): the next surface drag draws a tie stroke across connections. */
     wireTieMode: boolean;
     setWireTieMode: (enabled: boolean) => void;
@@ -145,6 +159,11 @@ export type GraphWorkbenchController<
     pasteSelection: () => Promise<void>;
     duplicateSelection: () => void;
     selectAll: () => void;
+    /**
+     * Fits the visible graph (nodes, groups and wire ties) into the canvas with padding, within
+     * the canvas's zoom limits (#206), through the canvas wired to `view.viewportControlRef`.
+     * Without one, moves the document's top-left corner into view at the default zoom.
+     */
     fitView: () => void;
     autoLayout: () => void;
     groupSelection: () => void;
@@ -220,6 +239,12 @@ export type GraphWorkbenchProps<
    * (overview, labels and ports, full). On by default; `false` always draws full detail.
    */
   semanticZoom?: GraphCanvasSemanticZoom;
+  /**
+   * `GraphCanvas` `minZoom` and `maxZoom` (#206): the zoom limits of the canvas, the toolbar's
+   * zoom buttons and Fit view. Default 0.5 and 1.75.
+   */
+  minZoom?: number;
+  maxZoom?: number;
   /**
    * `GraphCanvas` `nodeFinder` (#161): finding existing nodes (Ctrl/Cmd+F, the toolbar) and the
    * host text they are found by, such as `getNodeSearchText`. On by default; `false` turns it off.

@@ -169,6 +169,15 @@
 
 ## Fixed
 
+- `GraphWorkbench` toolbar zoom and Fit view use the canvas's own viewport commands (#206). The zoom buttons used to keep the top-left corner fixed and Fit view set a fixed zoom of 0.9; now they run exactly what `GraphCanvas`'s toolbar runs:
+  - Zoom in and Zoom out keep the graph point at the middle of the visible canvas in place (as #160 made the canvas toolbar do), also through `controller.view.setZoom`.
+  - Fit view (the toolbar, the `fit-view` command and hotkey, `actions.fitView`) fits what the canvas draws: the visible nodes, group frames (a collapsed group by its card, #162) and wire ties, centered in the visible canvas with 48 screen pixels of padding, within the zoom limits.
+  - New `GraphCanvas` prop `viewportControlRef` receives a `GraphCanvasViewportControl` (`zoomTo(zoom)`, `fitView()`) so host chrome reaches these commands; both commit through `onViewportChange`. The workbench controller exposes its ref as `view.viewportControlRef` (wired by `GraphWorkbench`; a host rendering its own `GraphCanvas` for the controller passes it the same way). Without a wired canvas, `setZoom` and `fitView` keep their previous behaviour.
+  - New `GraphWorkbench` props `minZoom` and `maxZoom` (default 0.5 and 1.75, as before) set the canvas's zoom limits, which the toolbar's zoom buttons and Fit view respect; the controller exposes them as `view.minZoom`/`view.maxZoom`. New export `getGraphCanvasBoundsUnion`.
+  - **Behavior change (`GraphCanvas` Fit view):** it fits the measured visible surface (falling back to `canvasSize` before the surface has a size) instead of `canvasSize`, includes wire ties and leaves out host-hidden nodes, no longer stretches the bounds to the origin, and centers the graph instead of placing it at the top-left corner.
+  - **Behavior change (`getGraphCanvasViewportForBounds`):** `padding` is kept in screen pixels at every zoom, as documented. The fit zoom used to add it to the bounds in graph units, so a fit below zoom 1 left less than `padding` on the far sides. Found-node focus (#161) shares the helper.
+  - Examples: `?fixture=workbench-viewport` (`nodes`, `columns`, `minZoom`, `maxZoom`, `x`, `y`, `zoom`) for the browser tests.
+
 - `GraphCanvas` press selection (#176, #177), found by the React Flow comparison (#180):
   - Each physical press is handled once. The canvas used to handle a pointer press and the browser's compatibility mouse events for it as two presses. The interaction controller now refuses mouse events once it has seen a pointer event; environments without pointer events still drive the canvas with mouse events.
   - Ctrl/Cmd-click toggles a node in or out of the selection, and Shift-click extends it. Before, Ctrl/Cmd-click changed nothing because the second handling toggled the node back. Modifiers now also apply when `onNodePointerSelect` maps the node to another item (as `GraphWorkbench` maps a grouped node to its group); before, such a press always replaced the selection.

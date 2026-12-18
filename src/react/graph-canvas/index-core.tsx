@@ -41,6 +41,7 @@ import {
 import type { GraphCanvasVirtualization } from "./render-plan";
 import type { GraphCanvasDetailLevel, GraphCanvasSemanticZoom } from "./semantic-zoom";
 import type { GraphCanvasSurfaceGestures } from "./surface-gestures";
+import type { GraphCanvasViewportControl } from "./viewport";
 import type { GraphCanvasWorkCounters } from "./work-counters";
 
 type GraphCanvasPort<TypeScriptType = unknown> = WorkflowCanvasNodePort<TypeScriptType>;
@@ -305,6 +306,12 @@ type GraphCanvasProps = Omit<React.ComponentProps<"div">, "onChange"> & {
   viewport?: GraphCanvasViewport;
   defaultViewport?: GraphCanvasViewport;
   onViewportChange?: (viewport: GraphCanvasViewport) => void;
+  /**
+   * Receives the canvas's zoom and Fit view commands (#206), so host chrome (such as
+   * `GraphWorkbench`'s toolbar with `showToolbar={false}`) zooms around the middle of the visible
+   * surface and fits the visible graph exactly as the canvas's own toolbar does.
+   */
+  viewportControlRef?: React.Ref<GraphCanvasViewportControl | null>;
   isConnectionValid?: (
     connection: GraphCanvasConnectionValidityInput,
   ) => GraphCanvasConnectionValidity;
