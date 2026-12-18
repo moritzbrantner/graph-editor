@@ -22,6 +22,7 @@ import type { GraphEditorLayoutOptions } from "./layout";
 import {
   createGraphEditorAddEdgeOperation,
   createGraphEditorAddNodeOperation,
+  createGraphEditorCollapseGroupsOperation,
   createGraphEditorCreateGroupOperation,
   createGraphEditorLayoutOperation,
   createGraphEditorMoveNodesOperation,
@@ -59,6 +60,7 @@ export type GraphEditorSerializedOperationPayload<
   | { type: "graph.remove-edge"; edgeId: string }
   | { type: "graph.create-group"; nodeIds: string[]; id?: string; label?: string }
   | { type: "graph.ungroup"; groupIds: string[] }
+  | { type: "graph.collapse-groups"; groupIds: string[]; collapsed: boolean }
   | { type: "graph.layout"; options?: GraphEditorLayoutOptions<TNodeData> }
   | { type: "graph.update-viewport"; viewport: GraphEditorViewport }
   | {
@@ -80,6 +82,7 @@ const graphEditorOperationTypes = {
   "graph.remove-edge": true,
   "graph.create-group": true,
   "graph.ungroup": true,
+  "graph.collapse-groups": true,
   "graph.layout": true,
   "graph.update-viewport": true,
   "graph.replace-document": true,
@@ -141,6 +144,12 @@ const graphEditorOperationPayloadValidators = {
   },
   "graph.ungroup": (payload, path) => {
     requireStringArray(payload.groupIds, joinPath(path, "groupIds"), "Group ids");
+  },
+  "graph.collapse-groups": (payload, path) => {
+    requireStringArray(payload.groupIds, joinPath(path, "groupIds"), "Group ids");
+    if (typeof payload.collapsed !== "boolean") {
+      throwParseIssue(joinPath(path, "collapsed"), "Group collapse state must be a boolean.");
+    }
   },
   "graph.layout": (payload, path) => {
     assertGraphEditorLayoutOptionsShape(payload.options, joinPath(path, "options"));
@@ -373,6 +382,11 @@ export function graphEditorOperationFromSerializedOperation<
       };
     case "graph.ungroup":
       return { ...createGraphEditorUngroupOperation(payload.groupIds), ...common };
+    case "graph.collapse-groups":
+      return {
+        ...createGraphEditorCollapseGroupsOperation(payload.groupIds, payload.collapsed),
+        ...common,
+      };
     case "graph.layout":
       return { ...createGraphEditorLayoutOperation(payload.options), ...common };
     case "graph.update-viewport":

@@ -13,7 +13,8 @@ export type WorkflowExampleId =
   | "checkout-state-machine"
   | "risk-decision-tree"
   | "pinned-group-layout"
-  | "wire-tie-bundle";
+  | "wire-tie-bundle"
+  | "collapsible-groups";
 
 export type WorkflowPortType =
   | "event"

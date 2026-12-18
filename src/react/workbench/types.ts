@@ -162,6 +162,20 @@ export type GraphWorkbenchController<
     traceSelection: (direction: GraphEditorDependencyDirection) => void;
     clearDependencyTrace: () => void;
     /**
+     * Collapses the selected groups and the groups holding selected nodes (#162) as one undoable
+     * step. Hidden members leave the selection for their group.
+     */
+    collapseSelection: () => void;
+    /** Expands the selected collapsed groups as one undoable step (#162). */
+    expandSelection: () => void;
+    /** Collapses or expands `groupIds` as one undoable step, such as from a group's own toggle. */
+    setGroupsCollapsed: (groupIds: readonly string[], collapsed: boolean) => void;
+    /**
+     * Selects `nodeIds`, first expanding the collapsed groups that hide any of them (one undoable
+     * step), so a found or referenced node is never selected while invisible.
+     */
+    revealNodes: (nodeIds: readonly string[]) => void;
+    /**
      * Imports `file`. Without a file (as the built-in "Import JSON" command runs it), opens the
      * browser's file picker for one JSON file first; cancelling the picker changes nothing.
      */

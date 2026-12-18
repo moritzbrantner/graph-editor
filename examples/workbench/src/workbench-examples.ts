@@ -1,6 +1,7 @@
 import type { WorkbenchExampleDefinition } from "./workbench-example-types";
 import { workbenchExamplesA } from "./workbench-examples-a";
 import { workbenchExamplesB } from "./workbench-examples-b";
+import { workbenchGroupExamples } from "./workbench-examples-groups";
 import { workbenchLayoutExamples } from "./workbench-examples-layout";
 import { workbenchWireTieExamples } from "./workbench-examples-wire-ties";
 
@@ -18,6 +19,7 @@ export const workbenchExamples: WorkbenchExampleDefinition[] = [
   ...workbenchExamplesB,
   ...workbenchLayoutExamples,
   ...workbenchWireTieExamples,
+  ...workbenchGroupExamples,
 ];
 
 export const defaultWorkbenchExample = workbenchExamples[0];

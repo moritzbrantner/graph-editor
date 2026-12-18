@@ -1,7 +1,6 @@
 import { createEditorViewportState } from "@moenarch/editor-core/viewport";
 
 import { GraphEditorDocumentValidationError } from "./document-io";
-import { validateGraphEditorDocument } from "./validation";
 import type {
   GraphEditorDocument,
   GraphEditorDocumentNormalizationOptions,
@@ -11,6 +10,7 @@ import type {
   GraphEditorPort,
 } from "./types";
 import { clamp, isRecord, orderedUnique } from "./utils";
+import { validateGraphEditorDocument } from "./validation";
 import { normalizeGraphEditorWireTies } from "./wire-ties";
 
 export function normalizeGraphEditorDocument<
@@ -182,9 +182,12 @@ function normalizeGraphEditorGroups(
       return [];
     }
     seenGroupIds.add(id);
+    // The collapse state (#162) is a boolean or absent.
+    const { minimized, ...rest } = group;
     return [
       {
-        ...group,
+        ...rest,
+        ...(typeof minimized === "boolean" ? { minimized } : {}),
         id,
         label: typeof group.label === "string" ? group.label : "Group",
         nodeIds: groupNodeIds,

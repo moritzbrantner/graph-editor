@@ -199,6 +199,12 @@ describe("@moritzbrantner/graph-editor", () => {
       "trace-downstream": () => {
         calls.push("trace-downstream");
       },
+      "collapse-groups": () => {
+        calls.push("collapse-groups");
+      },
+      "expand-groups": () => {
+        calls.push("expand-groups");
+      },
     };
     const commands = createGraphEditorCommands({
       actions,
@@ -240,6 +246,47 @@ describe("@moritzbrantner/graph-editor", () => {
     });
     expect(edgeCommands.find((command) => command.id === "tie-edges")?.disabled).toBe(false);
     expect(edgeCommands.find((command) => command.id === "untie-edges")?.disabled).toBe(false);
+    // Collapse and expand act on selected groups and the groups of selected nodes (#162).
+    expect(commands.find((command) => command.id === "collapse-groups")?.disabled).toBe(true);
+    const groupDocument = {
+      nodes: [{ id: "node-1", label: "One", x: 0, y: 0 }],
+      edges: [],
+      groups: [
+        { id: "open", label: "Open", nodeIds: ["node-1"] },
+        { id: "closed", label: "Closed", nodeIds: [], minimized: true },
+      ],
+    };
+    const groupCommands = createGraphEditorCommands({
+      actions,
+      context: {
+        document: groupDocument,
+        selection: { nodeIds: ["node-1"], edgeIds: [] },
+        readOnly: false,
+      },
+    });
+    expect(groupCommands.find((command) => command.id === "collapse-groups")?.disabled).toBe(false);
+    expect(groupCommands.find((command) => command.id === "expand-groups")?.disabled).toBe(true);
+    const readOnlyGroupCommands = createGraphEditorCommands({
+      actions,
+      context: {
+        document: groupDocument,
+        selection: { nodeIds: ["node-1"], edgeIds: [] },
+        readOnly: true,
+      },
+    });
+    expect(
+      readOnlyGroupCommands.find((command) => command.id === "collapse-groups")?.disabled,
+    ).toBe(true);
+    expect(
+      getGraphEditorCommandFromKeyboardEvent({
+        key: "ArrowUp",
+        ctrlKey: true,
+        metaKey: false,
+        shiftKey: false,
+        altKey: false,
+        target: document.body,
+      }),
+    ).toBe("collapse-groups");
     await commands
       .find((command) => command.id === "duplicate")
       ?.run?.({

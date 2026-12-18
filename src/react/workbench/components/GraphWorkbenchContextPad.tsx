@@ -3,6 +3,7 @@
 import {
   ArrowLeftFromLineIcon,
   ArrowRightFromLineIcon,
+  ChevronsDownUpIcon,
   CopyIcon,
   GroupIcon,
   PlusIcon,
@@ -135,6 +136,9 @@ export function GraphWorkbenchContextPad<
       </GraphWorkbenchCommandButton>
       <GraphWorkbenchCommandButton controller={controller} commandId="trace-downstream">
         <ArrowRightFromLineIcon />
+      </GraphWorkbenchCommandButton>
+      <GraphWorkbenchCommandButton controller={controller} commandId="collapse-groups">
+        <ChevronsDownUpIcon />
       </GraphWorkbenchCommandButton>
       <GraphWorkbenchCommandButton controller={controller} commandId="delete">
         <Trash2Icon />
