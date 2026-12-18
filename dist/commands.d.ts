@@ -1,13 +1,13 @@
 import { EditorCommandContext, EditorResolvedCommandDefinition } from '@moenarch/editor-core/commands';
 import { EditorHotkeyMap } from '@moenarch/editor-core/hotkeys';
 import * as React from 'react';
-import { f as GraphEditorDocument, w as GraphEditorSelectionState, x as GraphEditorViewport } from './types-C0ZUjgGW.js';
-import { a as GraphEditorAlignMode } from './spatial-CjGV47hQ.js';
+import { h as GraphEditorDocument, y as GraphEditorSelectionState, z as GraphEditorViewport } from './types-BUH3ynID.js';
+import { a as GraphEditorAlignMode } from './spatial-Cotv9V_1.js';
 import '@moenarch/editor-core/entities';
 import '@moenarch/editor-core/viewport';
-import './node-metrics-71XP7dPC.js';
+import './node-metrics-CKAC_WBK.js';
 
-type GraphEditorCommandId = "undo" | "redo" | "copy" | "paste" | "duplicate" | "delete" | "select-all" | "fit-view" | "auto-layout" | "export-json" | "import-json" | "group-selection" | "ungroup-selection" | "tie-edges" | "untie-edges" | "find-node" | "trace-upstream" | "trace-downstream" | "collapse-groups" | "expand-groups" | GraphEditorAlignMode;
+type GraphEditorCommandId = "undo" | "redo" | "copy" | "paste" | "duplicate" | "delete" | "select-all" | "fit-view" | "auto-layout" | "export-json" | "import-json" | "group-selection" | "ungroup-selection" | "tie-edges" | "untie-edges" | "find-node" | "trace-upstream" | "trace-downstream" | "collapse-groups" | "expand-groups" | "add-note" | GraphEditorAlignMode;
 type GraphEditorCommand = EditorResolvedCommandDefinition<GraphEditorCommandId>;
 type GraphEditorShortcutEvent = Pick<KeyboardEvent | React.KeyboardEvent, "altKey" | "ctrlKey" | "key" | "metaKey" | "shiftKey" | "target">;
 type CreateGraphEditorCommandsOptions<TNodeData = Record<string, unknown>, TEdgeData = Record<string, unknown>, TPortType = unknown> = {

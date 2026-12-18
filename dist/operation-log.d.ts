@@ -1,13 +1,13 @@
 import { EditorOperationLogMigrations, SerializedEditorOperation, SerializedEditorOperationLog, EditorOperationLogAdapter, ReadEditorOperationLogOptions } from '@moenarch/editor-core/operations';
-import { q as GraphEditorNode, w as GraphEditorSelectionState, n as GraphEditorEdge, x as GraphEditorViewport, f as GraphEditorDocument } from './types-C0ZUjgGW.js';
-import { G as GraphEditorWireTieChange } from './wire-ties-CKHrVMD3.js';
+import { s as GraphEditorNode, y as GraphEditorSelectionState, p as GraphEditorEdge, z as GraphEditorViewport, h as GraphEditorDocument } from './types-BUH3ynID.js';
+import { b as GraphEditorWireTieChange, G as GraphEditorAnnotationChange } from './wire-ties-CpKugI5J.js';
 import { GraphEditorLayoutOptions } from './layout.js';
-import { G as GraphEditorAlignOperationPayload, b as GraphEditorOperation } from './align-BddZ7bGs.js';
+import { G as GraphEditorAlignOperationPayload, b as GraphEditorOperation } from './align-DFJR1xiI.js';
 import { GraphEditorDocumentPatch } from './patches.js';
 import '@moenarch/editor-core/entities';
 import '@moenarch/editor-core/viewport';
-import './node-metrics-71XP7dPC.js';
-import './spatial-CjGV47hQ.js';
+import './node-metrics-CKAC_WBK.js';
+import './spatial-Cotv9V_1.js';
 import '@moenarch/editor-core/patches';
 
 declare const graphEditorOperationLogFormat = "@moritzbrantner/graph-editor/operations";
@@ -67,6 +67,9 @@ type GraphEditorSerializedOperationPayload<TNodeData = Record<string, unknown>, 
 } | {
     type: "graph.wire-tie";
     change: GraphEditorWireTieChange;
+} | {
+    type: "graph.annotation";
+    change: GraphEditorAnnotationChange;
 } | {
     type: "graph.duplicate-selection";
     unsupported: true;

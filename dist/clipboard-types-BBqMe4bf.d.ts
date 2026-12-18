@@ -1,4 +1,4 @@
-import { q as GraphEditorNode, n as GraphEditorEdge, o as GraphEditorGroup, f as GraphEditorDocument } from './types-C0ZUjgGW.js';
+import { s as GraphEditorNode, p as GraphEditorEdge, q as GraphEditorGroup, h as GraphEditorDocument } from './types-BUH3ynID.js';
 import { g as graphEditorClipboardFormat, a as graphEditorClipboardVersion } from './constants-_NXtRtPP.js';
 
 type GraphEditorClipboardPayload<TNodeData = Record<string, unknown>, TEdgeData = Record<string, unknown>, TPortType = unknown> = {

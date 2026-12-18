@@ -1,4 +1,4 @@
-import { f as GraphEditorDocument, G as GraphEditorBounds, q as GraphEditorNode } from './types-C0ZUjgGW.js';
+import { h as GraphEditorDocument, b as GraphEditorBounds, s as GraphEditorNode } from './types-BUH3ynID.js';
 
 /**
  * Upstream and downstream dependency tracing (#161).
@@ -98,6 +98,11 @@ type GraphEditorSearchableGroup = {
 /** Which text of an entry matched a query, best first. */
 type GraphEditorNodeSearchField = "label" | "id" | "detail" | "group" | "keyword";
 type GraphEditorNodeSearchResult = {
+    /**
+     * What the result finds: a node, or a canvas note (#218) when the search was given
+     * `annotations`. For a note, `nodeId` is the note's id.
+     */
+    kind: "node" | "annotation";
     nodeId: string;
     label: string;
     detail?: string;
@@ -122,6 +127,21 @@ type GraphEditorNodeSearchOptions<TNode extends GraphEditorSearchableNode> = {
     getNodeSearchText?: (node: TNode) => GraphEditorNodeSearchText | undefined;
     /** Nodes left out of the results, such as hidden nodes. */
     excludeNodeIds?: ReadonlySet<string>;
+    /**
+     * Canvas notes (#218) to search by their text. A note's first line is its label and the rest
+     * of its text is searchable without being shown; a note attached to a node or group names it
+     * in the detail line.
+     */
+    annotations?: readonly GraphEditorSearchableAnnotation[];
+};
+/** The note shape node search reads (#218). */
+type GraphEditorSearchableAnnotation = {
+    id: string;
+    text: string;
+    attachedTo?: {
+        type: "node" | "group";
+        id: string;
+    };
 };
 type GraphEditorNodeSearch = {
     /** Searchable nodes. */
@@ -192,4 +212,4 @@ type GraphEditorSpatialIndex<TNodeData = Record<string, unknown>, TEdgeData = Re
 };
 declare function createGraphEditorSpatialIndex<TNodeData = Record<string, unknown>, TEdgeData = Record<string, unknown>, TPortType = unknown>(document: GraphEditorDocument<TNodeData, TEdgeData, TPortType>, options: GraphEditorSpatialIndexOptions<TNodeData, TPortType>): GraphEditorSpatialIndex<TNodeData, TEdgeData, TPortType>;
 
-export { type GraphEditorDependencyAdjacency as G, type GraphEditorDependencyDirection as a, type GraphEditorDependencyEdge as b, type GraphEditorDependencyEdgeRole as c, type GraphEditorDependencyTrace as d, type GraphEditorDependencyTraceRole as e, type GraphEditorNodeSearch as f, type GraphEditorNodeSearchField as g, type GraphEditorNodeSearchOptions as h, type GraphEditorNodeSearchResult as i, type GraphEditorNodeSearchResults as j, type GraphEditorNodeSearchText as k, type GraphEditorSearchableGroup as l, type GraphEditorSearchableNode as m, type GraphEditorSpatialIndex as n, type GraphEditorSpatialIndexOptions as o, type GraphEditorSpatialIndexStats as p, type GraphEditorSpatialQueryOptions as q, createGraphEditorNodeSearch as r, createGraphEditorSpatialIndex as s, describeGraphEditorDependencyTrace as t, graphEditorNodeSearchDefaultLimit as u, normalizeGraphEditorSearchText as v, traceGraphEditorDependencies as w };
+export { type GraphEditorDependencyAdjacency as G, type GraphEditorDependencyDirection as a, type GraphEditorDependencyEdge as b, type GraphEditorDependencyEdgeRole as c, type GraphEditorDependencyTrace as d, type GraphEditorDependencyTraceRole as e, type GraphEditorNodeSearch as f, type GraphEditorNodeSearchField as g, type GraphEditorNodeSearchOptions as h, type GraphEditorNodeSearchResult as i, type GraphEditorNodeSearchResults as j, type GraphEditorNodeSearchText as k, type GraphEditorSearchableAnnotation as l, type GraphEditorSearchableGroup as m, type GraphEditorSearchableNode as n, type GraphEditorSpatialIndex as o, type GraphEditorSpatialIndexOptions as p, type GraphEditorSpatialIndexStats as q, type GraphEditorSpatialQueryOptions as r, createGraphEditorNodeSearch as s, createGraphEditorSpatialIndex as t, describeGraphEditorDependencyTrace as u, graphEditorNodeSearchDefaultLimit as v, normalizeGraphEditorSearchText as w, traceGraphEditorDependencies as x };

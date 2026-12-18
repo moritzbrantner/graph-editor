@@ -1,17 +1,27 @@
-import { b as GraphEditorOperation, C as CreateGraphEditorAddEdgeOperationOptions, a as CreateGraphEditorAddNodeOperationOptions } from './align-BddZ7bGs.js';
-export { G as GraphEditorAlignOperationPayload, c as GraphEditorOperationId, d as createGraphEditorAlignOperation } from './align-BddZ7bGs.js';
-import { w as GraphEditorSelectionState, f as GraphEditorDocument, x as GraphEditorViewport, n as GraphEditorEdge, q as GraphEditorNode } from './types-C0ZUjgGW.js';
-import { G as GraphEditorClipboardPayload, a as GraphEditorPasteOptions } from './clipboard-types-k9_CSWmi.js';
+import { b as GraphEditorOperation, C as CreateGraphEditorAddEdgeOperationOptions, a as CreateGraphEditorAddNodeOperationOptions } from './align-DFJR1xiI.js';
+export { G as GraphEditorAlignOperationPayload, c as GraphEditorOperationId, d as createGraphEditorAlignOperation } from './align-DFJR1xiI.js';
+import { y as GraphEditorSelectionState, h as GraphEditorDocument, z as GraphEditorViewport, p as GraphEditorEdge, s as GraphEditorNode } from './types-BUH3ynID.js';
+import { G as GraphEditorAnnotationChange, b as GraphEditorWireTieChange } from './wire-ties-CpKugI5J.js';
+import { G as GraphEditorClipboardPayload, a as GraphEditorPasteOptions } from './clipboard-types-BBqMe4bf.js';
 import { GraphEditorLayoutOptions } from './layout.js';
 import { GraphEditorDocumentPatch } from './patches.js';
-import { G as GraphEditorWireTieChange } from './wire-ties-CKHrVMD3.js';
-import './node-metrics-71XP7dPC.js';
-import './spatial-CjGV47hQ.js';
+import './node-metrics-CKAC_WBK.js';
+import './spatial-Cotv9V_1.js';
 import '@moenarch/editor-core/operations';
 import '@moenarch/editor-core/entities';
 import '@moenarch/editor-core/viewport';
 import './constants-_NXtRtPP.js';
 import '@moenarch/editor-core/patches';
+
+/**
+ * One undoable note edit (#218). Notes are presentation metadata: the operation never adds,
+ * removes or changes a node, port or Edge, so the graph a host compiles is identical before and
+ * after.
+ */
+declare function createGraphEditorAnnotationOperation<TNodeData = Record<string, unknown>, TEdgeData = Record<string, unknown>, TPortType = unknown>(change: GraphEditorAnnotationChange, options?: {
+    selectionBefore?: GraphEditorSelectionState;
+    selectionAfter?: GraphEditorSelectionState;
+}): GraphEditorOperation<TNodeData, TEdgeData, TPortType>;
 
 declare function createGraphEditorDuplicateSelectionOperation<TNodeData = Record<string, unknown>, TEdgeData = Record<string, unknown>, TPortType = unknown>(selection: GraphEditorSelectionState, options?: {
     offsetX?: number;
@@ -99,4 +109,4 @@ declare function createGraphEditorWireTieOperation<TNodeData = Record<string, un
     selectionAfter?: GraphEditorSelectionState;
 }): GraphEditorOperation<TNodeData, TEdgeData, TPortType>;
 
-export { CreateGraphEditorAddEdgeOperationOptions, CreateGraphEditorAddNodeOperationOptions, GraphEditorOperation, createGraphEditorAddEdgeOperation, createGraphEditorAddNodeOperation, createGraphEditorCollapseGroupsOperation, createGraphEditorCreateGroupOperation, createGraphEditorDuplicateSelectionOperation, createGraphEditorLayoutOperation, createGraphEditorMoveNodesOperation, createGraphEditorPasteOperation, createGraphEditorPatchOperation, createGraphEditorRemoveEdgeOperation, createGraphEditorRemoveSelectionOperation, createGraphEditorReplaceDocumentOperation, createGraphEditorSelectOperation, createGraphEditorUngroupOperation, createGraphEditorUpdateEdgeOperation, createGraphEditorUpdateNodeOperation, createGraphEditorUpdateViewportOperation, createGraphEditorWireTieOperation };
+export { CreateGraphEditorAddEdgeOperationOptions, CreateGraphEditorAddNodeOperationOptions, GraphEditorOperation, createGraphEditorAddEdgeOperation, createGraphEditorAddNodeOperation, createGraphEditorAnnotationOperation, createGraphEditorCollapseGroupsOperation, createGraphEditorCreateGroupOperation, createGraphEditorDuplicateSelectionOperation, createGraphEditorLayoutOperation, createGraphEditorMoveNodesOperation, createGraphEditorPasteOperation, createGraphEditorPatchOperation, createGraphEditorRemoveEdgeOperation, createGraphEditorRemoveSelectionOperation, createGraphEditorReplaceDocumentOperation, createGraphEditorSelectOperation, createGraphEditorUngroupOperation, createGraphEditorUpdateEdgeOperation, createGraphEditorUpdateNodeOperation, createGraphEditorUpdateViewportOperation, createGraphEditorWireTieOperation };

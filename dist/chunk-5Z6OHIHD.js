@@ -3,11 +3,11 @@ import {
   getGraphEditorAlignMinimumItems,
   graphEditorAlignModeLabels,
   graphEditorAlignModes
-} from "./chunk-G7ZDBQCM.js";
+} from "./chunk-ERP2B35P.js";
 import {
   getGraphEditorGroupCollapseTargets,
   getGraphEditorWireTieByEdgeId
-} from "./chunk-52M7KF7U.js";
+} from "./chunk-KK427TZT.js";
 
 // src/commands.ts
 import {
@@ -40,6 +40,7 @@ var graphEditorCommandShortcuts = {
   "trace-downstream": [],
   "collapse-groups": ["Mod+ArrowUp"],
   "expand-groups": ["Mod+ArrowDown"],
+  "add-note": ["Shift+N"],
   // Align and distribute (#217) are unbound by default: Alt+letter shortcuts type characters on
   // macOS keyboards. Bind them in the hotkey settings or with `hotkeys`.
   "align-left": [],
@@ -126,6 +127,8 @@ function createGraphEditorCommandDefinitions(options) {
     command("expand-groups", options, hotkeys, {
       canRun: () => getGraphEditorGroupCollapseTargets(options.context.document, selection, false).length > 0
     }),
+    // A note (#218) can always be added to an editable document; hosts without notes disable it.
+    command("add-note", options, hotkeys, { canRun: () => true }),
     // Selected nodes and selected groups (each one item) align; 2 items to align, 3 to distribute.
     ...graphEditorAlignModes.map(
       (mode) => command(mode, options, hotkeys, {
@@ -168,6 +171,7 @@ var graphEditorCommandLabels = {
   "trace-downstream": "Trace downstream",
   "collapse-groups": "Collapse group",
   "expand-groups": "Expand group",
+  "add-note": "Add note",
   ...graphEditorAlignModeLabels
 };
 

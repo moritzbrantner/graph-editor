@@ -13,6 +13,7 @@ import {
   GraphNodeDragHandle,
   GraphOutputOnlyNode,
   GraphWorkbench,
+  GraphWorkbenchAlignMenu,
   GraphWorkbenchCanvas,
   GraphWorkbenchContextPad,
   GraphWorkbenchHotkeySettings,
@@ -30,6 +31,8 @@ import {
   diffGraphCanvasWorkCounters,
   filterGraphWorkbenchPaletteTemplates,
   findGraphCanvasEdgeNearPoint,
+  getGraphCanvasAnnotationAttachCandidates,
+  getGraphCanvasAnnotationBounds,
   getGraphCanvasBoundsUnion,
   getGraphCanvasConnectionTargets,
   getGraphCanvasConnectionValidity,
@@ -41,6 +44,7 @@ import {
   getGraphCanvasEdgeCurveBounds,
   getGraphCanvasEdgeDropTolerance,
   getGraphCanvasNodeDetailLevel,
+  getGraphCanvasRenderedAnnotations,
   getGraphCanvasRoutedEdgeCurveBounds,
   getGraphCanvasStrokeCrossing,
   getGraphCanvasSurfaceGesturesFromBindings,
@@ -61,11 +65,13 @@ import {
   getGraphPalettePinnedStyle,
   getGraphWorkbenchPaletteCategoryPath,
   getGraphWorkbenchPaletteTemplateSearchText,
+  graphCanvasAnnotationIconSize,
   graphCanvasChromeAttribute,
   graphCanvasDefaultSurfaceGestures,
   graphCanvasEdgeCurveMargin,
   graphCanvasEdgeDropScreenTolerance,
   graphCanvasNodeFinderDefaults,
+  graphCanvasOverlayAttribute,
   graphCanvasSemanticZoomDefaults,
   graphCanvasViewportPadding,
   graphCanvasVirtualizationDefaultOverscan,
@@ -79,6 +85,8 @@ import {
   graphNodeDragAttribute,
   graphNodeInteractiveSelector,
   graphWorkbenchOverlayMargin,
+  isGraphCanvasAnnotationHidden,
+  isGraphCanvasAnnotationKeyboardEvent,
   isGraphCanvasBoundsInView,
   isGraphCanvasChromeTarget,
   isGraphCanvasWireTieKeyboardEvent,
@@ -96,22 +104,22 @@ import {
   resolveGraphCanvasVirtualization,
   resolveGraphCanvasWheelAction,
   useGraphWorkbenchController
-} from "./chunk-BIJ3J6CA.js";
-import "./chunk-VN624IWG.js";
+} from "./chunk-LUTDGCN4.js";
+import "./chunk-LH6LUKM7.js";
 import {
   getGraphEditorCommandFromKeyboardEvent,
   getGraphEditorShortcutLabel,
   graphEditorCommandShortcuts,
   isGraphEditorEditableTarget
-} from "./chunk-7USXHJYX.js";
-import "./chunk-YGETISHE.js";
+} from "./chunk-5Z6OHIHD.js";
+import "./chunk-V524277T.js";
 import "./chunk-MJ455LDW.js";
-import "./chunk-AQ3ANUT3.js";
-import "./chunk-TP6JV74C.js";
-import "./chunk-G7ZDBQCM.js";
-import "./chunk-H3K4DCUK.js";
+import "./chunk-M45UYEKB.js";
+import "./chunk-BMOANCJ3.js";
+import "./chunk-ERP2B35P.js";
+import "./chunk-DIFPEVU5.js";
 import "./chunk-RPLCJ5G7.js";
-import "./chunk-52M7KF7U.js";
+import "./chunk-KK427TZT.js";
 export {
   GraphCanvas,
   GraphCanvasDependencyTraceBar,
@@ -126,6 +134,7 @@ export {
   GraphNodeDragHandle,
   GraphOutputOnlyNode,
   GraphWorkbench,
+  GraphWorkbenchAlignMenu,
   GraphWorkbenchCanvas,
   GraphWorkbenchContextPad,
   GraphWorkbenchHotkeySettings,
@@ -143,6 +152,8 @@ export {
   diffGraphCanvasWorkCounters,
   filterGraphWorkbenchPaletteTemplates,
   findGraphCanvasEdgeNearPoint,
+  getGraphCanvasAnnotationAttachCandidates,
+  getGraphCanvasAnnotationBounds,
   getGraphCanvasBoundsUnion,
   getGraphCanvasConnectionTargets,
   getGraphCanvasConnectionValidity,
@@ -154,6 +165,7 @@ export {
   getGraphCanvasEdgeCurveBounds,
   getGraphCanvasEdgeDropTolerance,
   getGraphCanvasNodeDetailLevel,
+  getGraphCanvasRenderedAnnotations,
   getGraphCanvasRoutedEdgeCurveBounds,
   getGraphCanvasStrokeCrossing,
   getGraphCanvasSurfaceGesturesFromBindings,
@@ -176,11 +188,13 @@ export {
   getGraphWorkbenchPaletteCategoryPath,
   getGraphWorkbenchPaletteTemplateSearchText,
   getGraphEditorShortcutLabel as getGraphWorkbenchShortcutLabel,
+  graphCanvasAnnotationIconSize,
   graphCanvasChromeAttribute,
   graphCanvasDefaultSurfaceGestures,
   graphCanvasEdgeCurveMargin,
   graphCanvasEdgeDropScreenTolerance,
   graphCanvasNodeFinderDefaults,
+  graphCanvasOverlayAttribute,
   graphCanvasSemanticZoomDefaults,
   graphCanvasViewportPadding,
   graphCanvasVirtualizationDefaultOverscan,
@@ -195,6 +209,8 @@ export {
   graphNodeInteractiveSelector,
   graphEditorCommandShortcuts as graphWorkbenchCommandShortcuts,
   graphWorkbenchOverlayMargin,
+  isGraphCanvasAnnotationHidden,
+  isGraphCanvasAnnotationKeyboardEvent,
   isGraphCanvasBoundsInView,
   isGraphCanvasChromeTarget,
   isGraphCanvasWireTieKeyboardEvent,

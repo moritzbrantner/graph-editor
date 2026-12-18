@@ -2,6 +2,7 @@ import {
   createGraphEditorAddEdgeOperation,
   createGraphEditorAddNodeOperation,
   createGraphEditorAlignOperation,
+  createGraphEditorAnnotationOperation,
   createGraphEditorCollapseGroupsOperation,
   createGraphEditorCreateGroupOperation,
   createGraphEditorLayoutOperation,
@@ -15,13 +16,13 @@ import {
   createGraphEditorUpdateNodeOperation,
   createGraphEditorUpdateViewportOperation,
   createGraphEditorWireTieOperation
-} from "./chunk-AQ3ANUT3.js";
+} from "./chunk-M45UYEKB.js";
 import {
   graphEditorAlignModes
-} from "./chunk-G7ZDBQCM.js";
+} from "./chunk-ERP2B35P.js";
 import {
   validateGraphEditorDocument
-} from "./chunk-52M7KF7U.js";
+} from "./chunk-KK427TZT.js";
 
 // src/operation-log.ts
 import {
@@ -59,6 +60,7 @@ var graphEditorOperationTypes = {
   "graph.replace-document": true,
   "graph.patch": true,
   "graph.wire-tie": true,
+  "graph.annotation": true,
   "graph.duplicate-selection": true,
   "graph.paste": true
 };
@@ -166,6 +168,9 @@ var graphEditorOperationPayloadValidators = {
   },
   "graph.wire-tie": (payload, path) => {
     assertGraphEditorWireTieChangeShape(payload.change, joinEditorParsePath(path, "change"));
+  },
+  "graph.annotation": (payload, path) => {
+    assertGraphEditorAnnotationChangeShape(payload.change, joinEditorParsePath(path, "change"));
   },
   "graph.duplicate-selection": (payload, path) => {
     assertUnsupportedPayloadShape(payload, path);
@@ -323,6 +328,8 @@ function graphEditorOperationFromSerializedOperation(operation) {
       return { ...createGraphEditorPatchOperation(payload.patch), ...common };
     case "graph.wire-tie":
       return { ...createGraphEditorWireTieOperation(payload.change), ...common };
+    case "graph.annotation":
+      return { ...createGraphEditorAnnotationOperation(payload.change), ...common };
     case "graph.duplicate-selection":
     case "graph.paste":
       throw new Error(`${payload.type} cannot be replayed without materialized generated ids.`);
@@ -686,6 +693,87 @@ function assertGraphEditorWireTieChangeShape(value, path) {
     default:
       throwEditorParseIssue(joinEditorParsePath(path, "type"), "Unsupported wire tie change type.");
   }
+}
+function assertGraphEditorAnnotationChangeShape(value, path) {
+  const change = requireEditorRecord(value, path, { message: "Note change must be an object." });
+  const requireNoteId = (id, idPath) => requireEditorString(id, idPath, {
+    nonEmpty: "trimmed",
+    message: "Note id must be a non-empty string."
+  });
+  const requireNumber = (number, key, basePath = path) => requireEditorFiniteNumber(number, joinEditorParsePath(basePath, key), {
+    message: `Note ${key} must be a finite number.`
+  });
+  switch (change.type) {
+    case "create": {
+      const annotationPath = joinEditorParsePath(path, "annotation");
+      const annotation = requireEditorRecord(change.annotation, annotationPath, {
+        message: "Note must be an object."
+      });
+      requireNoteId(annotation.id, joinEditorParsePath(annotationPath, "id"));
+      requireEditorString(annotation.text, joinEditorParsePath(annotationPath, "text"), {
+        message: "Note text must be a string."
+      });
+      for (const key of ["x", "y", "width", "height"]) {
+        requireNumber(annotation[key], key, annotationPath);
+      }
+      if (annotation.attachedTo !== void 0) {
+        assertGraphEditorAnnotationTargetShape(
+          annotation.attachedTo,
+          joinEditorParsePath(annotationPath, "attachedTo")
+        );
+      }
+      return;
+    }
+    case "edit":
+      requireNoteId(change.annotationId, joinEditorParsePath(path, "annotationId"));
+      requireEditorString(change.text, joinEditorParsePath(path, "text"), {
+        message: "Note text must be a string."
+      });
+      return;
+    case "move":
+      requireNoteId(change.annotationId, joinEditorParsePath(path, "annotationId"));
+      requireNumber(change.x, "x");
+      requireNumber(change.y, "y");
+      return;
+    case "resize":
+      requireNoteId(change.annotationId, joinEditorParsePath(path, "annotationId"));
+      requirePositiveFiniteNumber(change.width, joinEditorParsePath(path, "width"), "Note width");
+      requirePositiveFiniteNumber(
+        change.height,
+        joinEditorParsePath(path, "height"),
+        "Note height"
+      );
+      return;
+    case "attach":
+      requireNoteId(change.annotationId, joinEditorParsePath(path, "annotationId"));
+      if (change.target !== null) {
+        assertGraphEditorAnnotationTargetShape(change.target, joinEditorParsePath(path, "target"));
+      }
+      return;
+    case "remove":
+      requireEditorStringArray(change.annotationIds, joinEditorParsePath(path, "annotationIds"), {
+        nonEmpty: "trimmed",
+        message: "Note ids must be an array of non-empty strings."
+      });
+      return;
+    default:
+      throwEditorParseIssue(joinEditorParsePath(path, "type"), "Unsupported note change type.");
+  }
+}
+function assertGraphEditorAnnotationTargetShape(value, path) {
+  const target = requireEditorRecord(value, path, {
+    message: "Note target must be an object or null."
+  });
+  if (target.type !== "node" && target.type !== "group") {
+    throwEditorParseIssue(
+      joinEditorParsePath(path, "type"),
+      "Note target type must be node or group."
+    );
+  }
+  requireEditorString(target.id, joinEditorParsePath(path, "id"), {
+    nonEmpty: "trimmed",
+    message: "Note target id must be a non-empty string."
+  });
 }
 function assertFinitePoint(value, path) {
   const point = requireEditorRecord(value, path, { message: "Node position must be an object." });

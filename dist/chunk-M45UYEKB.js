@@ -1,20 +1,21 @@
 import {
   applyGraphEditorDocumentPatch
-} from "./chunk-TP6JV74C.js";
+} from "./chunk-BMOANCJ3.js";
 import {
   alignGraphEditorItems,
   graphEditorAlignModeLabels
-} from "./chunk-G7ZDBQCM.js";
+} from "./chunk-ERP2B35P.js";
 import {
   layoutGraphEditorDocument
-} from "./chunk-H3K4DCUK.js";
+} from "./chunk-DIFPEVU5.js";
 import {
   addGraphEditorEdge,
   addGraphEditorNode,
+  changeGraphEditorAnnotations,
   changeGraphEditorWireTies,
   createGraphEditorGroup,
   duplicateGraphEditorSelection,
-  followGraphEditorWireTiesToNodes,
+  followGraphEditorAttachmentsToNodes,
   normalizeGraphEditorDocument,
   normalizeGraphEditorSelection,
   pasteGraphEditorClipboardPayload,
@@ -26,7 +27,7 @@ import {
   updateGraphEditorNode,
   validateGraphEditorConnection,
   validateGraphEditorDocument
-} from "./chunk-52M7KF7U.js";
+} from "./chunk-KK427TZT.js";
 
 // src/operations/align.ts
 function createGraphEditorAlignOperation(mode, options = {}) {
@@ -54,18 +55,39 @@ function createGraphEditorAlignOperation(mode, options = {}) {
       if (changedNodeIds.length === 0) {
         return document;
       }
-      const wireTies = followGraphEditorWireTiesToNodes(
-        aligned.wireTies,
-        aligned.edges,
-        document.nodes,
-        aligned.nodes,
-        "rigid"
-      );
-      return wireTies === aligned.wireTies ? aligned : { ...aligned, wireTies };
+      return followGraphEditorAttachmentsToNodes(aligned, document.nodes, "rigid");
     },
     metadata: { graphEditor: { align: payload } },
     selectionBefore,
     selectionAfter
+  };
+}
+
+// src/operations/annotation.ts
+function getGraphEditorAnnotationOperationLabel(change) {
+  switch (change.type) {
+    case "create":
+      return "Add note";
+    case "edit":
+      return "Edit note";
+    case "move":
+      return "Move note";
+    case "resize":
+      return "Resize note";
+    case "attach":
+      return change.target ? "Attach note" : "Detach note";
+    case "remove":
+      return change.annotationIds.length === 1 ? "Delete note" : "Delete notes";
+  }
+}
+function createGraphEditorAnnotationOperation(change, options = {}) {
+  return {
+    id: "graph.annotation",
+    label: getGraphEditorAnnotationOperationLabel(change),
+    apply: (document) => changeGraphEditorAnnotations(document, change),
+    metadata: { graphEditor: { annotationChange: change } },
+    selectionBefore: options.selectionBefore,
+    selectionAfter: options.selectionAfter
   };
 }
 
@@ -149,15 +171,7 @@ function createGraphEditorLayoutOperation(options = {}) {
     label: "Auto layout",
     apply: (document) => {
       layoutResult = layoutGraphEditorDocument(document, options);
-      const laidOut = layoutResult.document;
-      const wireTies = followGraphEditorWireTiesToNodes(
-        laidOut.wireTies,
-        laidOut.edges,
-        document.nodes,
-        laidOut.nodes,
-        "average"
-      );
-      return wireTies === laidOut.wireTies ? laidOut : { ...laidOut, wireTies };
+      return followGraphEditorAttachmentsToNodes(layoutResult.document, document.nodes, "average");
     },
     metadata: {
       graphEditor: {
@@ -323,13 +337,19 @@ function createGraphEditorMoveNodesOperation(positionsByNodeId, options = {}) {
   return {
     id: "graph.move-nodes",
     label: "Move nodes",
-    apply: (document) => normalizeGraphEditorDocument({
-      ...document,
-      nodes: document.nodes.map((node) => {
-        const position = positionsByNodeId[node.id];
-        return position ? { ...node, x: position.x, y: position.y } : node;
-      })
-    }),
+    apply: (document) => normalizeGraphEditorDocument(
+      // Wire ties and attached notes (#218) follow the moved nodes, as they do for a drag.
+      followGraphEditorAttachmentsToNodes(
+        {
+          ...document,
+          nodes: document.nodes.map((node) => {
+            const position = positionsByNodeId[node.id];
+            return position ? { ...node, x: position.x, y: position.y } : node;
+          })
+        },
+        document.nodes
+      )
+    ),
     mergeKey: options.merge === false ? void 0 : `graph.move-nodes:${nodeIds.join(",")}`,
     selectionBefore: options.selectionBefore,
     selectionAfter: options.selectionAfter
@@ -366,6 +386,7 @@ function createGraphEditorWireTieOperation(change, options = {}) {
 
 export {
   createGraphEditorAlignOperation,
+  createGraphEditorAnnotationOperation,
   createGraphEditorDuplicateSelectionOperation,
   createGraphEditorPasteOperation,
   createGraphEditorCreateGroupOperation,

@@ -72,6 +72,28 @@ type GraphEditorWireTie = {
     x: number;
     y: number;
 };
+/** What a note (#218) is attached to: a node or a group, by id. */
+type GraphEditorAnnotationTarget = {
+    type: "node" | "group";
+    id: EditorEntityId;
+};
+/**
+ * A canvas note (#218): presentation metadata holding plain text in a box on the canvas. It is
+ * not a node, port or Edge and never changes connectivity, validation of the graph or a host's
+ * compiled meaning. `x`/`y` are the box's top-left corner and `width`/`height` its size, all in
+ * graph units. With `attachedTo`, the note follows that node or group when it moves; when the
+ * target is deleted the note stays and becomes free-standing.
+ */
+type GraphEditorAnnotation = {
+    id: EditorEntityId;
+    text: string;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    attachedTo?: GraphEditorAnnotationTarget;
+    data?: Record<string, unknown>;
+};
 type GraphEditorViewport = EditorViewportState;
 type GraphEditorDocument<TNodeData = Record<string, unknown>, TEdgeData = Record<string, unknown>, TPortType = unknown> = {
     nodes: Array<GraphEditorNode<TNodeData, TPortType>>;
@@ -79,6 +101,8 @@ type GraphEditorDocument<TNodeData = Record<string, unknown>, TEdgeData = Record
     groups?: Array<GraphEditorGroup>;
     /** Visual Edge bundles (#83): layout metadata that never changes connectivity. */
     wireTies?: Array<GraphEditorWireTie>;
+    /** Canvas notes (#218): presentation metadata that never changes connectivity. */
+    annotations?: Array<GraphEditorAnnotation>;
     viewport?: GraphEditorViewport;
 };
 type GraphEditorNodeTemplate<TNodeData = Record<string, unknown>, TPortType = unknown> = Omit<GraphEditorNode<TNodeData, TPortType>, "x" | "y">;
@@ -130,7 +154,7 @@ type GraphEditorConnectionValidity = {
      */
     message?: string;
 };
-type GraphEditorDocumentDiagnosticCode = "invalid-document" | "invalid-node" | "invalid-port" | "invalid-edge" | "invalid-viewport" | "duplicate-node-id" | "duplicate-port-id" | "duplicate-edge-id" | "duplicate-group-id" | "duplicate-group-node" | "missing-edge-node" | "missing-edge-port" | "missing-group-node" | "self-edge" | "cycle" | "invalid-group" | "invalid-wire-tie" | "duplicate-wire-tie-id" | "duplicate-wire-tie-edge" | "missing-wire-tie-edge";
+type GraphEditorDocumentDiagnosticCode = "invalid-document" | "invalid-node" | "invalid-port" | "invalid-edge" | "invalid-viewport" | "duplicate-node-id" | "duplicate-port-id" | "duplicate-edge-id" | "duplicate-group-id" | "duplicate-group-node" | "missing-edge-node" | "missing-edge-port" | "missing-group-node" | "self-edge" | "cycle" | "invalid-group" | "invalid-wire-tie" | "duplicate-wire-tie-id" | "duplicate-wire-tie-edge" | "missing-wire-tie-edge" | "invalid-annotation" | "duplicate-annotation-id" | "missing-annotation-target";
 type GraphEditorDocumentDiagnostic = {
     code: GraphEditorDocumentDiagnosticCode;
     message: string;
@@ -138,6 +162,7 @@ type GraphEditorDocumentDiagnostic = {
     nodeId?: string;
     groupId?: string;
     wireTieId?: string;
+    annotationId?: string;
     edgeId?: string;
     sourcePortId?: string;
     targetPortId?: string;
@@ -183,4 +208,4 @@ type GraphEditorCreateGroupOptions = {
     nodeIds: readonly string[];
 };
 
-export type { GraphEditorBounds as G, GraphEditorConnectionInput as a, GraphEditorConnectionInvalidReason as b, GraphEditorConnectionValidationOptions as c, GraphEditorConnectionValidity as d, GraphEditorCreateGroupOptions as e, GraphEditorDocument as f, GraphEditorDocumentContext as g, GraphEditorDocumentDiagnostic as h, GraphEditorDocumentDiagnosticCode as i, GraphEditorDocumentNormalizationMode as j, GraphEditorDocumentNormalizationOptions as k, GraphEditorDocumentValidationOptions as l, GraphEditorDuplicateNodeOptions as m, GraphEditorEdge as n, GraphEditorGroup as o, GraphEditorGroupBounds as p, GraphEditorNode as q, GraphEditorNodeTemplate as r, GraphEditorPort as s, GraphEditorSelectableBounds as t, GraphEditorSelectionItem as u, GraphEditorSelectionMode as v, GraphEditorSelectionState as w, GraphEditorViewport as x, GraphEditorWireTie as y };
+export type { GraphEditorWireTie as A, GraphEditorAnnotation as G, GraphEditorAnnotationTarget as a, GraphEditorBounds as b, GraphEditorConnectionInput as c, GraphEditorConnectionInvalidReason as d, GraphEditorConnectionValidationOptions as e, GraphEditorConnectionValidity as f, GraphEditorCreateGroupOptions as g, GraphEditorDocument as h, GraphEditorDocumentContext as i, GraphEditorDocumentDiagnostic as j, GraphEditorDocumentDiagnosticCode as k, GraphEditorDocumentNormalizationMode as l, GraphEditorDocumentNormalizationOptions as m, GraphEditorDocumentValidationOptions as n, GraphEditorDuplicateNodeOptions as o, GraphEditorEdge as p, GraphEditorGroup as q, GraphEditorGroupBounds as r, GraphEditorNode as s, GraphEditorNodeTemplate as t, GraphEditorPort as u, GraphEditorSelectableBounds as v, GraphEditorSelectionItem as w, GraphEditorSelectionMode as x, GraphEditorSelectionState as y, GraphEditorViewport as z };

@@ -6,7 +6,7 @@ import {
   normalizeGraphEditorDocument,
   normalizeGraphEditorSelection,
   validateGraphEditorDocument
-} from "./chunk-52M7KF7U.js";
+} from "./chunk-KK427TZT.js";
 
 // src/runtime/lifecycle.ts
 import {

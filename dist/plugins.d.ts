@@ -2,7 +2,7 @@ import { EditorPlugin, EditorPluginDiagnostic, EditorPluginRegistry } from '@moe
 import { EditorCommandDiagnostic, EditorCommandContext, EditorResolvedCommandDefinition } from '@moenarch/editor-core/commands';
 import { EditorOperationPreflightContext, EditorOperationPreflightIssue } from '@moenarch/editor-core/operations';
 import { EditorRuntimeOptions } from '@moenarch/editor-core/runtime';
-import { f as GraphEditorDocument, w as GraphEditorSelectionState, x as GraphEditorViewport } from './types-C0ZUjgGW.js';
+import { h as GraphEditorDocument, y as GraphEditorSelectionState, z as GraphEditorViewport } from './types-BUH3ynID.js';
 import '@moenarch/editor-core/entities';
 import '@moenarch/editor-core/viewport';
 

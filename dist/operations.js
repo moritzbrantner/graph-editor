@@ -2,6 +2,7 @@ import {
   createGraphEditorAddEdgeOperation,
   createGraphEditorAddNodeOperation,
   createGraphEditorAlignOperation,
+  createGraphEditorAnnotationOperation,
   createGraphEditorCollapseGroupsOperation,
   createGraphEditorCreateGroupOperation,
   createGraphEditorDuplicateSelectionOperation,
@@ -18,16 +19,17 @@ import {
   createGraphEditorUpdateNodeOperation,
   createGraphEditorUpdateViewportOperation,
   createGraphEditorWireTieOperation
-} from "./chunk-AQ3ANUT3.js";
-import "./chunk-TP6JV74C.js";
-import "./chunk-G7ZDBQCM.js";
-import "./chunk-H3K4DCUK.js";
+} from "./chunk-M45UYEKB.js";
+import "./chunk-BMOANCJ3.js";
+import "./chunk-ERP2B35P.js";
+import "./chunk-DIFPEVU5.js";
 import "./chunk-RPLCJ5G7.js";
-import "./chunk-52M7KF7U.js";
+import "./chunk-KK427TZT.js";
 export {
   createGraphEditorAddEdgeOperation,
   createGraphEditorAddNodeOperation,
   createGraphEditorAlignOperation,
+  createGraphEditorAnnotationOperation,
   createGraphEditorCollapseGroupsOperation,
   createGraphEditorCreateGroupOperation,
   createGraphEditorDuplicateSelectionOperation,
