@@ -1,0 +1,135 @@
+import {
+  getGraphEditorWireTieByEdgeId
+} from "./chunk-PLQ3AJCF.js";
+
+// src/commands.ts
+import {
+  resolveEditorCommands
+} from "@moenarch/editor-core/commands";
+import {
+  formatEditorShortcutLabel,
+  isEditorEditableTarget,
+  matchesEditorHotkey,
+  resolveEditorHotkeys
+} from "@moenarch/editor-core/hotkeys";
+var graphEditorCommandShortcuts = {
+  undo: ["Mod+Z"],
+  redo: ["Mod+Shift+Z", "Mod+Y"],
+  copy: ["Mod+C"],
+  paste: ["Mod+V"],
+  duplicate: ["Mod+D"],
+  delete: ["Delete", "Backspace"],
+  "select-all": ["Mod+A"],
+  "fit-view": [],
+  "auto-layout": [],
+  "export-json": [],
+  "import-json": [],
+  "group-selection": [],
+  "ungroup-selection": [],
+  "tie-edges": [],
+  "untie-edges": []
+};
+function createGraphEditorCommands(options) {
+  const definitions = createGraphEditorCommandDefinitions(options);
+  return resolveEditorCommands(definitions, options.context).map((command2) => {
+    command2.disabled = command2.disabled || options.disabled?.[command2.id] === true;
+    return command2;
+  });
+}
+function getGraphEditorShortcutLabel(commandId, hotkeys = {}) {
+  const resolvedHotkeys = resolveEditorHotkeys(graphEditorCommandShortcuts, hotkeys);
+  return formatEditorShortcutLabel(resolvedHotkeys[commandId][0] ?? "");
+}
+function getGraphEditorCommandFromKeyboardEvent(event, hotkeys = {}) {
+  if (isEditorEditableTarget(event.target)) {
+    return null;
+  }
+  const keyboardEvent = {
+    altKey: Boolean(event.altKey),
+    ctrlKey: Boolean(event.ctrlKey),
+    key: event.key,
+    metaKey: Boolean(event.metaKey),
+    shiftKey: Boolean(event.shiftKey),
+    target: event.target
+  };
+  const resolvedHotkeys = resolveEditorHotkeys(graphEditorCommandShortcuts, hotkeys);
+  return Object.entries(resolvedHotkeys).find(
+    ([, commandHotkeys]) => commandHotkeys.some((hotkey) => matchesEditorHotkey(keyboardEvent, hotkey))
+  )?.[0] ?? null;
+}
+function isGraphEditorEditableTarget(target) {
+  return isEditorEditableTarget(target);
+}
+function createGraphEditorCommandDefinitions(options) {
+  const selection = options.context.selection;
+  const hasSelection = selection.nodeIds.length > 0 || selection.edgeIds.length > 0 || (selection.groupIds?.length ?? 0) > 0;
+  const nodeSelectionCount = selection.nodeIds.length;
+  const selectedGroupCount = options.context.selectedGroupCount ?? selection.groupIds?.length ?? 0;
+  const canUndo = options.context.canUndo ?? false;
+  const canRedo = options.context.canRedo ?? false;
+  const canPaste = options.context.canPaste ?? false;
+  const hotkeys = resolveEditorHotkeys(graphEditorCommandShortcuts, options.hotkeys);
+  return [
+    command("undo", options, hotkeys, { canRun: () => canUndo }),
+    command("redo", options, hotkeys, { canRun: () => canRedo }),
+    command("copy", options, hotkeys, { canRun: () => hasSelection }),
+    command("paste", options, hotkeys, { canRun: () => canPaste }),
+    command("duplicate", options, hotkeys, { canRun: () => nodeSelectionCount > 0 }),
+    command("delete", options, hotkeys, {
+      canRun: () => hasSelection,
+      destructive: true
+    }),
+    command("select-all", options, hotkeys, { canRun: () => true }),
+    command("fit-view", options, hotkeys, { canRun: () => true }),
+    command("auto-layout", options, hotkeys, { canRun: () => true }),
+    command("export-json", options, hotkeys, { canRun: () => true }),
+    command("import-json", options, hotkeys, { canRun: () => true }),
+    command("group-selection", options, hotkeys, { canRun: () => nodeSelectionCount > 0 }),
+    command("ungroup-selection", options, hotkeys, { canRun: () => selectedGroupCount > 0 }),
+    command("tie-edges", options, hotkeys, { canRun: () => selection.edgeIds.length > 0 }),
+    command("untie-edges", options, hotkeys, {
+      canRun: () => {
+        const tiedEdgeIds = getGraphEditorWireTieByEdgeId(options.context.document.wireTies);
+        return selection.edgeIds.some((edgeId) => tiedEdgeIds.has(edgeId));
+      }
+    })
+  ];
+}
+function command(id, options, hotkeys, config) {
+  return {
+    id,
+    label: typeof options.labels?.[id] === "string" ? options.labels[id] : graphEditorCommandLabels[id],
+    hotkeys: hotkeys[id],
+    canRun: (context) => options.disabled?.[id] !== true && (isReadOnlyAllowedCommand(id) || context.readOnly !== true) && config.canRun(),
+    run: options.actions[id],
+    ...config.destructive ? { group: "destructive" } : {}
+  };
+}
+function isReadOnlyAllowedCommand(id) {
+  return id === "copy" || id === "export-json" || id === "fit-view" || id === "select-all";
+}
+var graphEditorCommandLabels = {
+  undo: "Undo",
+  redo: "Redo",
+  copy: "Copy",
+  paste: "Paste",
+  duplicate: "Duplicate",
+  delete: "Delete",
+  "select-all": "Select all",
+  "fit-view": "Fit view",
+  "auto-layout": "Auto layout",
+  "export-json": "Export JSON",
+  "import-json": "Import JSON",
+  "group-selection": "Group selection",
+  "ungroup-selection": "Ungroup selection",
+  "tie-edges": "Tie connections",
+  "untie-edges": "Untie connections"
+};
+
+export {
+  graphEditorCommandShortcuts,
+  createGraphEditorCommands,
+  getGraphEditorShortcutLabel,
+  getGraphEditorCommandFromKeyboardEvent,
+  isGraphEditorEditableTarget
+};

@@ -1,0 +1,37 @@
+import { ApplyEditorOperationOptions } from '@moenarch/editor-core/operations';
+import { EditorRuntimeState } from '@moenarch/editor-core/runtime';
+import { G as GraphEditorDocument, w as GraphEditorSelectionState } from './types-sxdIii8k.js';
+import { G as GraphEditorOperation } from './types-BsSyb75i.js';
+import { a as GraphEditorRuntimeState, G as GraphEditorRuntimeOptions } from './types-Dy3qjNTA.js';
+import '@moenarch/editor-core/entities';
+import '@moenarch/editor-core/viewport';
+import './wire-ties-BlIQpHIX.js';
+import './layout.js';
+import './patches.js';
+import '@moenarch/editor-core/patches';
+import './plugins.js';
+import '@moenarch/editor-core/plugins';
+import '@moenarch/editor-core/commands';
+
+declare function createGraphEditorRuntime<TNodeData = Record<string, unknown>, TEdgeData = Record<string, unknown>, TPortType = unknown>(options: GraphEditorRuntimeOptions<TNodeData, TEdgeData, TPortType>): GraphEditorRuntimeState<TNodeData, TEdgeData, TPortType>;
+declare function applyGraphEditorOperation<TNodeData = Record<string, unknown>, TEdgeData = Record<string, unknown>, TPortType = unknown>(state: GraphEditorRuntimeState<TNodeData, TEdgeData, TPortType>, operation: GraphEditorOperation<TNodeData, TEdgeData, TPortType>, options?: ApplyEditorOperationOptions): GraphEditorRuntimeState<TNodeData, TEdgeData, TPortType>;
+declare function undoGraphEditorRuntime<TNodeData = Record<string, unknown>, TEdgeData = Record<string, unknown>, TPortType = unknown>(state: GraphEditorRuntimeState<TNodeData, TEdgeData, TPortType>): GraphEditorRuntimeState<TNodeData, TEdgeData, TPortType>;
+declare function redoGraphEditorRuntime<TNodeData = Record<string, unknown>, TEdgeData = Record<string, unknown>, TPortType = unknown>(state: GraphEditorRuntimeState<TNodeData, TEdgeData, TPortType>): GraphEditorRuntimeState<TNodeData, TEdgeData, TPortType>;
+declare function resetGraphEditorRuntime<TNodeData = Record<string, unknown>, TEdgeData = Record<string, unknown>, TPortType = unknown>(state: GraphEditorRuntimeState<TNodeData, TEdgeData, TPortType>, document: GraphEditorDocument<TNodeData, TEdgeData, TPortType>, options?: {
+    selection?: GraphEditorSelectionState | null;
+    markSaved?: boolean;
+    /**
+     * Keeps the undo/redo stacks instead of clearing them. For restoring the document a live
+     * gesture started from (for example after unrecorded drag frames) so the gesture can then be
+     * recorded as one operation on top of the existing history.
+     */
+    preserveOperationHistory?: boolean;
+}): GraphEditorRuntimeState<TNodeData, TEdgeData, TPortType>;
+declare function setGraphEditorRuntimeSelection<TNodeData = Record<string, unknown>, TEdgeData = Record<string, unknown>, TPortType = unknown>(state: GraphEditorRuntimeState<TNodeData, TEdgeData, TPortType>, selection: GraphEditorSelectionState | null): GraphEditorRuntimeState<TNodeData, TEdgeData, TPortType>;
+declare function markGraphEditorRuntimeSaved<TNodeData = Record<string, unknown>, TEdgeData = Record<string, unknown>, TPortType = unknown>(state: GraphEditorRuntimeState<TNodeData, TEdgeData, TPortType>): GraphEditorRuntimeState<TNodeData, TEdgeData, TPortType>;
+declare function replaceGraphEditorRuntimeCoreState<TNodeData = Record<string, unknown>, TEdgeData = Record<string, unknown>, TPortType = unknown>(state: GraphEditorRuntimeState<TNodeData, TEdgeData, TPortType>, runtime: EditorRuntimeState<GraphEditorDocument<TNodeData, TEdgeData, TPortType>, GraphEditorSelectionState>, options?: {
+    clearIssues?: boolean;
+    clearOperationHistory?: boolean;
+}): GraphEditorRuntimeState<TNodeData, TEdgeData, TPortType>;
+
+export { GraphEditorRuntimeOptions, GraphEditorRuntimeState, applyGraphEditorOperation, createGraphEditorRuntime, markGraphEditorRuntimeSaved, redoGraphEditorRuntime, replaceGraphEditorRuntimeCoreState, resetGraphEditorRuntime, setGraphEditorRuntimeSelection, undoGraphEditorRuntime };

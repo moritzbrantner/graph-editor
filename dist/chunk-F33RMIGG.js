@@ -1,0 +1,326 @@
+import {
+  applyGraphEditorDocumentPatch
+} from "./chunk-VJV57YTX.js";
+import {
+  layoutGraphEditorDocument
+} from "./chunk-GH3JMDVQ.js";
+import {
+  addGraphEditorEdge,
+  addGraphEditorNode,
+  changeGraphEditorWireTies,
+  createGraphEditorGroup,
+  duplicateGraphEditorSelection,
+  followGraphEditorWireTiesToNodes,
+  normalizeGraphEditorDocument,
+  normalizeGraphEditorSelection,
+  pasteGraphEditorClipboardPayload,
+  removeGraphEditorEdge,
+  removeGraphEditorSelection,
+  ungroupGraphEditorGroup,
+  updateGraphEditorEdge,
+  updateGraphEditorNode,
+  validateGraphEditorConnection,
+  validateGraphEditorDocument
+} from "./chunk-PLQ3AJCF.js";
+
+// src/operations/clipboard.ts
+function createGraphEditorDuplicateSelectionOperation(selection, options = {}) {
+  let result = null;
+  return {
+    id: "graph.duplicate-selection",
+    label: "Duplicate selection",
+    apply: (document) => {
+      result = duplicateGraphEditorSelection(document, selection, options);
+      return result.document;
+    },
+    selectionBefore: options.selectionBefore ?? selection,
+    getSelectionAfter: () => selectionFromPasteResult(result)
+  };
+}
+function createGraphEditorPasteOperation(payload, options = {}) {
+  let result = null;
+  return {
+    id: "graph.paste",
+    label: "Paste",
+    apply: (document) => {
+      result = pasteGraphEditorClipboardPayload(document, payload, options);
+      return result.document;
+    },
+    selectionBefore: options.selectionBefore,
+    getSelectionAfter: () => selectionFromPasteResult(result)
+  };
+}
+function selectionFromPasteResult(result) {
+  if (!result) {
+    return void 0;
+  }
+  return {
+    nodeIds: result.nodeIds,
+    edgeIds: result.edgeIds,
+    ...result.groupIds?.length ? { groupIds: result.groupIds } : {},
+    primary: result.nodeIds.length > 0 ? { type: "node", id: result.nodeIds.at(-1) } : result.edgeIds.length > 0 ? { type: "edge", id: result.edgeIds.at(-1) } : result.groupIds?.length ? { type: "group", id: result.groupIds.at(-1) } : void 0
+  };
+}
+
+// src/operations/document.ts
+function createGraphEditorCreateGroupOperation(nodeIds, options = {}) {
+  return {
+    id: "graph.create-group",
+    label: "Group selection",
+    apply: (document) => createGraphEditorGroup(document, { ...options, nodeIds }),
+    selectionBefore: options.selectionBefore,
+    getSelectionAfter: (before, after) => {
+      if (options.selectionAfter) {
+        return options.selectionAfter;
+      }
+      const previousGroupIds = new Set((before.groups ?? []).map((group2) => group2.id));
+      const group = (after.groups ?? []).find((candidate) => !previousGroupIds.has(candidate.id));
+      return group ? {
+        nodeIds: group.nodeIds,
+        edgeIds: [],
+        groupIds: [group.id],
+        primary: { type: "group", id: group.id }
+      } : void 0;
+    }
+  };
+}
+function createGraphEditorUngroupOperation(groupIds, options = {}) {
+  return {
+    id: "graph.ungroup",
+    label: "Ungroup selection",
+    apply: (document) => groupIds.reduce(
+      (currentDocument, groupId) => ungroupGraphEditorGroup(currentDocument, groupId),
+      document
+    ),
+    selectionBefore: options.selectionBefore,
+    selectionAfter: options.selectionAfter
+  };
+}
+function createGraphEditorLayoutOperation(options = {}) {
+  let layoutResult = null;
+  return {
+    id: "graph.layout",
+    label: "Auto layout",
+    apply: (document) => {
+      layoutResult = layoutGraphEditorDocument(document, options);
+      const laidOut = layoutResult.document;
+      const wireTies = followGraphEditorWireTiesToNodes(
+        laidOut.wireTies,
+        laidOut.edges,
+        document.nodes,
+        laidOut.nodes,
+        "average"
+      );
+      return wireTies === laidOut.wireTies ? laidOut : { ...laidOut, wireTies };
+    },
+    metadata: {
+      graphEditor: {
+        get layoutResult() {
+          return layoutResult ?? void 0;
+        }
+      }
+    },
+    selectionBefore: options.selectionBefore,
+    selectionAfter: options.selectionAfter
+  };
+}
+function createGraphEditorUpdateViewportOperation(viewport, options = {}) {
+  return {
+    id: "graph.update-viewport",
+    label: "Update viewport",
+    apply: (document) => ({ ...document, viewport }),
+    mergeKey: "graph.viewport",
+    metadata: { graphEditor: { history: options.history ?? true } },
+    selectionBefore: options.selectionBefore,
+    selectionAfter: options.selectionAfter
+  };
+}
+function createGraphEditorPatchOperation(patch, options = {}) {
+  return {
+    id: "graph.patch",
+    label: options.label ?? "Apply patch",
+    apply: (document) => applyGraphEditorDocumentPatch(document, patch, {
+      strict: options.strict ?? true
+    }),
+    metadata: {
+      graphEditor: {
+        patch
+      }
+    },
+    selectionBefore: options.selectionBefore,
+    selectionAfter: options.selectionAfter
+  };
+}
+function createGraphEditorReplaceDocumentOperation(document, options = {}) {
+  const normalizedDocument = normalizeGraphEditorDocument(document, { mode: "repair" });
+  return {
+    id: "graph.replace-document",
+    label: options.label ?? "Replace document",
+    apply: () => normalizedDocument,
+    selectionBefore: options.selectionBefore,
+    selectionAfter: options.selectionAfter
+  };
+}
+
+// src/operations/edge.ts
+import { createUniqueEditorId } from "@moenarch/editor-core/entities";
+function createGraphEditorAddEdgeOperation(options) {
+  return {
+    id: "graph.add-edge",
+    label: "Add edge",
+    apply: (document) => {
+      const edge = "edge" in options ? options.edge : createGraphEditorEdgeFromConnection(document, options.connection, options);
+      if (!edge || document.edges.some((candidate) => candidate.id === edge.id)) {
+        return document;
+      }
+      const nextDocument = { ...document, edges: [...document.edges, edge] };
+      if (validateGraphEditorDocument(nextDocument).length > 0) {
+        return nextDocument;
+      }
+      return addGraphEditorEdge(document, edge);
+    },
+    selectionBefore: options.selectionBefore,
+    selectionAfter: options.selectionAfter
+  };
+}
+function createGraphEditorUpdateEdgeOperation(edgeId, patch, options = {}) {
+  return {
+    id: "graph.update-edge",
+    label: "Update edge",
+    apply: (document) => updateGraphEditorEdge(document, edgeId, patch),
+    selectionBefore: options.selectionBefore,
+    selectionAfter: options.selectionAfter
+  };
+}
+function createGraphEditorRemoveEdgeOperation(edgeId, options = {}) {
+  return {
+    id: "graph.remove-edge",
+    label: "Remove edge",
+    apply: (document) => removeGraphEditorEdge(document, edgeId),
+    selectionBefore: options.selectionBefore,
+    selectionAfter: { nodeIds: [], edgeIds: [] }
+  };
+}
+function createGraphEditorEdgeFromConnection(document, connection, options) {
+  const { ignoreEdgeId: _ignoreEdgeId, ...appendOptions } = options.validationOptions ?? {};
+  const validity = validateGraphEditorConnection(document, connection, appendOptions);
+  if (!validity.valid) {
+    return null;
+  }
+  return options.createEdge?.(connection, { document, validity }) ?? {
+    id: createGraphEditorEdgeId(document, connection),
+    ...connection
+  };
+}
+function createGraphEditorEdgeId(document, connection) {
+  return createUniqueId(
+    `${connection.sourceNodeId}:${connection.sourcePortId}->${connection.targetNodeId}:${connection.targetPortId}`,
+    new Set(document.edges.map((edge) => edge.id))
+  );
+}
+var createUniqueId = createUniqueEditorId;
+
+// src/operations/node-selection.ts
+function createGraphEditorSelectOperation(selection, selectionBefore) {
+  return {
+    id: "graph.select",
+    label: "Select",
+    apply: (document) => document,
+    selectionBefore,
+    getSelectionAfter: (_before, after) => normalizeGraphEditorSelection(after, selection)
+  };
+}
+function createGraphEditorAddNodeOperation(options) {
+  const node = "node" in options ? options.node : {
+    ...options.template,
+    id: options.id,
+    x: options.position.x,
+    y: options.position.y
+  };
+  const selectionAfter = options.selectionAfter ?? {
+    edgeIds: [],
+    nodeIds: [node.id],
+    primary: { type: "node", id: node.id }
+  };
+  return {
+    id: "graph.add-node",
+    label: "Add node",
+    apply: (document) => document.nodes.some((candidate) => candidate.id === node.id) ? document : addGraphEditorNode(document, node),
+    selectionBefore: options.selectionBefore,
+    selectionAfter
+  };
+}
+function createGraphEditorUpdateNodeOperation(nodeId, patch, options = {}) {
+  return {
+    id: "graph.update-node",
+    label: "Update node",
+    apply: (document) => updateGraphEditorNode(document, nodeId, patch),
+    selectionBefore: options.selectionBefore,
+    selectionAfter: options.selectionAfter
+  };
+}
+function createGraphEditorMoveNodesOperation(positionsByNodeId, options = {}) {
+  const nodeIds = Object.keys(positionsByNodeId).sort();
+  return {
+    id: "graph.move-nodes",
+    label: "Move nodes",
+    apply: (document) => normalizeGraphEditorDocument({
+      ...document,
+      nodes: document.nodes.map((node) => {
+        const position = positionsByNodeId[node.id];
+        return position ? { ...node, x: position.x, y: position.y } : node;
+      })
+    }),
+    mergeKey: options.merge === false ? void 0 : `graph.move-nodes:${nodeIds.join(",")}`,
+    selectionBefore: options.selectionBefore,
+    selectionAfter: options.selectionAfter
+  };
+}
+function createGraphEditorRemoveSelectionOperation(selection, options = {}) {
+  return {
+    id: "graph.remove-selection",
+    label: "Delete selection",
+    apply: (document) => removeGraphEditorSelection(document, selection),
+    selectionBefore: options.selectionBefore ?? selection,
+    selectionAfter: { nodeIds: [], edgeIds: [] }
+  };
+}
+
+// src/operations/wire-tie.ts
+var graphEditorWireTieOperationLabels = {
+  create: "Tie connections",
+  extend: "Add connections to wire tie",
+  move: "Move wire tie",
+  remove: "Remove wire tie",
+  untie: "Untie connections"
+};
+function createGraphEditorWireTieOperation(change, options = {}) {
+  return {
+    id: "graph.wire-tie",
+    label: graphEditorWireTieOperationLabels[change.type],
+    apply: (document) => changeGraphEditorWireTies(document, change),
+    metadata: { graphEditor: { wireTieChange: change } },
+    selectionBefore: options.selectionBefore,
+    selectionAfter: options.selectionAfter
+  };
+}
+
+export {
+  createGraphEditorDuplicateSelectionOperation,
+  createGraphEditorPasteOperation,
+  createGraphEditorCreateGroupOperation,
+  createGraphEditorUngroupOperation,
+  createGraphEditorLayoutOperation,
+  createGraphEditorUpdateViewportOperation,
+  createGraphEditorPatchOperation,
+  createGraphEditorReplaceDocumentOperation,
+  createGraphEditorAddEdgeOperation,
+  createGraphEditorUpdateEdgeOperation,
+  createGraphEditorRemoveEdgeOperation,
+  createGraphEditorSelectOperation,
+  createGraphEditorAddNodeOperation,
+  createGraphEditorUpdateNodeOperation,
+  createGraphEditorMoveNodesOperation,
+  createGraphEditorRemoveSelectionOperation,
+  createGraphEditorWireTieOperation
+};
