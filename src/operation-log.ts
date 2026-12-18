@@ -34,6 +34,7 @@ import type { GraphEditorLayoutOptions } from "./layout";
 import {
   createGraphEditorAddEdgeOperation,
   createGraphEditorAddNodeOperation,
+  createGraphEditorAlignOperation,
   createGraphEditorCollapseGroupsOperation,
   createGraphEditorCreateGroupOperation,
   createGraphEditorLayoutOperation,
@@ -47,9 +48,11 @@ import {
   createGraphEditorUpdateNodeOperation,
   createGraphEditorUpdateViewportOperation,
   createGraphEditorWireTieOperation,
+  type GraphEditorAlignOperationPayload,
   type GraphEditorOperation,
 } from "./operations";
 import type { GraphEditorDocumentPatch } from "./patches";
+import { graphEditorAlignModes } from "./spatial";
 
 export const graphEditorOperationLogFormat = "@moritzbrantner/graph-editor/operations";
 export const graphEditorOperationLogSchemaVersion = 1;
@@ -74,6 +77,7 @@ export type GraphEditorSerializedOperationPayload<
   | { type: "graph.ungroup"; groupIds: string[] }
   | { type: "graph.collapse-groups"; groupIds: string[]; collapsed: boolean }
   | { type: "graph.layout"; options?: GraphEditorLayoutOptions<TNodeData> }
+  | ({ type: "graph.align" } & GraphEditorAlignOperationPayload)
   | { type: "graph.update-viewport"; viewport: GraphEditorViewport }
   | {
       type: "graph.replace-document";
@@ -96,6 +100,7 @@ const graphEditorOperationTypes = {
   "graph.ungroup": true,
   "graph.collapse-groups": true,
   "graph.layout": true,
+  "graph.align": true,
   "graph.update-viewport": true,
   "graph.replace-document": true,
   "graph.patch": true,
@@ -198,6 +203,9 @@ const graphEditorOperationPayloadValidators = {
   },
   "graph.layout": (payload, path) => {
     assertGraphEditorLayoutOptionsShape(payload.options, joinEditorParsePath(path, "options"));
+  },
+  "graph.align": (payload, path) => {
+    assertGraphEditorAlignPayloadShape(payload, path);
   },
   "graph.update-viewport": (payload, path) => {
     assertGraphEditorViewportShape(payload.viewport, joinEditorParsePath(path, "viewport"));
@@ -435,6 +443,16 @@ export function graphEditorOperationFromSerializedOperation<
       };
     case "graph.layout":
       return { ...createGraphEditorLayoutOperation(payload.options), ...common };
+    case "graph.align":
+      return {
+        ...createGraphEditorAlignOperation(payload.mode, {
+          nodeIds: payload.nodeIds,
+          groupIds: payload.groupIds,
+          pinnedNodeIds: payload.pinnedNodeIds,
+          layoutOptions: payload.layoutOptions,
+        }),
+        ...common,
+      };
     case "graph.update-viewport":
       return { ...createGraphEditorUpdateViewportOperation(payload.viewport), ...common };
     case "graph.replace-document":
@@ -643,6 +661,41 @@ function assertGraphEditorLayoutOptionsShape(value: unknown, path: string) {
         options[field],
         joinEditorParsePath(path, field),
         `Layout ${field}`,
+      );
+    }
+  }
+}
+
+function assertGraphEditorAlignPayloadShape(payload: Record<string, unknown>, path: string) {
+  if (
+    typeof payload.mode !== "string" ||
+    !(graphEditorAlignModes as readonly string[]).includes(payload.mode)
+  ) {
+    throwEditorParseIssue(joinEditorParsePath(path, "mode"), "Align mode is unsupported.");
+  }
+  requireEditorStringArray(payload.nodeIds, joinEditorParsePath(path, "nodeIds"), {
+    nonEmpty: "trimmed",
+    message: "Align node ids must be an array of non-empty strings.",
+  });
+  for (const field of ["groupIds", "pinnedNodeIds"] as const) {
+    if (payload[field] !== undefined) {
+      requireEditorStringArray(payload[field], joinEditorParsePath(path, field), {
+        nonEmpty: "trimmed",
+        message: `Align ${field} must be an array of non-empty strings.`,
+      });
+    }
+  }
+  if (payload.layoutOptions !== undefined) {
+    const layoutOptions = requireEditorRecord(
+      payload.layoutOptions,
+      joinEditorParsePath(path, "layoutOptions"),
+      { message: "Align layout options must be an object." },
+    );
+    if (layoutOptions.showPortColumnHeaders !== undefined) {
+      requireEditorBoolean(
+        layoutOptions.showPortColumnHeaders,
+        joinEditorParsePath(joinEditorParsePath(path, "layoutOptions"), "showPortColumnHeaders"),
+        { message: "Align showPortColumnHeaders must be a boolean." },
       );
     }
   }

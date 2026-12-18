@@ -12,6 +12,7 @@ import type {
   GraphEditorWireTieChange,
 } from "../core";
 import type { GraphEditorLayoutResult } from "../layout";
+import type { GraphEditorAlignOperationPayload } from "./align";
 import type { GraphEditorDocumentPatch } from "../patches";
 
 export type GraphEditorOperationId =
@@ -29,6 +30,7 @@ export type GraphEditorOperationId =
   | "graph.ungroup"
   | "graph.collapse-groups"
   | "graph.layout"
+  | "graph.align"
   | "graph.update-viewport"
   | "graph.replace-document"
   | "graph.patch"
@@ -54,6 +56,7 @@ export type GraphEditorOperation<
       patch?: GraphEditorDocumentPatch;
       wireTieChange?: GraphEditorWireTieChange;
       collapseGroups?: { groupIds: string[]; collapsed: boolean };
+      align?: GraphEditorAlignOperationPayload;
     };
   };
 };

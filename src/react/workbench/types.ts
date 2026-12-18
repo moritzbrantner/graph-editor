@@ -18,6 +18,7 @@ import {
 import { type GraphEditorLayoutOptions } from "../../layout";
 import { type GraphEditorOperation } from "../../operations";
 import { type GraphEditorRuntimeState } from "../../runtime";
+import { type GraphEditorAlignMode } from "../../spatial";
 import {
   type GraphCanvasConnectionDrop,
   type GraphCanvasDependencyTrace,
@@ -194,6 +195,13 @@ export type GraphWorkbenchController<
      * step), so a found or referenced node is never selected while invisible.
      */
     revealNodes: (nodeIds: readonly string[]) => void;
+    /**
+     * Aligns or distributes the selection (#217) as one undoable `graph.align` step: selected
+     * nodes, and selected groups (collapsed or not) as whole items whose members keep their
+     * shape. `layoutOptions.pinnedNodeIds` never move. Does nothing read-only, with too few items
+     * (2 to align, 3 to distribute) or when nothing would move.
+     */
+    alignSelection: (mode: GraphEditorAlignMode) => void;
     /**
      * Imports `file`. Without a file (as the built-in "Import JSON" command runs it), opens the
      * browser's file picker for one JSON file first; cancelling the picker changes nothing.

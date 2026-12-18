@@ -1005,6 +1005,62 @@ Try it with `?example=collapsible-groups`.
   `setGroupsCollapsed(groupIds, collapsed)` and `revealNodes(nodeIds)`, which expands the groups
   hiding those nodes in one undoable step and selects them, for find or "go to" features.
 
+#### Align and distribute
+
+Select two or more items and line them up, or three or more and space them evenly (#217). Try it
+with `?example=align-distribute`.
+
+```ts
+import { alignGraphEditorItems } from "@moritzbrantner/graph-editor";
+import { createGraphEditorAlignOperation } from "@moritzbrantner/graph-editor/operations";
+
+const { document: aligned, changedNodeIds } = alignGraphEditorItems(document, "align-left", {
+  nodeIds: ["intake", "classify"],
+  groupIds: ["notify"],
+  pinnedNodeIds: ["publish"],
+  layoutOptions: { showPortColumnHeaders: false },
+});
+runtime = applyGraphEditorOperation(
+  runtime,
+  createGraphEditorAlignOperation("distribute-horizontal", { nodeIds, groupIds }),
+);
+```
+
+- Modes (`GraphEditorAlignMode`, all in `graphEditorAlignModes`): `align-left`,
+  `align-center-x`, `align-right`, `align-top`, `align-center-y` and `align-bottom` move each item
+  onto that line of the items' combined bounds. `distribute-horizontal` and `distribute-vertical`
+  keep the first and last item (by leading edge) and leave equal gaps between all items, so items
+  of different sizes end up evenly spaced.
+- Items: a node, or a group in `groupIds`, whose members all move by the same offset, so the group
+  keeps its shape. An expanded group is measured by its frame and a collapsed group by its card. A
+  node listed by a selected group moves with the group. `getGraphEditorAlignItems` resolves the
+  items, and `getGraphEditorAlignMinimumItems(mode)` says how many a mode needs.
+- Sizes come from the node geometry model (`getGraphEditorNodeSize` with `layoutOptions`), so pass
+  the options the canvas draws with.
+- Pinned nodes never move. The first item in document order that holds a pinned node is the line
+  the others align to; when distributing, every pinned item stays and the items between two fixed
+  items are spaced evenly.
+- Only node positions change: Edges, ports, groups and semantics never do. The result is
+  deterministic and ties are broken by document order. Too few items, or nothing to move, return
+  the same document.
+- `createGraphEditorAlignOperation(mode, options)` is one undoable `graph.align` step that wire ties
+  follow as they follow a drag. It replays from operation logs (`{ type: "graph.align", mode,
+  nodeIds, groupIds?, pinnedNodeIds?, layoutOptions? }`, also on `metadata.graphEditor.align`). Logs
+  keep only `showPortColumnHeaders` of the geometry options; node sizes that depend on
+  `nodeBodyHeight` or `nodeWidth` functions are not replayed.
+- `GraphWorkbench`: an "Align and distribute" menu on the toolbar and, while two or more items are
+  selected, on the context pad. Each mode is also a command with the same id (`align-left`, …),
+  unbound by default and rebindable in the hotkey settings or with `hotkeys`.
+  `controller.actions.alignSelection(mode)` aligns the selection with `layoutOptions.pinnedNodeIds`
+  pinned. Read-only workbenches show no menu and run no align command.
+- `alignGraphEditorNodes(document, nodeIds, alignment, layoutOptions, { groupIds, pinnedNodeIds })`
+  and `distributeGraphEditorNodes(document, nodeIds, axis, layoutOptions, …)` are the same
+  operation for callers that only align nodes.
+
+To add a mode, extend `GraphEditorAlignMode` and handle it in `alignGraphEditorItems`; the command,
+the hotkey settings row, the menu item, the operation and the operation-log validation all read
+`graphEditorAlignModes` and `graphEditorAlignModeLabels`.
+
 `GraphWorkbench` exposes the same selection state through its controller and default UI. Consumers
 can add host-specific commands with the `commands` prop and can customize group inspection with
 `inspectorSchema.getGroupSections` and `inspectorSchema.applyGroupValues`.

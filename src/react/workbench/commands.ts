@@ -4,6 +4,11 @@ import { createEditorDocumentIoCommands } from "@moenarch/editor-core/runtime";
 import { type GraphEditorDocument, type GraphEditorSelectionState } from "../../core";
 import { type GraphEditorRuntimeState } from "../../runtime";
 import {
+  getGraphEditorAlignMinimumItems,
+  graphEditorAlignModeLabels,
+  graphEditorAlignModes,
+} from "../../spatial";
+import {
   graphWorkbenchCommandShortcuts,
   getGraphWorkbenchShortcutLabel,
   type GraphWorkbenchAction,
@@ -30,6 +35,7 @@ export function createGraphWorkbenchActions<
   selectedTiedEdgeCount = 0,
   collapsibleGroupCount = 0,
   expandableGroupCount = 0,
+  alignItemCount = 0,
 }: {
   actions: GraphWorkbenchController<TNodeData, TEdgeData, TPortType>["actions"];
   canPaste: boolean;
@@ -50,6 +56,8 @@ export function createGraphWorkbenchActions<
   collapsibleGroupCount?: number;
   /** Groups "Expand group" would expand: selected (or holding selected nodes) and collapsed. */
   expandableGroupCount?: number;
+  /** Items the align commands act on: selected nodes and selected groups (one item each). */
+  alignItemCount?: number;
 }): GraphWorkbenchAction[] {
   const documentIoActions = createEditorDocumentIoCommands<
     GraphEditorDocument<TNodeData, TEdgeData, TPortType>,
@@ -211,6 +219,14 @@ export function createGraphWorkbenchActions<
       disabled: readOnly || expandableGroupCount < 1,
       run: actions.expandSelection,
     },
+    // Align and distribute (#217): read-only canvases offer none of them.
+    ...graphEditorAlignModes.map((mode) => ({
+      id: mode,
+      label: graphEditorAlignModeLabels[mode],
+      shortcut: getGraphWorkbenchShortcutLabel(mode) || undefined,
+      disabled: readOnly || alignItemCount < getGraphEditorAlignMinimumItems(mode),
+      run: () => actions.alignSelection(mode),
+    })),
   ];
 }
 

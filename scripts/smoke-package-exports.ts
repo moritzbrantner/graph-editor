@@ -32,6 +32,8 @@ const modules = [
       "getGraphCanvasWireTieRoutes",
       "getGraphEditorGroupCollapseProjection",
       "createGraphEditorCollapseGroupsOperation",
+      "alignGraphEditorItems",
+      "graphEditorAlignModes",
     ],
   },
   {
@@ -105,6 +107,7 @@ const modules = [
       "createGraphEditorUpdateNodeOperation",
       "createGraphEditorWireTieOperation",
       "createGraphEditorCollapseGroupsOperation",
+      "createGraphEditorAlignOperation",
     ],
   },
   {
