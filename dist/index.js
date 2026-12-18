@@ -101,7 +101,7 @@ import {
   resolveGraphCanvasVirtualization,
   resolveGraphCanvasWheelAction,
   useGraphWorkbenchController
-} from "./chunk-TIP5PKIQ.js";
+} from "./chunk-GWLHX2IM.js";
 import {
   parseGraphEditorDocumentJson,
   readSerializedGraphEditorDocument,
