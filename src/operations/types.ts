@@ -27,6 +27,7 @@ export type GraphEditorOperationId =
   | "graph.paste"
   | "graph.create-group"
   | "graph.ungroup"
+  | "graph.collapse-groups"
   | "graph.layout"
   | "graph.update-viewport"
   | "graph.replace-document"
@@ -52,6 +53,7 @@ export type GraphEditorOperation<
       layoutResult?: GraphEditorLayoutResult<TNodeData, TEdgeData, TPortType>;
       patch?: GraphEditorDocumentPatch;
       wireTieChange?: GraphEditorWireTieChange;
+      collapseGroups?: { groupIds: string[]; collapsed: boolean };
     };
   };
 };

@@ -28,6 +28,8 @@ export function createGraphWorkbenchActions<
   selectedGroupCount,
   selectedEdgeCount = 0,
   selectedTiedEdgeCount = 0,
+  collapsibleGroupCount = 0,
+  expandableGroupCount = 0,
 }: {
   actions: GraphWorkbenchController<TNodeData, TEdgeData, TPortType>["actions"];
   canPaste: boolean;
@@ -44,6 +46,10 @@ export function createGraphWorkbenchActions<
   selectedEdgeCount?: number;
   /** Selected connections that are in a wire tie; "Untie connections" needs at least one. */
   selectedTiedEdgeCount?: number;
+  /** Groups "Collapse group" would collapse: selected or holding selected nodes, expanded. */
+  collapsibleGroupCount?: number;
+  /** Groups "Expand group" would expand: selected (or holding selected nodes) and collapsed. */
+  expandableGroupCount?: number;
 }): GraphWorkbenchAction[] {
   const documentIoActions = createEditorDocumentIoCommands<
     GraphEditorDocument<TNodeData, TEdgeData, TPortType>,
@@ -190,6 +196,20 @@ export function createGraphWorkbenchActions<
       label: "Trace downstream",
       disabled: nodeSelectionCount === 0,
       run: () => actions.traceSelection("downstream"),
+    },
+    {
+      id: "collapse-groups",
+      label: collapsibleGroupCount > 1 ? "Collapse groups" : "Collapse group",
+      shortcut: getGraphWorkbenchShortcutLabel("collapse-groups"),
+      disabled: readOnly || collapsibleGroupCount < 1,
+      run: actions.collapseSelection,
+    },
+    {
+      id: "expand-groups",
+      label: expandableGroupCount > 1 ? "Expand groups" : "Expand group",
+      shortcut: getGraphWorkbenchShortcutLabel("expand-groups"),
+      disabled: readOnly || expandableGroupCount < 1,
+      run: actions.expandSelection,
     },
   ];
 }

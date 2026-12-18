@@ -147,8 +147,9 @@ export function getDefaultGroupInspectorSections(
       fields: [
         { id: "label", label: "Label", type: "text", value: group.label },
         {
+          // The collapse state (#162).
           id: "minimized",
-          label: "Minimized",
+          label: "Collapsed",
           type: "boolean",
           value: Boolean(group.minimized),
         },
@@ -204,7 +205,8 @@ export function getDefaultGroupInspectorPatch(
 ): Partial<GraphEditorGroup> {
   return {
     label: String(values.label ?? ""),
-    minimized: Boolean(values.minimized),
+    // Expanded groups carry no flag, so expanding saves like a never-collapsed group (#162).
+    minimized: values.minimized ? true : undefined,
   };
 }
 

@@ -262,6 +262,13 @@ export function validateGraphEditorDocument(
         path: `${path}.label`,
       });
     }
+    if (group.minimized !== undefined && typeof group.minimized !== "boolean") {
+      diagnostics.push({
+        code: "invalid-group",
+        message: "Graph group minimized (collapse state) must be a boolean",
+        path: `${path}.minimized`,
+      });
+    }
     if (!Array.isArray(group.nodeIds)) {
       diagnostics.push({
         code: "invalid-group",

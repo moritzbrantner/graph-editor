@@ -237,12 +237,15 @@ export function GraphWorkbenchCanvas<
 
   const moveSelection = (direction: GraphCanvasKeyboardDirection, distance: number) => {
     const delta = getGraphCanvasKeyboardNudgeDelta(direction, distance);
-    const nextNodes = nudgeGraphCanvasNodes(
-      canvasNodes,
-      controller.selection.nodeIds,
-      delta,
-      new Set(),
-    );
+    // A selected group, collapsed or not (#162), moves with all its members.
+    const groupIds = new Set(controller.selection.groupIds ?? []);
+    const nodeIds = new Set(controller.selection.nodeIds);
+    for (const group of controller.document.groups ?? []) {
+      if (groupIds.has(group.id)) {
+        group.nodeIds.forEach((nodeId) => nodeIds.add(nodeId));
+      }
+    }
+    const nextNodes = nudgeGraphCanvasNodes(canvasNodes, [...nodeIds], delta, new Set());
     if (nextNodes !== canvasNodes) {
       updateCanvasNodes(nextNodes, {});
     }
@@ -291,6 +294,9 @@ export function GraphWorkbenchCanvas<
         nodes={canvasNodes}
         edges={canvasEdges}
         groups={canvasGroups}
+        onGroupCollapsedChange={(groupId, collapsed) =>
+          controller.actions.setGroupsCollapsed([groupId], collapsed)
+        }
         wireTies={controller.document.wireTies}
         onWireTiesChange={(_wireTies, change) =>
           controller.dispatch(

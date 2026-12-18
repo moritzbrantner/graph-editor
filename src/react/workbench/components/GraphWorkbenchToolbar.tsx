@@ -11,6 +11,8 @@ import {
 import {
   ArrowLeftFromLineIcon,
   ArrowRightFromLineIcon,
+  ChevronsDownUpIcon,
+  ChevronsUpDownIcon,
   ClipboardPasteIcon,
   CopyIcon,
   DownloadIcon,
@@ -157,6 +159,8 @@ export function GraphWorkbenchToolbar<
           {commandButton("delete", <Trash2Icon />)}
           {commandButton("group-selection", <GroupIcon />)}
           {commandButton("ungroup-selection", <Rows3Icon />)}
+          {commandButton("collapse-groups", <ChevronsDownUpIcon />)}
+          {commandButton("expand-groups", <ChevronsUpDownIcon />)}
         </EditorToolbarGroup>
         <Separator orientation="vertical" className="h-6" />
         <EditorToolbarGroup aria-label="Wire ties">

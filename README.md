@@ -68,8 +68,8 @@ A proposed or transient endpoint pair used while validating, creating, or rewiri
 _Avoid_: Edge, link
 
 **Group**:
-A lightweight visual and organizational graph entity that contains nodes in a graph document. A group is flat and does not contain its own graph document.
-_Avoid_: Folder, nested graph
+A lightweight visual and organizational graph entity that contains nodes in a graph document. A group is flat and does not contain its own graph document. A group can be collapsed (`minimized: true`): a presentation state that draws it as one card and never changes nodes, edges or ports.
+_Avoid_: Folder, nested graph, subgraph (for a collapsed group)
 
 **Wire Tie**:
 Persisted layout metadata that routes existing edges through one movable point in graph coordinates, so a dense bundle reads as one cable. A wire tie references stable edge ids; it is not a node, port, edge or connection, never changes connectivity, and each member edge stays independently selectable, rewirable and removable. An edge belongs to at most one wire tie.
@@ -950,6 +950,58 @@ that holds every endpoint, via `followGraphEditorWireTiesToNodes`) moves the tie
 layout moves a tie by its endpoints' mean offset. Hosts that drive `GraphCanvas` without the
 workbench should apply the same helpers (`applyGraphEditorWireTieChange`,
 `normalizeGraphEditorWireTies`).
+
+#### Collapsed groups
+
+A group collapses into a compact card and expands back in place (#162). The collapse state is the
+group's `minimized` flag: presentation metadata saved with the document, like positions or wire
+ties. Collapsing never adds, removes or rewires a node, port or Edge and never turns the group into
+a subgraph, so validation, layout and anything compiled from the document are the same either way.
+Try it with `?example=collapsible-groups`.
+
+- Collapse and expand: the chevron on the group frame or card (`onGroupCollapsedChange(groupId,
+  collapsed)`), the `collapse-groups` and `expand-groups` commands ("Collapse group", "Expand
+  group", on the toolbar and the context pad; default hotkeys `Mod+ArrowUp` and `Mod+ArrowDown`,
+  rebindable), or the inspector's Collapsed field. The commands act on selected groups and the groups
+  of selected nodes. Every change is one undoable `graph.collapse-groups` operation
+  (`createGraphEditorCollapseGroupsOperation`), also replayable from operation logs. Expanding
+  removes the flag, so a collapsed-then-expanded document saves identically to the original.
+- The card sits at the top-left corner of the expanded frame. It shows the title, the member count
+  and one row per boundary port (a member port with Edges crossing the boundary): inputs on the
+  left, outputs on the right, labelled "Node · Port" with a count when several Edges share it.
+  Crossing Edges keep their identity and attach to their row; Edges between two collapsed groups
+  attach to a row of each; internal Edges and members are not drawn (or mounted). Crossing Edges
+  stay selectable, inspectable and deletable; their rewire handle on the card side is hidden, so
+  nothing invisible is edited.
+- Dragging the card moves every member by the same delta (members' positions are kept, so expand
+  restores them exactly), and `Shift`+arrows move a selected group, collapsed or not. Nothing
+  snaps to or from hidden ports.
+- Selection, bounds and hit geometry read the card: marquee selects it as the group, fit view and
+  the minimap use it instead of the members, and edge culling uses its anchors. A selected hidden
+  member folds into its group (`foldGraphEditorSelectionIntoCollapsedGroups`), so Delete and
+  nudges never act on hidden nodes; deleting a selected collapsed group removes the group entity,
+  like an expanded one. Keyboard focus inside a member that collapses moves to the card.
+- Accessibility: the card is a focusable button named by its visible title and described as, for
+  example, "Collapsed group: 3 nodes; 2 incoming and 1 outgoing connection; 4 internal connections
+  hidden" (the count and port rows are drawn beside it, so its name matches what is shown). The
+  toggle is a separate button with `aria-expanded`. A crossing Edge is described as "Into collapsed
+  group <title>" or "From collapsed group <title>". The toggle keeps a larger hit area than drawn
+  for touch.
+- Find and trace (#161): the node finder still lists members of a collapsed group ("in <group>").
+  Choosing one expands its group through `onGroupCollapsedChange` (one undoable step in
+  `GraphWorkbench`) and then selects and focuses the node; read-only, or without the callback, it
+  selects and focuses the card. A dependency trace runs through hidden members: crossing Edges on
+  the path stay highlighted and the card stays at full strength (`data-dependency-trace="path"`),
+  or fades when no traced node is inside.
+- Read-only canvases draw the saved state without a toggle. An empty group, or one whose members
+  the host hides, draws no card.
+- Headless: `getGraphEditorGroupCollapseProjection(document, { getNodeBounds })` returns the cards,
+  hidden ids and boundary ports with their anchors; `getGraphEditorCollapsedGroupMembership`,
+  `getGraphEditorGroupCollapseTargets`, `getGraphEditorCollapsedGroupIdsForNodes`,
+  `setGraphEditorGroupsCollapsed` and `describeGraphEditorCollapsedGroup` cover commands, reveal
+  and announcements. `GraphWorkbench`'s controller adds `collapseSelection`, `expandSelection`,
+  `setGroupsCollapsed(groupIds, collapsed)` and `revealNodes(nodeIds)`, which expands the groups
+  hiding those nodes in one undoable step and selects them, for find or "go to" features.
 
 `GraphWorkbench` exposes the same selection state through its controller and default UI. Consumers
 can add host-specific commands with the `commands` prop and can customize group inspection with

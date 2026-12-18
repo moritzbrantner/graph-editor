@@ -13,6 +13,7 @@ import {
   type GraphEditorDocument,
   type GraphEditorNodeSearchResult,
   type GraphEditorNodeSearchResults,
+  foldGraphEditorSelectionIntoCollapsedGroups,
   getGraphEditorGroupBounds,
   getGraphEditorSelectionFromSpatialIndex,
   normalizeGraphEditorBounds,
@@ -20,6 +21,7 @@ import {
   normalizeGraphEditorSelection,
   replaceGraphEditorSelection,
   updateGraphEditorSelection,
+  type GraphEditorGroupCollapseProjection,
   type GraphEditorSelectionItem,
   type GraphEditorSelectionMode,
   type GraphEditorSelectionState,
@@ -45,6 +47,10 @@ import {
   getGraphCanvasEdgeDropTolerance,
   type GraphCanvasEdgeHitCandidate,
 } from "../edge-drop";
+import {
+  useGraphCanvasCollapseMembership,
+  useGraphCanvasCollapseProjection,
+} from "../group-collapse";
 import {
   describeGraphCanvasConnectionRejection,
   getGraphCanvasConnectionDropTarget,
@@ -148,6 +154,7 @@ import {
 } from "./GraphCanvasEdgeDrop";
 import { GraphCanvasEdgeHandle } from "./GraphCanvasEdgeHandle";
 import { GraphCanvasEdgeMenu, type GraphCanvasEdgeMenuState } from "./GraphCanvasEdgeMenu";
+import { GraphCanvasGroupFrame } from "./GraphCanvasGroupFrame";
 import {
   GraphCanvasConnectionPreview,
   GraphCanvasConnectionRejectionHint,
@@ -218,6 +225,7 @@ export function GraphCanvas({
   nodes,
   edges,
   groups = [],
+  onGroupCollapsedChange,
   wireTies,
   onWireTiesChange,
   wireTieMode = false,
@@ -547,8 +555,25 @@ export function GraphCanvas({
     currentSelection.primary?.type === "group"
       ? currentSelection.primary.id
       : (currentSelectedGroupIds.at(-1) ?? null);
-  const hiddenNodeIdSet = React.useMemo(() => new Set(hiddenNodeIds ?? []), [hiddenNodeIds]);
-  const hiddenEdgeIdSet = React.useMemo(() => new Set(hiddenEdgeIds ?? []), [hiddenEdgeIds]);
+  // Collapsed groups (#162) hide their members and internal Edges on top of the host's hidden ids.
+  const collapseMembership = useGraphCanvasCollapseMembership(
+    nodes,
+    edges,
+    groups,
+    hiddenNodeIds,
+    workRef.current,
+  );
+  const hostHiddenNodeIdSet = React.useMemo(() => new Set(hiddenNodeIds ?? []), [hiddenNodeIds]);
+  const hiddenNodeIdSet = React.useMemo(() => {
+    const ids = new Set(hiddenNodeIds ?? []);
+    collapseMembership?.hiddenNodeIds.forEach((nodeId) => ids.add(nodeId));
+    return ids;
+  }, [collapseMembership, hiddenNodeIds]);
+  const hiddenEdgeIdSet = React.useMemo(() => {
+    const ids = new Set(hiddenEdgeIds ?? []);
+    collapseMembership?.hiddenEdgeIds.forEach((edgeId) => ids.add(edgeId));
+    return ids;
+  }, [collapseMembership, hiddenEdgeIds]);
   const { visibleEdges, visibleEdgeIds } = React.useMemo(() => {
     if (workRef.current) workRef.current.edgeScans += 1;
     const visible: GraphCanvasEdge[] = [];
@@ -632,12 +657,27 @@ export function GraphCanvas({
       }),
     );
   }, [layoutOptions, nodes]);
+  const { projection: collapseProjection, portPoints: collapsedPortPoints } =
+    useGraphCanvasCollapseProjection(
+      collapseMembership,
+      nodes,
+      edges,
+      groups,
+      hiddenNodeIds,
+      nodeBounds,
+      graphNodeSizeFallback,
+    );
+  // Edges attach to a collapsed group's boundary port rows instead of hidden member ports.
+  const edgePortPoints = React.useMemo(
+    () => (collapsedPortPoints ? { ...portPoints, ...collapsedPortPoints } : portPoints),
+    [collapsedPortPoints, portPoints],
+  );
   const groupBounds = React.useMemo(() => {
     if (groups.length === 0) {
       return noGroupBounds;
     }
     if (workRef.current) workRef.current.nodeScans += 1;
-    return getGraphEditorGroupBounds(
+    const bounds = getGraphEditorGroupBounds(
       selectionDocument,
       (node) => {
         const bounds = nodeBounds.get(node.id);
@@ -645,7 +685,14 @@ export function GraphCanvas({
       },
       { hiddenNodeIds },
     );
-  }, [groups.length, hiddenNodeIds, nodeBounds, selectionDocument]);
+    // A collapsed group's frame is its card, for drawing, culling and marquee selection.
+    return collapseProjection
+      ? bounds.map((group) => {
+          const card = collapseProjection.groupById.get(group.groupId);
+          return card ? { ...group, bounds: card.bounds } : group;
+        })
+      : bounds;
+  }, [collapseProjection, groups.length, hiddenNodeIds, nodeBounds, selectionDocument]);
   const requestedVirtualization = resolveGraphCanvasVirtualization(virtualization);
   const resolvedVirtualization = React.useMemo(
     () => requestedVirtualization,
@@ -735,11 +782,16 @@ export function GraphCanvas({
   }, [nodes]);
   const renderedNodes = React.useMemo(() => {
     if (!renderedNodeIds) {
-      return nodes;
+      if (!collapseMembership) {
+        return nodes;
+      }
+      // Collapsed members are never mounted, unlike nodes the host hides.
+      if (workRef.current) workRef.current.nodeScans += 1;
+      return nodes.filter((node) => !collapseMembership.hiddenNodeIds.has(node.id));
     }
     if (workRef.current) workRef.current.nodeScans += 1;
     return nodes.filter((node) => renderedNodeIds.has(node.id));
-  }, [nodes, renderedNodeIds]);
+  }, [collapseMembership, nodes, renderedNodeIds]);
   // Nodes drawn in more detail than the canvas level (#160): the focused node in full, so focus
   // and its editing controls stay where they are, and the nodes of a connection gesture (and the
   // node a drag hovers) with their ports, so they can be targeted at any zoom.
@@ -801,12 +853,21 @@ export function GraphCanvas({
       return null;
     }
     if (workRef.current) workRef.current.nodeScans += 1;
+    // Members of a collapsed group (#162) stay findable: choosing one reveals it.
     return createGraphEditorNodeSearch(nodes, {
       groups,
       getNodeSearchText,
-      excludeNodeIds: hiddenNodeIdSet,
+      excludeNodeIds: collapseMembership ? hostHiddenNodeIdSet : hiddenNodeIdSet,
     });
-  }, [finderOpen, getNodeSearchText, groups, hiddenNodeIdSet, nodes]);
+  }, [
+    collapseMembership,
+    finderOpen,
+    getNodeSearchText,
+    groups,
+    hiddenNodeIdSet,
+    hostHiddenNodeIdSet,
+    nodes,
+  ]);
   const finderLimit = finderOptions.limit;
   const searchNodes = React.useCallback(
     (query: string): GraphEditorNodeSearchResults => {
@@ -822,6 +883,12 @@ export function GraphCanvas({
   );
   // A chosen result's node receives DOM focus once it has rendered (it is pinned while culling).
   const [pendingNodeFocus, setPendingNodeFocus] = React.useState<string | null>(null);
+  // A chosen node inside a collapsed group (#162), focused once the host has expanded the group.
+  // It waits for the next membership the host renders, however late the host applies the change.
+  const [pendingNodeReveal, setPendingNodeReveal] = React.useState<{
+    nodeId: string;
+    membership: typeof collapseMembership;
+  } | null>(null);
 
   // Dependency trace (#161): controllable roots and direction; the walk reads the document
   // context's edge lists, built only while a trace is shown.
@@ -887,6 +954,8 @@ export function GraphCanvas({
   nodeByIdRef.current = nodeById;
   const tieRoutesRef = React.useRef(tieRoutes);
   tieRoutesRef.current = tieRoutes;
+  const collapsedPortPointsRef = React.useRef(collapsedPortPoints);
+  collapsedPortPointsRef.current = collapsedPortPoints;
   // Edge relevance comes from computed port geometry of the authoritative node positions, never
   // from DOM measurements, so culled nodes and unmeasured surfaces give the same answer. A tied
   // edge's bounds include its tie slot, so a tie crossing the viewport keeps its members.
@@ -899,21 +968,23 @@ export function GraphCanvas({
                 nodeByIdRef.current,
                 edge,
                 "source",
-                undefined,
+                collapsedPortPointsRef.current ?? undefined,
                 layoutOptions,
               ),
               getWorkflowEdgeEndpointPoint(
                 nodeByIdRef.current,
                 edge,
                 "target",
-                undefined,
+                collapsedPortPointsRef.current ?? undefined,
                 layoutOptions,
               ),
               tieRoutesRef.current.get(edge.id)?.point,
             ),
           )
         : null,
-    [cullingEligible, layoutOptions],
+    // Moved collapsed-group anchors re-index every Edge; they move only with collapsed members.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+    [collapsedPortPoints, cullingEligible, layoutOptions],
   );
   const edgeIndex = React.useMemo(
     () => edgeIndexTracker?.sync(visibleEdges, nodes, workRef.current, tieRoutes) ?? null,
@@ -958,13 +1029,13 @@ export function GraphCanvas({
       renderedEdges.map((edge) => [
         edge.id,
         getGraphCanvasEdgeGeometry(
-          getWorkflowEdgeEndpointPoint(nodeById, edge, "source", portPoints, layoutOptions),
-          getWorkflowEdgeEndpointPoint(nodeById, edge, "target", portPoints, layoutOptions),
+          getWorkflowEdgeEndpointPoint(nodeById, edge, "source", edgePortPoints, layoutOptions),
+          getWorkflowEdgeEndpointPoint(nodeById, edge, "target", edgePortPoints, layoutOptions),
           tieRoutes.get(edge.id),
         ),
       ]),
     );
-  }, [layoutOptions, nodeById, portPoints, renderedEdges, tieRoutes]);
+  }, [edgePortPoints, layoutOptions, nodeById, renderedEdges, tieRoutes]);
   // While a tie moves, only its members' paths are regenerated per pointer move.
   const draggedEdgeGeometry = React.useMemo(() => {
     if (!draggedTieRoutes) {
@@ -1457,6 +1528,33 @@ export function GraphCanvas({
     if (readOnly) {
       return;
     }
+    // Hidden members of a collapsed group (#162) are never deleted from the keyboard.
+    if (
+      collapseMembership &&
+      (currentSelectedNodeIds.some((nodeId) => collapseMembership.hiddenNodeIds.has(nodeId)) ||
+        currentSelectedEdgeIds.some((edgeId) => collapseMembership.hiddenEdgeIds.has(edgeId)))
+    ) {
+      const actionable = foldGraphEditorSelectionIntoCollapsedGroups(
+        currentSelection,
+        collapseMembership,
+      );
+      const nodeIds = new Set(actionable.nodeIds);
+      const edgeIds = new Set(actionable.edgeIds);
+      if (nodeIds.size === 0 && edgeIds.size === 0) {
+        return;
+      }
+      onNodesChange?.(nodes.filter((node) => !nodeIds.has(node.id)));
+      onEdgesChange?.(
+        edges.filter(
+          (edge) =>
+            !edgeIds.has(edge.id) &&
+            !nodeIds.has(edge.sourceNodeId) &&
+            !nodeIds.has(edge.targetNodeId),
+        ),
+      );
+      commitSelectionState(clearGraphEditorSelection());
+      return;
+    }
 
     if (selectedNode) {
       const incidentEdges = edges.filter(
@@ -1735,11 +1833,15 @@ export function GraphCanvas({
     };
     const work = workRef.current;
     const snapVisitsBefore = work ? nodeIndex.getStats().candidateVisits : 0;
-    const snapCandidateIds = queryGraphEditorNodesNearBounds(
-      nodeIndex,
-      getGraphCanvasSnapQueryBounds(draggedNode, rawPosition, layoutOptions),
-      { distance: graphCanvasSnapDistance, excludeNodeIds: dragState.nodeIds },
-    );
+    // A collapsed group (#162) drags its hidden members: nothing snaps to or from hidden ports.
+    const draggingCollapsed = collapseMembership?.hiddenNodeIds.has(dragState.nodeId) ?? false;
+    const snapCandidateIds = draggingCollapsed
+      ? []
+      : queryGraphEditorNodesNearBounds(
+          nodeIndex,
+          getGraphCanvasSnapQueryBounds(draggedNode, rawPosition, layoutOptions),
+          { distance: graphCanvasSnapDistance, excludeNodeIds: dragState.nodeIds },
+        ).filter((nodeId) => !collapseMembership?.hiddenNodeIds.has(nodeId));
     if (work) {
       work.snapQueries += 1;
       work.snapCandidates += nodeIndex.getStats().candidateVisits - snapVisitsBefore;
@@ -1770,7 +1872,7 @@ export function GraphCanvas({
     });
     interaction.scheduleNodesChange(nextNodes, shouldCommitImmediately);
     // One dragged node over an Edge previews its insertion (#200); several never do.
-    if (edgeDropEnabled && nodeDragMoved && dragState.nodeIds.length === 1) {
+    if (edgeDropEnabled && nodeDragMoved && dragState.nodeIds.length === 1 && !draggingCollapsed) {
       updateEdgeDropCandidate(
         { type: "node", nodeId: dragState.nodeId },
         getGraphCanvasPointerPoint(event, viewportRef.current, eventZoom),
@@ -1895,8 +1997,20 @@ export function GraphCanvas({
           const endpoints = geometry
             ? [geometry.sourcePoint, geometry.targetPoint]
             : [
-                getWorkflowEdgeEndpointPoint(nodeById, edge, "source", portPoints, layoutOptions),
-                getWorkflowEdgeEndpointPoint(nodeById, edge, "target", portPoints, layoutOptions),
+                getWorkflowEdgeEndpointPoint(
+                  nodeById,
+                  edge,
+                  "source",
+                  edgePortPoints,
+                  layoutOptions,
+                ),
+                getWorkflowEdgeEndpointPoint(
+                  nodeById,
+                  edge,
+                  "target",
+                  edgePortPoints,
+                  layoutOptions,
+                ),
               ];
           return waypoint ? [...endpoints, waypoint] : endpoints;
         }),
@@ -2474,7 +2588,7 @@ export function GraphCanvas({
     const geometry = getEdgeGeometry(edge.id);
     const graphPoint = geometry
       ? getGraphCanvasEdgeAnchorPoint(geometry.cubics)
-      : getWorkflowEdgeEndpointPoint(nodeById, edge, "source", portPoints, layoutOptions);
+      : getWorkflowEdgeEndpointPoint(nodeById, edge, "source", edgePortPoints, layoutOptions);
     openEdgeMenu(edge, {
       input: "keyboard",
       graphPoint,
@@ -2482,6 +2596,33 @@ export function GraphCanvas({
     });
     return true;
   };
+
+  // The minimap draws a collapsed group's card instead of its members (#162).
+  const miniMapNodes = React.useMemo(
+    () =>
+      collapseMembership
+        ? nodes.filter((node) => !collapseMembership.hiddenNodeIds.has(node.id))
+        : nodes,
+    [collapseMembership, nodes],
+  );
+  const toggleGroupCollapsed = React.useCallback(
+    (groupId: string, collapsed: boolean) => onGroupCollapsedChange?.(groupId, collapsed),
+    [onGroupCollapsedChange],
+  );
+  // Keyboard focus inside a member that a collapse hides moves to the group's card (#162).
+  useIsomorphicLayoutEffect(() => {
+    const groupId = focusedNodeId ? collapseMembership?.groupIdByNodeId.get(focusedNodeId) : null;
+    if (!groupId) {
+      return;
+    }
+    interaction.setFocusedNode(null);
+    const frames = viewportRef.current?.querySelectorAll<HTMLElement>(
+      "[data-slot='workflow-builder-group']",
+    );
+    Array.from(frames ?? [])
+      .find((frame) => frame.dataset.groupId === groupId)
+      ?.focus();
+  }, [collapseMembership, focusedNodeId, interaction]);
 
   const changeNodeMinimized = React.useCallback(
     (nodeId: string, minimized: boolean) => {
@@ -2496,8 +2637,16 @@ export function GraphCanvas({
       return;
     }
 
+    // Collapsed groups (#162) count by their card, not their hidden members.
+    const bounds = collapseProjection
+      ? getWorkflowBounds(
+          nodes.filter((node) => !collapseProjection.hiddenNodeIds.has(node.id)),
+          layoutOptions,
+          collapseProjection.groups.map((group) => group.bounds),
+        )
+      : getWorkflowBounds(nodes, layoutOptions);
     interaction.commitViewport(
-      getGraphCanvasViewportForBounds(getWorkflowBounds(nodes, layoutOptions), canvasSize, {
+      getGraphCanvasViewportForBounds(bounds, canvasSize, {
         minZoom,
         maxZoom,
       }),
@@ -2510,7 +2659,25 @@ export function GraphCanvas({
    * commit per render, so a host that stores selection and viewport together (GraphWorkbench)
    * never overwrites one with the other. The document never changes.
    */
-  const focusFoundNode = (nodeId: string) => {
+  const focusFoundNode = (nodeId: string, reveal = true) => {
+    // A member of a collapsed group (#162): the group expands first, and the node is focused once
+    // it renders. Read-only, or when the host takes no collapse changes, the card is focused.
+    const hidingGroupId = collapseMembership?.groupIdByNodeId.get(nodeId);
+    if (hidingGroupId && nodeBounds.has(nodeId) && !hostHiddenNodeIdSet.has(nodeId)) {
+      if (reveal && !readOnly && onGroupCollapsedChange) {
+        onGroupCollapsedChange(hidingGroupId, false);
+        setPendingNodeReveal({ nodeId, membership: collapseMembership });
+        return;
+      }
+      commitSelectionState({
+        nodeIds: [],
+        edgeIds: [],
+        groupIds: [hidingGroupId],
+        primary: { type: "group", id: hidingGroupId },
+      });
+      setPendingNodeFocus(nodeId);
+      return;
+    }
     if (!nodeBounds.has(nodeId) || hiddenNodeIdSet.has(nodeId)) {
       return;
     }
@@ -2530,7 +2697,10 @@ export function GraphCanvas({
    * detail and the keyboard continues from it.
    */
   const bringFoundNodeIntoView = (nodeId: string) => {
-    const bounds = nodeBounds.get(nodeId);
+    // A node still inside a collapsed group (#162) is shown by its card.
+    const hidingGroupId = collapseMembership?.groupIdByNodeId.get(nodeId);
+    const card = hidingGroupId ? collapseProjection?.groupById.get(hidingGroupId) : undefined;
+    const bounds = card?.bounds ?? nodeBounds.get(nodeId);
     if (!bounds) {
       return;
     }
@@ -2559,6 +2729,16 @@ export function GraphCanvas({
       ) {
         interaction.commitViewport(next);
       }
+    }
+    if (card) {
+      [
+        ...(viewportRef.current?.querySelectorAll<HTMLElement>(
+          "[data-slot='workflow-builder-group']",
+        ) ?? []),
+      ]
+        .find((element) => element.dataset.groupId === card.groupId)
+        ?.focus({ preventScroll: true });
+      return;
     }
     const nodeElement = [
       ...(viewportRef.current?.querySelectorAll<HTMLElement>(
@@ -2599,13 +2779,34 @@ export function GraphCanvas({
     target?.focus({ preventScroll: true });
   };
 
+  // Once the host has expanded the group, the revealed node is selected and focused; if the group
+  // stayed collapsed, its card is.
+  const focusFoundNodeRef = React.useRef(focusFoundNode);
+  focusFoundNodeRef.current = focusFoundNode;
+  React.useEffect(() => {
+    if (!pendingNodeReveal || pendingNodeReveal.membership === collapseMembership) {
+      return;
+    }
+    setPendingNodeReveal(null);
+    focusFoundNodeRef.current(pendingNodeReveal.nodeId, false);
+  }, [collapseMembership, pendingNodeReveal]);
+
+  // The viewport moves only once the host shows the new selection: a host that applies changes
+  // later (a microtask, a transition) would otherwise store the viewport over the selection.
   React.useEffect(() => {
     if (!pendingNodeFocus) {
       return;
     }
+    const hidingGroupId = collapseMembership?.groupIdByNodeId.get(pendingNodeFocus);
+    const shown = hidingGroupId
+      ? currentSelectedGroupIds.includes(hidingGroupId)
+      : currentSelectedNodeIds.includes(pendingNodeFocus);
+    if (!shown) {
+      return;
+    }
     setPendingNodeFocus(null);
     bringFoundNodeIntoViewRef.current(pendingNodeFocus);
-  }, [pendingNodeFocus]);
+  }, [collapseMembership, currentSelectedGroupIds, currentSelectedNodeIds, pendingNodeFocus]);
 
   /** The toolbar's trace buttons (#161): trace the selected nodes, or clear with `null`. */
   const traceSelectedNodes = (direction: GraphEditorDependencyDirection | null) => {
@@ -2711,11 +2912,12 @@ export function GraphCanvas({
 
         const distance = event.altKey ? 1 : 10;
         const delta = getGraphCanvasKeyboardNudgeDelta(keyboardDirection, distance);
+        // Selected groups move with their members, collapsed ones included (#162).
         const nextNodes = nudgeGraphCanvasNodes(
           nodes,
-          currentSelectedNodeIds,
+          getGraphCanvasNudgeNodeIds(currentSelection, groups, collapseMembership),
           delta,
-          hiddenNodeIdSet,
+          collapseMembership ? new Set(hiddenNodeIds ?? []) : hiddenNodeIdSet,
         );
 
         if (nextNodes !== nodes) {
@@ -3022,26 +3224,27 @@ export function GraphCanvas({
           {renderedGroupBounds.map((group) => {
             const sourceGroup = groups.find((candidate) => candidate.id === group.groupId);
             const selected = currentSelectedGroupIds.includes(group.groupId);
+            const card = collapseProjection?.groupById.get(group.groupId) ?? null;
             return (
-              <div
+              <GraphCanvasGroupFrame
                 key={group.groupId}
-                data-slot="workflow-builder-group"
-                data-group-id={group.groupId}
-                data-selected={selected ? "true" : undefined}
-                role="button"
-                tabIndex={0}
-                aria-label={sourceGroup?.label ?? group.groupId}
-                className={cn(
-                  "absolute rounded-md border border-dashed bg-background/30 text-xs text-muted-foreground",
-                  selected && "border-primary bg-primary/5 text-primary",
-                )}
-                style={{
-                  left: group.bounds.x,
-                  top: group.bounds.y,
-                  width: group.bounds.width,
-                  height: group.bounds.height,
-                }}
-                onPointerDown={(event) => {
+                groupId={group.groupId}
+                label={sourceGroup?.label ?? group.groupId}
+                bounds={group.bounds}
+                collapsed={card}
+                // A collapsed card stands for its members on a dependency trace (#161).
+                dependencyTrace={
+                  card && traceResult
+                    ? card.nodeIds.some((nodeId) => traceResult.nodes.has(nodeId))
+                      ? "path"
+                      : "dimmed"
+                    : undefined
+                }
+                selected={selected}
+                detailLevel={canvasDetailLevel}
+                canToggle={!readOnly && onGroupCollapsedChange !== undefined}
+                onToggle={toggleGroupCollapsed}
+                onFramePointerDown={(event) => {
                   event.stopPropagation();
                   if (!acceptsInput(event)) {
                     return;
@@ -3083,17 +3286,13 @@ export function GraphCanvas({
                     true,
                   );
                 }}
-                onKeyDown={(event) => {
+                onFrameKeyDown={(event) => {
                   if (event.key === "Enter" || event.key === " ") {
                     event.preventDefault();
                     selectItem({ type: "group", id: group.groupId });
                   }
                 }}
-              >
-                <span className="absolute -top-5 left-2 max-w-full truncate rounded bg-background px-1.5 py-0.5">
-                  {sourceGroup?.label ?? group.groupId}
-                </span>
-              </div>
+              />
             );
           })}
           <svg
@@ -3104,7 +3303,8 @@ export function GraphCanvas({
             {renderedEdges.map((edge) => {
               const geometry = getEdgeGeometry(edge.id);
               const line =
-                geometry?.line ?? getWorkflowEdgeLine(nodeById, edge, portPoints, layoutOptions);
+                geometry?.line ??
+                getWorkflowEdgeLine(nodeById, edge, edgePortPoints, layoutOptions);
               const route = geometry?.route;
               // Other members of the revealed edge's tie step back so its route stands out.
               const dimmed =
@@ -3122,10 +3322,22 @@ export function GraphCanvas({
               const edgeStroke = getGraphCanvasEdgeStatusColor(edge.status) ?? edge.color;
               const sourcePoint =
                 geometry?.sourcePoint ??
-                getWorkflowEdgeEndpointPoint(nodeById, edge, "source", portPoints, layoutOptions);
+                getWorkflowEdgeEndpointPoint(
+                  nodeById,
+                  edge,
+                  "source",
+                  edgePortPoints,
+                  layoutOptions,
+                );
               const targetPoint =
                 geometry?.targetPoint ??
-                getWorkflowEdgeEndpointPoint(nodeById, edge, "target", portPoints, layoutOptions);
+                getWorkflowEdgeEndpointPoint(
+                  nodeById,
+                  edge,
+                  "target",
+                  edgePortPoints,
+                  layoutOptions,
+                );
               return (
                 <g
                   key={edge.id}
@@ -3140,7 +3352,12 @@ export function GraphCanvas({
                     tabIndex={0}
                     aria-label={`Connection ${edge.id}`}
                     aria-description={
-                      route ? describeTiedEdge(edge, route.tieId, nodeById) : undefined
+                      [
+                        route ? describeTiedEdge(edge, route.tieId, nodeById) : undefined,
+                        describeGraphCanvasCollapsedEdge(edge, collapseProjection),
+                      ]
+                        .filter(Boolean)
+                        .join(". ") || undefined
                     }
                     d={line.path}
                     className="pointer-events-auto cursor-pointer fill-none stroke-transparent"
@@ -3198,56 +3415,61 @@ export function GraphCanvas({
                   />
                   {showEndpointHandles ? (
                     <>
-                      <GraphCanvasEdgeHandle
-                        label={`Rewire source for connection ${edge.id}`}
-                        point={sourcePoint}
-                        onPointerDown={(event) => {
-                          event.stopPropagation();
-                          selectEdge(edge);
-                          const pointerPoint = getGraphCanvasPointerPoint(
-                            event,
-                            viewportRef.current,
-                            currentZoom,
-                          );
-                          clearConnectionRejection();
-                          interaction.beginConnectionDrag({
-                            type: "rewire-source",
-                            edge,
-                            startPoint: pointerPoint,
-                            pointerPoint,
-                          });
-                          captureGraphCanvasGesturePointer(
-                            gestureCaptureRef,
-                            event,
-                            surfaceRef.current,
-                          );
-                        }}
-                      />
-                      <GraphCanvasEdgeHandle
-                        label={`Rewire target for connection ${edge.id}`}
-                        point={targetPoint}
-                        onPointerDown={(event) => {
-                          event.stopPropagation();
-                          selectEdge(edge);
-                          const pointerPoint = getGraphCanvasPointerPoint(
-                            event,
-                            viewportRef.current,
-                            currentZoom,
-                          );
-                          clearConnectionRejection();
-                          interaction.beginConnectionDrag({
-                            type: "rewire-target",
-                            edge,
-                            startPoint: pointerPoint,
-                            pointerPoint,
-                          });
-                          captureGraphCanvasGesturePointer(
-                            gestureCaptureRef,
-                            event,
-                            surfaceRef.current,
-                          );
-                        }}
-                      />
+                      {/* A hidden member's port is not rewired from a collapsed card (#162). */}
+                      {collapseMembership?.hiddenNodeIds.has(edge.sourceNodeId) ? null : (
+                        <GraphCanvasEdgeHandle
+                          label={`Rewire source for connection ${edge.id}`}
+                          point={sourcePoint}
+                          onPointerDown={(event) => {
+                            event.stopPropagation();
+                            selectEdge(edge);
+                            const pointerPoint = getGraphCanvasPointerPoint(
+                              event,
+                              viewportRef.current,
+                              currentZoom,
+                            );
+                            clearConnectionRejection();
+                            interaction.beginConnectionDrag({
+                              type: "rewire-source",
+                              edge,
+                              startPoint: pointerPoint,
+                              pointerPoint,
+                            });
+                            captureGraphCanvasGesturePointer(
+                              gestureCaptureRef,
+                              event,
+                              surfaceRef.current,
+                            );
+                          }}
+                        />
+                      )}
+                      {collapseMembership?.hiddenNodeIds.has(edge.targetNodeId) ? null : (
+                        <GraphCanvasEdgeHandle
+                          label={`Rewire target for connection ${edge.id}`}
+                          point={targetPoint}
+                          onPointerDown={(event) => {
+                            event.stopPropagation();
+                            selectEdge(edge);
+                            const pointerPoint = getGraphCanvasPointerPoint(
+                              event,
+                              viewportRef.current,
+                              currentZoom,
+                            );
+                            clearConnectionRejection();
+                            interaction.beginConnectionDrag({
+                              type: "rewire-target",
+                              edge,
+                              startPoint: pointerPoint,
+                              pointerPoint,
+                            });
+                            captureGraphCanvasGesturePointer(
+                              gestureCaptureRef,
+                              event,
+                              surfaceRef.current,
+                            );
+                          }}
+                        />
+                      )}
                     </>
                   ) : null}
                 </g>
@@ -3256,7 +3478,7 @@ export function GraphCanvas({
             <GraphCanvasConnectionPreview
               controller={interaction}
               nodeById={nodeById}
-              portPoints={portPoints}
+              portPoints={edgePortPoints}
               layoutOptions={layoutOptions}
             />
             {edgeDropEnabled ? (
@@ -3264,7 +3486,7 @@ export function GraphCanvas({
                 controller={interaction}
                 getEdgeGeometry={getEdgeGeometry}
                 nodeById={nodeById}
-                portPoints={portPoints}
+                portPoints={edgePortPoints}
                 layoutOptions={layoutOptions}
               />
             ) : null}
@@ -3390,8 +3612,10 @@ export function GraphCanvas({
         ) : null}
         {showMiniMap ? (
           <GraphCanvasMiniMap
-            nodes={nodes}
+            nodes={miniMapNodes}
             edges={visibleEdges}
+            collapsedGroups={collapseProjection?.groups}
+            selectedGroupIds={currentSelectedGroupIds}
             selectedNodeId={currentSelectedNodeId}
             showPortColumnHeaders={showPortColumnHeaders}
             getNodeWidth={getNodeWidth}
@@ -3417,8 +3641,55 @@ function isGraphCanvasSelectionItemSelected(
   return ids.includes(item.id);
 }
 
+/** How a boundary Edge meets collapsed groups (#162), for its accessible description. */
+function describeGraphCanvasCollapsedEdge(
+  edge: GraphCanvasEdge,
+  projection: GraphEditorGroupCollapseProjection | null,
+): string | undefined {
+  if (!projection) {
+    return undefined;
+  }
+  const label = (nodeId: string) => {
+    const groupId = projection.groupIdByNodeId.get(nodeId);
+    return groupId ? (projection.groupById.get(groupId)?.label ?? groupId) : null;
+  };
+  const source = label(edge.sourceNodeId);
+  const target = label(edge.targetNodeId);
+  const parts = [
+    source ? `From collapsed group ${source}` : null,
+    target ? `${source ? "into" : "Into"} collapsed group ${target}` : null,
+  ].filter(Boolean);
+  return parts.length > 0 ? parts.join(" ") : undefined;
+}
+
 function countGraphCanvasSelectionItems(selection: GraphEditorSelectionState) {
   return selection.nodeIds.length + selection.edgeIds.length + (selection.groupIds?.length ?? 0);
+}
+
+/**
+ * The nodes a keyboard nudge moves: selected nodes and the members of selected groups, so a
+ * selected group, expanded or collapsed (#162), moves as a whole. A selected hidden member moves
+ * its collapsed group.
+ */
+function getGraphCanvasNudgeNodeIds(
+  selection: GraphEditorSelectionState,
+  groups: readonly GraphCanvasGroup[],
+  membership: Parameters<typeof foldGraphEditorSelectionIntoCollapsedGroups>[1] | null,
+): readonly string[] {
+  const actionable = membership
+    ? foldGraphEditorSelectionIntoCollapsedGroups(selection, membership)
+    : selection;
+  const groupIds = new Set(actionable.groupIds ?? []);
+  if (groupIds.size === 0) {
+    return actionable.nodeIds;
+  }
+  const nodeIds = new Set(actionable.nodeIds);
+  for (const group of groups) {
+    if (groupIds.has(group.id)) {
+      group.nodeIds.forEach((nodeId) => nodeIds.add(nodeId));
+    }
+  }
+  return [...nodeIds];
 }
 
 /**

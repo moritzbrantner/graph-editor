@@ -14,6 +14,7 @@ import {
 import type * as React from "react";
 
 import {
+  getGraphEditorGroupCollapseTargets,
   getGraphEditorWireTieByEdgeId,
   type GraphEditorDocument,
   type GraphEditorSelectionState,
@@ -38,7 +39,9 @@ export type GraphEditorCommandId =
   | "untie-edges"
   | "find-node"
   | "trace-upstream"
-  | "trace-downstream";
+  | "trace-downstream"
+  | "collapse-groups"
+  | "expand-groups";
 
 export type GraphEditorCommand = EditorResolvedCommandDefinition<GraphEditorCommandId>;
 
@@ -87,6 +90,8 @@ export const graphEditorCommandShortcuts: EditorHotkeyMap<GraphEditorCommandId> 
   "find-node": ["Mod+F"],
   "trace-upstream": [],
   "trace-downstream": [],
+  "collapse-groups": ["Mod+ArrowUp"],
+  "expand-groups": ["Mod+ArrowDown"],
 };
 
 export function createGraphEditorCommands<
@@ -193,6 +198,14 @@ function createGraphEditorCommandDefinitions<
     command("find-node", options, hotkeys, { canRun: () => true }),
     command("trace-upstream", options, hotkeys, { canRun: () => nodeSelectionCount > 0 }),
     command("trace-downstream", options, hotkeys, { canRun: () => nodeSelectionCount > 0 }),
+    command("collapse-groups", options, hotkeys, {
+      canRun: () =>
+        getGraphEditorGroupCollapseTargets(options.context.document, selection, true).length > 0,
+    }),
+    command("expand-groups", options, hotkeys, {
+      canRun: () =>
+        getGraphEditorGroupCollapseTargets(options.context.document, selection, false).length > 0,
+    }),
   ];
 }
 
@@ -260,4 +273,6 @@ const graphEditorCommandLabels: Record<GraphEditorCommandId, string> = {
   "find-node": "Find node",
   "trace-upstream": "Trace upstream",
   "trace-downstream": "Trace downstream",
+  "collapse-groups": "Collapse group",
+  "expand-groups": "Expand group",
 };

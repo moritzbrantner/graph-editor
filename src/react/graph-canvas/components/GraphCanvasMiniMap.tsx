@@ -15,6 +15,8 @@ export function GraphCanvasMiniMap({
   // Deprecated and ignored: minimized nodes are always one line (#48). Kept out of `props`.
   minimizedNodeLayout: _minimizedNodeLayout,
   layoutOptions: canvasLayoutOptions,
+  collapsedGroups,
+  selectedGroupIds,
   className,
   ...props
 }: GraphCanvasMiniMapProps) {
@@ -30,8 +32,24 @@ export function GraphCanvasMiniMap({
     [canvasLayoutOptions, getNodeWidth, showPortColumnHeaders],
   );
   const bounds = React.useMemo(
-    () => getWorkflowBounds(nodes, layoutOptions),
-    [layoutOptions, nodes],
+    () =>
+      getWorkflowBounds(
+        nodes,
+        layoutOptions,
+        collapsedGroups?.map((group) => group.bounds),
+      ),
+    [collapsedGroups, layoutOptions, nodes],
+  );
+  // A collapsed group (#162) is one bar standing for its hidden members.
+  const minimapGroups = React.useMemo(
+    () =>
+      (collapsedGroups ?? []).map((group) => ({
+        id: group.groupId,
+        left: ((group.bounds.x - bounds.x) / bounds.width) * 100,
+        top: ((group.bounds.y - bounds.y) / bounds.height) * 100,
+        width: (group.bounds.width / bounds.width) * 100,
+      })),
+    [bounds, collapsedGroups],
   );
   const minimapNodes = React.useMemo(
     () =>
@@ -62,6 +80,16 @@ export function GraphCanvasMiniMap({
             data-selected={node.id === selectedNodeId ? "true" : undefined}
             className="absolute size-2 rounded-sm bg-muted-foreground data-[selected=true]:bg-primary"
             style={{ left: `${node.left}%`, top: `${node.top}%` }}
+          />
+        ))}
+        {minimapGroups.map((group) => (
+          <span
+            key={group.id}
+            data-slot="workflow-builder-minimap-group"
+            data-group-id={group.id}
+            data-selected={selectedGroupIds?.includes(group.id) ? "true" : undefined}
+            className="absolute h-2 min-w-2 rounded-sm bg-muted-foreground/70 data-[selected=true]:bg-primary"
+            style={{ left: `${group.left}%`, top: `${group.top}%`, width: `${group.width}%` }}
           />
         ))}
       </div>

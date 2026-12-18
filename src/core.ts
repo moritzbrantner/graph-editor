@@ -9,6 +9,7 @@ export * from "./core/dependency-trace";
 export * from "./core/document";
 export * from "./core/document-io";
 export * from "./core/graph";
+export * from "./core/group-collapse";
 export * from "./core/mutations";
 export * from "./core/node-search";
 export * from "./core/selection";

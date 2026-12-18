@@ -30,6 +30,8 @@ const modules = [
       "validateGraphEditorConnection",
       "applyGraphEditorWireTieChange",
       "getGraphCanvasWireTieRoutes",
+      "getGraphEditorGroupCollapseProjection",
+      "createGraphEditorCollapseGroupsOperation",
     ],
   },
   {
@@ -51,6 +53,9 @@ const modules = [
       "applyGraphEditorWireTieChange",
       "normalizeGraphEditorWireTies",
       "followGraphEditorWireTiesToNodes",
+      "getGraphEditorGroupCollapseProjection",
+      "setGraphEditorGroupsCollapsed",
+      "foldGraphEditorSelectionIntoCollapsedGroups",
     ],
   },
   {
@@ -99,6 +104,7 @@ const modules = [
       "createGraphEditorReplaceDocumentOperation",
       "createGraphEditorUpdateNodeOperation",
       "createGraphEditorWireTieOperation",
+      "createGraphEditorCollapseGroupsOperation",
     ],
   },
   {

@@ -14,6 +14,7 @@ import {
   replaceGraphEditorSelection,
   updateGraphEditorSelection,
   validateGraphEditorConnection,
+  type GraphEditorBounds,
   type GraphEditorConnectionInput,
   type GraphEditorDependencyDirection,
   type GraphEditorDependencyTraceRole,
@@ -252,7 +253,17 @@ type GraphCanvasNodeFinderOptions = {
 type GraphCanvasProps = Omit<React.ComponentProps<"div">, "onChange"> & {
   nodes: GraphCanvasNodeData[];
   edges: GraphCanvasEdge[];
+  /**
+   * Groups draw as frames around their members. A group with `minimized: true` is collapsed
+   * (#162): its members and internal Edges are not drawn, and one card shows its title, member
+   * count and a row per boundary port; crossing Edges stay individual and attach to those rows.
+   */
   groups?: GraphCanvasGroup[];
+  /**
+   * Called when the user collapses (`true`) or expands a group with its frame toggle. Without
+   * it, or when read-only, the toggle is not shown and the persisted state only renders.
+   */
+  onGroupCollapsedChange?: (groupId: string, collapsed: boolean) => void;
   /**
    * Wire ties (#83): visual bundles that route their member Edges through a movable point in
    * graph coordinates. They are layout metadata only; members stay independent Edges. Members
@@ -593,6 +604,9 @@ export type GraphCanvasMiniMapProps = React.ComponentProps<"div"> & {
    * `showPortColumnHeaders` and `getNodeWidth`, so the minimap bounds use the canvas's geometry.
    */
   layoutOptions?: GraphNodeLayoutOptions;
+  /** Collapsed group cards (#162), drawn as bars and included in the bounds. */
+  collapsedGroups?: ReadonlyArray<{ groupId: string; bounds: GraphEditorBounds }>;
+  selectedGroupIds?: readonly string[];
 };
 
 type PendingConnection = {
@@ -971,21 +985,28 @@ function getGraphNodePortPoint(
   };
 }
 
+/**
+ * Bounds of `nodes` and `extraBounds` (such as collapsed group cards, #162), always including
+ * the origin.
+ */
 function getWorkflowBounds(
   nodes: GraphCanvasNodeData[],
   layoutOptions: GraphNodeLayoutOptions = {},
+  extraBounds: readonly GraphEditorBounds[] = [],
 ) {
   const xs = nodes.map((node) => node.x);
   const ys = nodes.map((node) => node.y);
-  const minX = Math.min(...xs, 0);
-  const minY = Math.min(...ys, 0);
+  const minX = Math.min(...xs, ...extraBounds.map((bounds) => bounds.x), 0);
+  const minY = Math.min(...ys, ...extraBounds.map((bounds) => bounds.y), 0);
   const sizes = nodes.map((node) => getGraphNodeSize(node, layoutOptions));
   const maxX = Math.max(
     ...xs.map((x, index) => x + sizes[index]!.width),
+    ...extraBounds.map((bounds) => bounds.x + bounds.width),
     graphNodeSizeFallback().width,
   );
   const maxY = Math.max(
     ...ys.map((y, index) => y + sizes[index]!.height),
+    ...extraBounds.map((bounds) => bounds.y + bounds.height),
     graphNodeSizeFallback().height,
   );
 
@@ -1549,6 +1570,7 @@ export {
   getGraphCanvasConnectionPreviewLine,
   getWorkflowEdgeEndpointPoint,
   getGraphNodePortPoint,
+  getGraphCanvasPortPointKey,
   getWorkflowBounds,
   getNextGraphCanvasNodeSelection,
   getNextGraphCanvasNodeSelectionByScan,

@@ -4,7 +4,12 @@ import { downloadEditorJson, readEditorJsonFile } from "@moenarch/editor-core/br
 import * as React from "react";
 
 import {
+  foldGraphEditorSelectionIntoCollapsedGroups,
+  getGraphEditorCollapsedGroupIdsForNodes,
+  getGraphEditorCollapsedGroupMembership,
+  getGraphEditorGroupCollapseTargets,
   normalizeGraphEditorSelection,
+  setGraphEditorGroupsCollapsed,
   type GraphEditorConnectionInput,
   type GraphEditorDependencyDirection,
   type GraphEditorDocument,
@@ -20,6 +25,7 @@ import {
 import { getGraphEditorNodeSize } from "../../../node-metrics";
 import {
   createGraphEditorAddNodeOperation,
+  createGraphEditorCollapseGroupsOperation,
   createGraphEditorCreateGroupOperation,
   createGraphEditorDuplicateSelectionOperation,
   createGraphEditorLayoutOperation,
@@ -164,8 +170,14 @@ export function useGraphWorkbenchController<
     const [nodeIds, edgeIds, groupIds] = JSON.parse(externalSelectionKey) as string[][];
     return { nodeIds, edgeIds, ...(groupIds?.length ? { groupIds } : {}) };
   }, [externalSelectionKey]);
+  // Members of a collapsed group are not drawn (#162): selecting one selects its group instead, so
+  // no command acts on something invisible.
   const selection = React.useMemo(
-    () => normalizeGraphEditorSelection(document, externalSelection ?? hostRuntimeState.selection),
+    () =>
+      foldGraphEditorSelectionIntoCollapsedGroups(
+        normalizeGraphEditorSelection(document, externalSelection ?? hostRuntimeState.selection),
+        getGraphEditorCollapsedGroupMembership(document),
+      ),
     [document, externalSelection, hostRuntimeState.selection],
   );
   // A controlled selection is authoritative: edits, history and `controller.runtime` start from
@@ -719,6 +731,64 @@ export function useGraphWorkbenchController<
     );
   }, [dispatch, readOnly, selection]);
 
+  const setGroupsCollapsed = React.useCallback(
+    (groupIds: readonly string[], collapsed: boolean) => {
+      if (readOnly || groupIds.length === 0) {
+        return;
+      }
+      const nextDocument = setGraphEditorGroupsCollapsed(document, groupIds, collapsed);
+      if (nextDocument === document) {
+        return;
+      }
+      // Collapsing hides members: the selection keeps their groups instead (#162).
+      const selectionAfter = collapsed
+        ? foldGraphEditorSelectionIntoCollapsedGroups(
+            selection,
+            getGraphEditorCollapsedGroupMembership(nextDocument),
+          )
+        : selection;
+      dispatch(
+        createGraphEditorCollapseGroupsOperation(groupIds, collapsed, {
+          selectionBefore: selection,
+          selectionAfter,
+        }),
+      );
+    },
+    [dispatch, document, readOnly, selection],
+  );
+
+  const collapseSelection = React.useCallback(
+    () => setGroupsCollapsed(getGraphEditorGroupCollapseTargets(document, selection, true), true),
+    [document, selection, setGroupsCollapsed],
+  );
+
+  const expandSelection = React.useCallback(
+    () => setGroupsCollapsed(getGraphEditorGroupCollapseTargets(document, selection, false), false),
+    [document, selection, setGroupsCollapsed],
+  );
+
+  const revealNodes = React.useCallback(
+    (nodeIds: readonly string[]) => {
+      const nodeSelection: GraphEditorSelectionState = {
+        nodeIds: [...nodeIds],
+        edgeIds: [],
+        ...(nodeIds.length > 0 ? { primary: { type: "node", id: nodeIds.at(-1)! } } : {}),
+      };
+      const groupIds = getGraphEditorCollapsedGroupIdsForNodes(document, nodeIds);
+      if (readOnly || groupIds.length === 0) {
+        commitSelection(nodeSelection);
+        return;
+      }
+      dispatch(
+        createGraphEditorCollapseGroupsOperation(groupIds, false, {
+          selectionBefore: selection,
+          selectionAfter: normalizeGraphEditorSelection(document, nodeSelection),
+        }),
+      );
+    },
+    [commitSelection, dispatch, document, readOnly, selection],
+  );
+
   const autoLayout = React.useCallback(() => {
     if (readOnly) {
       return;
@@ -820,6 +890,10 @@ export function useGraphWorkbenchController<
         ungroupSelection,
         tieSelection,
         untieSelection,
+        collapseSelection,
+        expandSelection,
+        setGroupsCollapsed,
+        revealNodes,
         importJson,
         exportJson,
         runCommand,
@@ -840,6 +914,8 @@ export function useGraphWorkbenchController<
       selectedGroupCount: selection.groupIds?.length ?? 0,
       selectedEdgeCount: selection.edgeIds.length,
       selectedTiedEdgeCount: selection.edgeIds.filter((edgeId) => tiedEdgeIds.has(edgeId)).length,
+      collapsibleGroupCount: getGraphEditorGroupCollapseTargets(document, selection, true).length,
+      expandableGroupCount: getGraphEditorGroupCollapseTargets(document, selection, false).length,
     });
 
     const baseController = {
@@ -902,6 +978,7 @@ export function useGraphWorkbenchController<
     autoLayout,
     clipboardPayload,
     clearActionError,
+    collapseSelection,
     commitDocument,
     commitSelection,
     copySelection,
@@ -909,6 +986,7 @@ export function useGraphWorkbenchController<
     diagnostics,
     document,
     duplicateSelection,
+    expandSelection,
     exportJson,
     filteredItems,
     fitView,
@@ -921,12 +999,14 @@ export function useGraphWorkbenchController<
     pasteSelection,
     readOnly,
     redo,
+    revealNodes,
     runCommand,
     searchValue,
     selectedDiagnostics,
     selectedEdge,
     selectedNode,
     selection,
+    setGroupsCollapsed,
     dispatch,
     runtimeState,
     customCommands,

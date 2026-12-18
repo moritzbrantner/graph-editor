@@ -25,7 +25,7 @@ While culling:
 
 - culled nodes leave the DOM and appear when they enter the overscan (plain pop-in, no placeholders);
 - the focused node, dragged node(s), the connection source and hovered target, and the keyboard navigation target always render; off-screen selected nodes do not, because delete, nudge, and inspectors operate by id;
-- group frames render when their bounds intersect the culling bounds;
+- group frames render when their bounds intersect the culling bounds; a collapsed group (#162) is culled by its card, its members never render, and its crossing edges are indexed at the card's boundary port anchors;
 - a polite status (`data-slot="workflow-builder-render-status"`) reads "Showing N of M nodes", and the surface exposes `data-virtualized`, `data-nodes-rendered`, and `data-nodes-considered`;
 - edges are culled with the nodes (see below); rendered edges to culled nodes use computed port geometry, because `measurePorts="dom"` can only measure rendered nodes.
 
