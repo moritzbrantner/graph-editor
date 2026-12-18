@@ -1,6 +1,6 @@
 import {
   getGraphEditorWireTieByEdgeId
-} from "./chunk-PLQ3AJCF.js";
+} from "./chunk-JKOOWU42.js";
 
 // src/commands.ts
 import {
@@ -27,7 +27,10 @@ var graphEditorCommandShortcuts = {
   "group-selection": [],
   "ungroup-selection": [],
   "tie-edges": [],
-  "untie-edges": []
+  "untie-edges": [],
+  "find-node": ["Mod+F"],
+  "trace-upstream": [],
+  "trace-downstream": []
 };
 function createGraphEditorCommands(options) {
   const definitions = createGraphEditorCommandDefinitions(options);
@@ -92,7 +95,10 @@ function createGraphEditorCommandDefinitions(options) {
         const tiedEdgeIds = getGraphEditorWireTieByEdgeId(options.context.document.wireTies);
         return selection.edgeIds.some((edgeId) => tiedEdgeIds.has(edgeId));
       }
-    })
+    }),
+    command("find-node", options, hotkeys, { canRun: () => true }),
+    command("trace-upstream", options, hotkeys, { canRun: () => nodeSelectionCount > 0 }),
+    command("trace-downstream", options, hotkeys, { canRun: () => nodeSelectionCount > 0 })
   ];
 }
 function command(id, options, hotkeys, config) {
@@ -106,7 +112,7 @@ function command(id, options, hotkeys, config) {
   };
 }
 function isReadOnlyAllowedCommand(id) {
-  return id === "copy" || id === "export-json" || id === "fit-view" || id === "select-all";
+  return id === "copy" || id === "export-json" || id === "fit-view" || id === "select-all" || id === "find-node" || id === "trace-upstream" || id === "trace-downstream";
 }
 var graphEditorCommandLabels = {
   undo: "Undo",
@@ -123,7 +129,10 @@ var graphEditorCommandLabels = {
   "group-selection": "Group selection",
   "ungroup-selection": "Ungroup selection",
   "tie-edges": "Tie connections",
-  "untie-edges": "Untie connections"
+  "untie-edges": "Untie connections",
+  "find-node": "Find node",
+  "trace-upstream": "Trace upstream",
+  "trace-downstream": "Trace downstream"
 };
 
 export {

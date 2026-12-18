@@ -1738,6 +1738,189 @@ function describeGraphEditorConnectionRejection(validity, reasonText = {}) {
   return text.replace(/\.+$/, "");
 }
 
+// src/core/dependency-trace.ts
+function traceGraphEditorDependencies(adjacency, rootNodeIds, direction) {
+  const roots = [...new Set(rootNodeIds)];
+  const nodes = /* @__PURE__ */ new Map();
+  const edges = /* @__PURE__ */ new Map();
+  for (const rootNodeId of roots) {
+    nodes.set(rootNodeId, "root");
+  }
+  let visits = 0;
+  let upstreamNodeCount = 0;
+  let downstreamNodeCount = 0;
+  const walk = (way) => {
+    const edgesByNodeId = way === "upstream" ? adjacency.incomingEdgesByNodeId : adjacency.outgoingEdgesByNodeId;
+    const reached = new Set(roots);
+    const queue = [...roots];
+    for (let index = 0; index < queue.length; index += 1) {
+      for (const edge of edgesByNodeId.get(queue[index]) ?? []) {
+        visits += 1;
+        const edgeRole = edges.get(edge.id);
+        edges.set(edge.id, edgeRole && edgeRole !== way ? "both" : way);
+        const nextNodeId = way === "upstream" ? edge.sourceNodeId : edge.targetNodeId;
+        if (reached.has(nextNodeId)) {
+          continue;
+        }
+        reached.add(nextNodeId);
+        queue.push(nextNodeId);
+        const nodeRole = nodes.get(nextNodeId);
+        if (nodeRole === "root") {
+          continue;
+        }
+        nodes.set(nextNodeId, nodeRole && nodeRole !== way ? "both" : way);
+        if (way === "upstream") {
+          upstreamNodeCount += 1;
+        } else {
+          downstreamNodeCount += 1;
+        }
+      }
+    }
+  };
+  if (direction !== "downstream") {
+    walk("upstream");
+  }
+  if (direction !== "upstream") {
+    walk("downstream");
+  }
+  return {
+    direction,
+    rootNodeIds: roots,
+    nodes,
+    edges,
+    upstreamNodeCount,
+    downstreamNodeCount,
+    visits
+  };
+}
+function describeGraphEditorDependencyTrace(trace, rootLabel) {
+  const heading = trace.direction === "upstream" ? "Upstream" : trace.direction === "downstream" ? "Downstream" : "Upstream and downstream";
+  const nodeCount = trace.nodes.size - trace.rootNodeIds.length;
+  return `${heading} of ${rootLabel}: ${countLabel(nodeCount, "node")}, ${countLabel(
+    trace.edges.size,
+    "connection"
+  )}`;
+}
+function countLabel(count, noun) {
+  return `${count.toLocaleString("en-US")} ${noun}${count === 1 ? "" : "s"}`;
+}
+
+// src/core/node-search.ts
+var graphEditorNodeSearchDefaultLimit = 50;
+function createGraphEditorNodeSearch(nodes, options = {}) {
+  const groupByNodeId = /* @__PURE__ */ new Map();
+  for (const group of options.groups ?? []) {
+    for (const nodeId of group.nodeIds) {
+      if (!groupByNodeId.has(nodeId)) {
+        groupByNodeId.set(nodeId, group);
+      }
+    }
+  }
+  const entries = [];
+  for (const node of nodes) {
+    if (options.excludeNodeIds?.has(node.id)) {
+      continue;
+    }
+    const text = options.getNodeSearchText?.(node);
+    const label = text?.label ?? node.label;
+    const detail = text?.detail ?? getDefaultNodeSearchDetail(node);
+    const group = groupByNodeId.get(node.id);
+    const normalizedLabel = normalizeGraphEditorSearchText(label);
+    entries.push({
+      result: {
+        nodeId: node.id,
+        label,
+        ...detail ? { detail } : {},
+        ...group ? { groupId: group.id, groupLabel: group.label } : {}
+      },
+      label: normalizedLabel,
+      labelWords: normalizedLabel.split(/[^\p{L}\p{N}]+/u).filter(Boolean),
+      id: normalizeGraphEditorSearchText(node.id),
+      detail: normalizeGraphEditorSearchText(
+        [detail, ...node.tags ?? []].filter(Boolean).join(" ")
+      ),
+      group: group ? normalizeGraphEditorSearchText(group.label) : "",
+      keywords: normalizeGraphEditorSearchText((text?.keywords ?? []).join(" "))
+    });
+  }
+  return {
+    size: entries.length,
+    search(query, { limit = graphEditorNodeSearchDefaultLimit } = {}) {
+      const normalizedQuery = normalizeGraphEditorSearchText(query);
+      if (!normalizedQuery) {
+        return { results: [], total: 0, candidates: 0 };
+      }
+      const tokens = normalizedQuery.split(" ");
+      const matches = [];
+      for (const entry of entries) {
+        const match = matchGraphEditorNodeSearchEntry(entry, normalizedQuery, tokens);
+        if (match) {
+          matches.push({ result: { ...entry.result, ...match }, label: entry.label });
+        }
+      }
+      matches.sort(compareGraphEditorNodeSearchMatches);
+      return {
+        results: matches.slice(0, Math.max(0, limit)).map((match) => match.result),
+        total: matches.length,
+        candidates: entries.length
+      };
+    }
+  };
+}
+function normalizeGraphEditorSearchText(value) {
+  return value.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
+}
+function getDefaultNodeSearchDetail(node) {
+  if (node.categoryPath && node.categoryPath.length > 0) {
+    return node.categoryPath.join(" / ");
+  }
+  return node.category ?? node.kind;
+}
+function matchGraphEditorNodeSearchEntry(entry, query, tokens) {
+  if (entry.label === query) {
+    return { field: "label", rank: 0 };
+  }
+  if (entry.id === query) {
+    return { field: "id", rank: 1 };
+  }
+  if (entry.label.startsWith(query)) {
+    return { field: "label", rank: 2 };
+  }
+  if (tokens.every((token) => entry.labelWords.some((word) => word.startsWith(token)))) {
+    return { field: "label", rank: 3 };
+  }
+  if (tokens.every((token) => entry.label.includes(token))) {
+    return { field: "label", rank: 4 };
+  }
+  if (entry.id.includes(query)) {
+    return { field: "id", rank: 5 };
+  }
+  let field = null;
+  for (const token of tokens) {
+    const tokenField = entry.label.includes(token) ? "label" : entry.id.includes(token) ? "id" : entry.detail.includes(token) ? "detail" : entry.group.includes(token) ? "group" : entry.keywords.includes(token) ? "keyword" : null;
+    if (!tokenField) {
+      return null;
+    }
+    if (!field || graphEditorNodeSearchFieldOrder[tokenField] < graphEditorNodeSearchFieldOrder[field]) {
+      field = tokenField;
+    }
+  }
+  return field ? { field, rank: 6 + graphEditorNodeSearchFieldOrder[field] } : null;
+}
+var graphEditorNodeSearchFieldOrder = {
+  label: 0,
+  id: 1,
+  detail: 2,
+  group: 3,
+  keyword: 4
+};
+function compareGraphEditorNodeSearchMatches(left, right) {
+  return left.result.rank - right.result.rank || compareText(left.label, right.label) || compareText(left.result.nodeId, right.result.nodeId);
+}
+function compareText(left, right) {
+  return left < right ? -1 : left > right ? 1 : 0;
+}
+
 // src/core/spatial-index.ts
 var defaultCellSize = 512;
 var maxCellsPerNode = 256;
@@ -2161,6 +2344,11 @@ export {
   graphEditorConnectionRejectionReasonText,
   graphEditorConnectionRejectionFallbackText,
   describeGraphEditorConnectionRejection,
+  traceGraphEditorDependencies,
+  describeGraphEditorDependencyTrace,
+  graphEditorNodeSearchDefaultLimit,
+  createGraphEditorNodeSearch,
+  normalizeGraphEditorSearchText,
   createGraphEditorSpatialIndex,
   queryGraphEditorNodesNearBounds,
   findGraphEditorNodeInDirection

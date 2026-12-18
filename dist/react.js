@@ -1,8 +1,10 @@
 "use client";
 import {
   GraphCanvas,
+  GraphCanvasDependencyTraceBar,
   GraphCanvasMiniMap,
   GraphCanvasNode,
+  GraphCanvasNodeFinder,
   GraphCanvasToolbar,
   GraphInputOnlyNode,
   GraphNode,
@@ -23,6 +25,7 @@ import {
   createGraphCanvasWorkCounters,
   createGraphWorkbenchPaletteCategoryGroups,
   describeGraphCanvasConnectionRejection,
+  describeGraphCanvasNodeFinderResult,
   describeGraphNodeOverview,
   diffGraphCanvasWorkCounters,
   filterGraphWorkbenchPaletteTemplates,
@@ -40,6 +43,7 @@ import {
   getGraphCanvasRoutedEdgeCurveBounds,
   getGraphCanvasStrokeCrossing,
   getGraphCanvasSurfaceGesturesFromBindings,
+  getGraphCanvasViewportForBounds,
   getGraphCanvasVisibleGraphBounds,
   getGraphCanvasWireTieBounds,
   getGraphCanvasWireTieHandleSize,
@@ -56,10 +60,13 @@ import {
   getGraphPalettePinnedStyle,
   getGraphWorkbenchPaletteCategoryPath,
   getGraphWorkbenchPaletteTemplateSearchText,
+  graphCanvasChromeAttribute,
   graphCanvasDefaultSurfaceGestures,
   graphCanvasEdgeCurveMargin,
   graphCanvasEdgeDropScreenTolerance,
+  graphCanvasNodeFinderDefaults,
   graphCanvasSemanticZoomDefaults,
+  graphCanvasViewportPadding,
   graphCanvasVirtualizationDefaultOverscan,
   graphCanvasVirtualizationDefaultThreshold,
   graphCanvasWireTieSlotSpacing,
@@ -71,6 +78,8 @@ import {
   graphNodeDragAttribute,
   graphNodeInteractiveSelector,
   graphWorkbenchOverlayMargin,
+  isGraphCanvasBoundsInView,
+  isGraphCanvasChromeTarget,
   isGraphCanvasWireTieKeyboardEvent,
   isGraphNodeContentTarget,
   isGraphNodeDragTarget,
@@ -80,29 +89,32 @@ import {
   planGraphCanvasWireTieFromEndpoints,
   planGraphCanvasWireTieFromStroke,
   resetGraphCanvasWorkCounters,
+  resolveGraphCanvasNodeFinder,
   resolveGraphCanvasSemanticZoom,
   resolveGraphCanvasSurfaceDragAction,
   resolveGraphCanvasVirtualization,
   resolveGraphCanvasWheelAction,
   useGraphWorkbenchController
-} from "./chunk-YXU5A3RW.js";
-import "./chunk-BVYHQQUP.js";
+} from "./chunk-YS23MDDF.js";
+import "./chunk-FUQQE4PN.js";
 import {
   getGraphEditorCommandFromKeyboardEvent,
   getGraphEditorShortcutLabel,
   graphEditorCommandShortcuts,
   isGraphEditorEditableTarget
-} from "./chunk-P5D7OFKH.js";
-import "./chunk-EKPYAAO3.js";
+} from "./chunk-EXKDOHMS.js";
+import "./chunk-BPLPAV2B.js";
 import "./chunk-MJ455LDW.js";
-import "./chunk-F33RMIGG.js";
-import "./chunk-VJV57YTX.js";
-import "./chunk-GH3JMDVQ.js";
-import "./chunk-PLQ3AJCF.js";
+import "./chunk-3MKV43NA.js";
+import "./chunk-VXDOXZFO.js";
+import "./chunk-IW7ZKM6H.js";
+import "./chunk-JKOOWU42.js";
 export {
   GraphCanvas,
+  GraphCanvasDependencyTraceBar,
   GraphCanvasMiniMap,
   GraphCanvasNode,
+  GraphCanvasNodeFinder,
   GraphCanvasToolbar,
   GraphInputOnlyNode,
   GraphNode,
@@ -123,6 +135,7 @@ export {
   createGraphCanvasWorkCounters,
   createGraphWorkbenchPaletteCategoryGroups,
   describeGraphCanvasConnectionRejection,
+  describeGraphCanvasNodeFinderResult,
   describeGraphNodeOverview,
   diffGraphCanvasWorkCounters,
   filterGraphWorkbenchPaletteTemplates,
@@ -140,6 +153,7 @@ export {
   getGraphCanvasRoutedEdgeCurveBounds,
   getGraphCanvasStrokeCrossing,
   getGraphCanvasSurfaceGesturesFromBindings,
+  getGraphCanvasViewportForBounds,
   getGraphCanvasVisibleGraphBounds,
   getGraphCanvasWireTieBounds,
   getGraphCanvasWireTieHandleSize,
@@ -158,10 +172,13 @@ export {
   getGraphWorkbenchPaletteCategoryPath,
   getGraphWorkbenchPaletteTemplateSearchText,
   getGraphEditorShortcutLabel as getGraphWorkbenchShortcutLabel,
+  graphCanvasChromeAttribute,
   graphCanvasDefaultSurfaceGestures,
   graphCanvasEdgeCurveMargin,
   graphCanvasEdgeDropScreenTolerance,
+  graphCanvasNodeFinderDefaults,
   graphCanvasSemanticZoomDefaults,
+  graphCanvasViewportPadding,
   graphCanvasVirtualizationDefaultOverscan,
   graphCanvasVirtualizationDefaultThreshold,
   graphCanvasWireTieSlotSpacing,
@@ -174,6 +191,8 @@ export {
   graphNodeInteractiveSelector,
   graphEditorCommandShortcuts as graphWorkbenchCommandShortcuts,
   graphWorkbenchOverlayMargin,
+  isGraphCanvasBoundsInView,
+  isGraphCanvasChromeTarget,
   isGraphCanvasWireTieKeyboardEvent,
   isGraphNodeContentTarget,
   isGraphNodeDragTarget,
@@ -184,6 +203,7 @@ export {
   planGraphCanvasWireTieFromEndpoints,
   planGraphCanvasWireTieFromStroke,
   resetGraphCanvasWorkCounters,
+  resolveGraphCanvasNodeFinder,
   resolveGraphCanvasSemanticZoom,
   resolveGraphCanvasSurfaceDragAction,
   resolveGraphCanvasVirtualization,

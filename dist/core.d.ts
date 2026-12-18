@@ -2,12 +2,12 @@ import { n as GraphEditorEdge, q as GraphEditorNode, s as GraphEditorPort, G as 
 export { i as GraphEditorDocumentDiagnosticCode, j as GraphEditorDocumentNormalizationMode, r as GraphEditorNodeTemplate, x as GraphEditorViewport, y as GraphEditorWireTie } from './types-sxdIii8k.js';
 import { G as GraphEditorClipboardPayload, b as GraphEditorPasteResult, a as GraphEditorPasteOptions } from './clipboard-types-DROXa3OB.js';
 export { g as graphEditorClipboardFormat, a as graphEditorClipboardVersion, b as graphEditorDocumentFormat, c as graphEditorSchemaVersion } from './constants-_NXtRtPP.js';
+import { n as GraphEditorSpatialIndex } from './spatial-index-C_bndWi1.js';
+export { G as GraphEditorDependencyAdjacency, a as GraphEditorDependencyDirection, b as GraphEditorDependencyEdge, c as GraphEditorDependencyEdgeRole, d as GraphEditorDependencyTrace, e as GraphEditorDependencyTraceRole, f as GraphEditorNodeSearch, g as GraphEditorNodeSearchField, h as GraphEditorNodeSearchOptions, i as GraphEditorNodeSearchResult, j as GraphEditorNodeSearchResults, k as GraphEditorNodeSearchText, l as GraphEditorSearchableGroup, m as GraphEditorSearchableNode, o as GraphEditorSpatialIndexOptions, p as GraphEditorSpatialIndexStats, q as GraphEditorSpatialQueryOptions, r as createGraphEditorNodeSearch, s as createGraphEditorSpatialIndex, t as describeGraphEditorDependencyTrace, u as graphEditorNodeSearchDefaultLimit, v as normalizeGraphEditorSearchText, w as traceGraphEditorDependencies } from './spatial-index-C_bndWi1.js';
 export { G as GraphEditorDocumentValidationError, a as assertGraphEditorDocument, g as graphEditorDocumentAdapter, r as readGraphEditorDocument } from './document-io-BbfCENSI.js';
 import { G as GraphEditorWireTieChange } from './wire-ties-BlIQpHIX.js';
 export { a as applyGraphEditorWireTieChange, c as createGraphEditorWireTieId, f as followGraphEditorWireTiesToNodes, g as getGraphEditorWireTieByEdgeId, n as normalizeGraphEditorWireTies, p as planGraphEditorWireTieForEdges } from './wire-ties-BlIQpHIX.js';
 import { EditorSelection } from '@moenarch/editor-core/selection';
-import { G as GraphEditorSpatialIndex } from './spatial-index-BB6ImLlZ.js';
-export { a as GraphEditorSpatialIndexOptions, b as GraphEditorSpatialIndexStats, c as GraphEditorSpatialQueryOptions, d as createGraphEditorSpatialIndex } from './spatial-index-BB6ImLlZ.js';
 import '@moenarch/editor-core/entities';
 import '@moenarch/editor-core/viewport';
 import '@moenarch/editor-core/serialization';

@@ -1,7 +1,7 @@
 import { EditorHotkeyMap } from '@moenarch/editor-core/hotkeys';
 import { GraphEditorCommandId } from './commands.js';
-import 'react';
 import '@moenarch/editor-core/commands';
+import 'react';
 import './types-sxdIii8k.js';
 import '@moenarch/editor-core/entities';
 import '@moenarch/editor-core/viewport';

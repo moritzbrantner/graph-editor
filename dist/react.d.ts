@@ -1,9 +1,9 @@
 import * as React from 'react';
 import { CSSProperties } from 'react';
 import { a as GraphEditorBounds, y as GraphEditorWireTie, w as GraphEditorSelectionState, b as GraphEditorConnectionInput, e as GraphEditorConnectionValidity, r as GraphEditorNodeTemplate, G as GraphEditorDocument, q as GraphEditorNode, n as GraphEditorEdge, o as GraphEditorGroup, x as GraphEditorViewport, d as GraphEditorConnectionValidationOptions, h as GraphEditorDocumentDiagnostic } from './types-sxdIii8k.js';
+import { n as GraphEditorSpatialIndex, k as GraphEditorNodeSearchText, a as GraphEditorDependencyDirection, e as GraphEditorDependencyTraceRole, j as GraphEditorNodeSearchResults, i as GraphEditorNodeSearchResult } from './spatial-index-C_bndWi1.js';
 import { G as GraphEditorWireTieChange } from './wire-ties-BlIQpHIX.js';
 import { GraphEditorNodeLayoutOptions, GraphEditorNodeSize, GraphEditorLayoutOptions } from './layout.js';
-import { G as GraphEditorSpatialIndex } from './spatial-index-BB6ImLlZ.js';
 import { GraphEditorCommandId } from './commands.js';
 export { getGraphEditorCommandFromKeyboardEvent as getGraphWorkbenchCommandFromKeyboardEvent, getGraphEditorShortcutLabel as getGraphWorkbenchShortcutLabel, graphEditorCommandShortcuts as graphWorkbenchCommandShortcuts, isGraphEditorEditableTarget as isGraphWorkbenchEditableTarget } from './commands.js';
 import { G as GraphEditorClipboardPayload } from './clipboard-types-DROXa3OB.js';
@@ -355,6 +355,17 @@ type GraphCanvasWorkCounters = {
     edgeHitQueries: number;
     /** Edges tested by those hit tests: spatial-index candidates, or the rendered edges. */
     edgeHitCandidates: number;
+    /** Node finder queries (#161). */
+    nodeSearches: number;
+    /** Search entries tested by node finder queries: every searchable node once per query. */
+    nodeSearchCandidates: number;
+    /** Dependency traces computed (#161). */
+    dependencyTraces: number;
+    /**
+     * Edge-list entries visited by dependency traces: bounded by the edges of the traced nodes,
+     * never by the document size.
+     */
+    dependencyTraceVisits: number;
     /** `measurePorts="dom"` measurement passes. */
     portMeasurementPasses: number;
     /** Port elements measured in the DOM, summed over passes. */
@@ -869,6 +880,28 @@ type GraphCanvasEdgeMenuItem = {
     destructive?: boolean;
     onSelect?: (edge: GraphCanvasEdge, context: GraphCanvasEdgeMenuContext) => void;
 };
+/** The roots and direction of a dependency trace (#161). */
+type GraphCanvasDependencyTrace = {
+    nodeIds: readonly string[];
+    direction: GraphEditorDependencyDirection;
+};
+type GraphCanvasNodeFinderOptions = {
+    /** `false` turns the finder off. Default true. */
+    enabled?: boolean;
+    /**
+     * Host text for a node's search entry: a title, a disambiguating detail line, and more
+     * searchable keywords. A host that collapses nodes into one visible node can list the hidden
+     * nodes' labels as that node's keywords, so finding a nested node reveals its container.
+     */
+    getNodeSearchText?: (node: GraphCanvasNodeData) => GraphEditorNodeSearchText | undefined;
+    /** Results listed at most (default 50); the status says how many more match. */
+    limit?: number;
+    /**
+     * The zoom a found node is shown at, unless the canvas is already closer or the node needs a
+     * smaller zoom to fit (default 1). Always within `minZoom` and `maxZoom`.
+     */
+    focusZoom?: number;
+};
 type GraphCanvasProps = Omit<React.ComponentProps<"div">, "onChange"> & {
     nodes: GraphCanvasNodeData[];
     edges: GraphCanvasEdge[];
@@ -1036,6 +1069,29 @@ type GraphCanvasProps = Omit<React.ComponentProps<"div">, "onChange"> & {
     /** Called after the canvas detail level changes, with the new level. */
     onDetailLevelChange?: (level: GraphCanvasDetailLevel) => void;
     /**
+     * Node finder (#161): searches the existing nodes by label, id, category, group and host text,
+     * and brings the chosen node into view, selected and focused. On by default (Ctrl/Cmd+F on the
+     * canvas, or the toolbar's Find button); `false` turns it off. Hidden nodes are never results.
+     */
+    nodeFinder?: boolean | GraphCanvasNodeFinderOptions;
+    /** Controlled open state of the node finder. */
+    nodeFinderOpen?: boolean;
+    /** Called when the finder asks to open (Ctrl/Cmd+F, toolbar) or close (Escape, a choice). */
+    onNodeFinderOpenChange?: (open: boolean) => void;
+    /**
+     * Dependency trace (#161), controlled: the root nodes and direction whose dependency paths are
+     * highlighted while unrelated nodes and connections are dimmed. `null` shows no trace. Roots that
+     * are not in `nodes` are ignored. Tracing never edits the document.
+     */
+    dependencyTrace?: GraphCanvasDependencyTrace | null;
+    /** Uncontrolled initial dependency trace. */
+    defaultDependencyTrace?: GraphCanvasDependencyTrace | null;
+    /**
+     * Called when the trace changes from the canvas: a direction toggle or the toolbar's trace
+     * buttons, or `null` when it is cleared (the clear button or Escape).
+     */
+    onDependencyTraceChange?: (trace: GraphCanvasDependencyTrace | null) => void;
+    /**
      * Diagnostics: a counter object (`createGraphCanvasWorkCounters()`) that the canvas increments
      * with deterministic work counts (plans, candidates, index maintenance, DOM port measurements,
      * whole-document passes) while it renders and handles interactions. Never affects behavior.
@@ -1112,6 +1168,11 @@ type GraphCanvasNodeProps = Omit<React.ComponentProps<"div">, "onSelect"> & {
     connectionTargets?: GraphNodeConnectionTargets;
     /** How much of the node to draw (default `full`, #160). */
     detailLevel?: GraphCanvasDetailLevel;
+    /**
+     * The node's part in the active dependency trace (#161): a trace root, on an upstream or
+     * downstream path, or `dimmed` when it is on none. Omitted when no trace is active.
+     */
+    dependencyTrace?: GraphEditorDependencyTraceRole | "dimmed";
     onNodeSelect?: (node: GraphCanvasNodeData) => void;
     onNodeMinimizedChange?: (nodeId: string, minimized: boolean) => void;
     onStartConnection?: (nodeId: string, portId: string) => void;
@@ -1133,6 +1194,17 @@ type GraphCanvasToolbarProps = React.ComponentProps<"div"> & {
     onZoomChange?: (zoom: number) => void;
     onFitView?: () => void;
     onDeleteSelection?: () => void;
+    /** Opens the node finder (#161). Without it the toolbar shows no Find button. */
+    onFindNode?: () => void;
+    /** The active dependency trace direction, shown as a pressed trace button. */
+    dependencyTraceDirection?: GraphEditorDependencyDirection | null;
+    /**
+     * Traces the selected nodes upstream or downstream, or clears the trace with `null` (#161).
+     * Without it the toolbar shows no trace buttons.
+     */
+    onTraceDependencies?: (direction: GraphEditorDependencyDirection | null) => void;
+    /** Whether nodes are selected to trace from; the trace buttons are disabled otherwise. */
+    canTraceDependencies?: boolean;
 };
 type GraphCanvasMiniMapProps = React.ComponentProps<"div"> & {
     nodes: GraphCanvasNodeData[];
@@ -1330,6 +1402,75 @@ declare function findGraphCanvasEdgeNearPoint(point: Point, tolerance: number, c
  */
 declare function getGraphCanvasEdgeAnchorPoint(cubics: readonly GraphCanvasCubic[]): Point;
 
+/**
+ * Viewport placement for graph bounds. `GraphCanvas` fits the whole graph (Fit view) and brings a
+ * found node into view (#161) through this one helper, so both respect the same zoom limits and
+ * padding rules.
+ */
+/** The visible part of the canvas surface, in surface pixels (the scroll offset included). */
+type GraphCanvasViewportArea = {
+    width: number;
+    height: number;
+    scrollLeft?: number;
+    scrollTop?: number;
+};
+type GraphCanvasViewportForBoundsOptions = {
+    minZoom: number;
+    maxZoom: number;
+    /** Screen pixels kept free around the bounds. Default 48. */
+    padding?: number;
+    /**
+     * The zoom to use when the padded bounds fit at it. Without it, the zoom fits the padded bounds
+     * to the area. Either way the result stays within `minZoom` and `maxZoom`.
+     */
+    zoom?: number;
+    /** `start` puts the bounds at the padded top-left corner; `center` centers them. Default `start`. */
+    align?: "start" | "center";
+};
+/** The default padding of `getGraphCanvasViewportForBounds`. */
+declare const graphCanvasViewportPadding = 48;
+/**
+ * The viewport that shows `bounds` (graph coordinates) in `area`. Bounds larger than the area at
+ * `minZoom` are centered (or start-aligned) and overflow equally, so the part in view is the
+ * bounds' middle (or corner) rather than empty canvas.
+ */
+declare function getGraphCanvasViewportForBounds(bounds: GraphEditorBounds, area: GraphCanvasViewportArea, { minZoom, maxZoom, padding, zoom, align, }: GraphCanvasViewportForBoundsOptions): {
+    x: number;
+    y: number;
+    zoom: number;
+};
+/**
+ * Whether `bounds` (graph coordinates) lie inside `area` at `viewport` with `padding` screen pixels
+ * to spare, so bringing them into view needs no pan.
+ */
+declare function isGraphCanvasBoundsInView(bounds: GraphEditorBounds, viewport: {
+    x: number;
+    y: number;
+    zoom: number;
+}, area: GraphCanvasViewportArea, padding?: number): boolean;
+
+/**
+ * Marks canvas chrome inside the surface (the node finder and the dependency trace bar, #161):
+ * presses there start no canvas gesture, wheels there scroll the chrome, and keys there never move
+ * or delete the selection.
+ */
+declare const graphCanvasChromeAttribute = "data-graph-canvas-chrome";
+/** Whether `target` is inside canvas chrome such as the node finder or the trace bar. */
+declare function isGraphCanvasChromeTarget(target: EventTarget | null): boolean;
+type GraphCanvasResolvedNodeFinder = {
+    enabled: boolean;
+    getNodeSearchText?: (node: GraphCanvasNodeData) => GraphEditorNodeSearchText | undefined;
+    limit: number;
+    focusZoom: number;
+};
+declare const graphCanvasNodeFinderDefaults: {
+    readonly enabled: true;
+    readonly limit: 50;
+    readonly focusZoom: 1;
+};
+/** Resolves the `nodeFinder` prop: `true` or omitted is on, `false` off; invalid numbers fall back. */
+declare function resolveGraphCanvasNodeFinder(nodeFinder: boolean | GraphCanvasNodeFinderOptions | undefined): GraphCanvasResolvedNodeFinder;
+
 type GraphCanvasKeyboardCancelProps = {
     isCancelKeyboardEvent?: (event: React.KeyboardEvent<HTMLDivElement>) => boolean;
     /**
@@ -1338,11 +1479,42 @@ type GraphCanvasKeyboardCancelProps = {
      */
     getKeyboardNavigationDirection?: (event: React.KeyboardEvent<HTMLDivElement>) => GraphCanvasKeyboardDirection | null;
 };
-declare function GraphCanvas({ nodes, edges, groups, wireTies, onWireTiesChange, wireTieMode, onWireTieModeChange, onNodesChange, onNodesChangeEnd, onEdgesChange, selectedNodeId, selectedEdgeId, selectedGroupId, selectedNodeIds, selectedEdgeIds, selectedGroupIds, hiddenNodeIds, hiddenEdgeIds, getNodeDragGroupIds, onNodePointerSelect, onSelectionChange, onSelectionStateChange, selectionMode, readOnly, defaultZoom, zoom, onZoomChange, viewport, defaultViewport, onViewportChange, isConnectionValid, onConnectionStart, onConnectionCancel, onConnectionDrop, getNodeDropOnEdge, onNodeDropOnEdge, getEdgeMenuItems, edgeMenuLabel, onConnectionComplete, onConnectionDisconnect, onConnectionCreate, onConnectionRewire, onConnectionDelete, onConnectionReject, getConnectionRejectionMessage, showConnectionRejectionStatus, isCancelKeyboardEvent, getKeyboardNavigationDirection, minZoom, maxZoom, surfaceHeight, canvasSize, showMiniMap, showGrid, showToolbar, showPortColumnHeaders, showNodeCategory, getNodeWidth, minimizedNodeLayout: _minimizedNodeLayout, enableMarqueeSelection, enablePan, enableWheelZoom, surfaceGestures, toolbarLabel, measurePorts, virtualization, semanticZoom, getNodeDetailLevel, onDetailLevelChange, workCounters, renderNodeBody, getNodeBodyHeight, renderMinimizedNodeContent, renderPortContent, getNodeMenuItems, nodeMenuLabel, renderNodeTitle, renderNodeActions, className, ...props }: GraphCanvasProps & GraphCanvasKeyboardCancelProps): React.JSX.Element;
+declare function GraphCanvas({ nodes, edges, groups, wireTies, onWireTiesChange, wireTieMode, onWireTieModeChange, onNodesChange, onNodesChangeEnd, onEdgesChange, selectedNodeId, selectedEdgeId, selectedGroupId, selectedNodeIds, selectedEdgeIds, selectedGroupIds, hiddenNodeIds, hiddenEdgeIds, getNodeDragGroupIds, onNodePointerSelect, onSelectionChange, onSelectionStateChange, selectionMode, readOnly, defaultZoom, zoom, onZoomChange, viewport, defaultViewport, onViewportChange, isConnectionValid, onConnectionStart, onConnectionCancel, onConnectionDrop, getNodeDropOnEdge, onNodeDropOnEdge, getEdgeMenuItems, edgeMenuLabel, onConnectionComplete, onConnectionDisconnect, onConnectionCreate, onConnectionRewire, onConnectionDelete, onConnectionReject, getConnectionRejectionMessage, showConnectionRejectionStatus, isCancelKeyboardEvent, getKeyboardNavigationDirection, minZoom, maxZoom, surfaceHeight, canvasSize, showMiniMap, showGrid, showToolbar, showPortColumnHeaders, showNodeCategory, getNodeWidth, minimizedNodeLayout: _minimizedNodeLayout, enableMarqueeSelection, enablePan, enableWheelZoom, surfaceGestures, toolbarLabel, measurePorts, virtualization, semanticZoom, getNodeDetailLevel, onDetailLevelChange, nodeFinder, nodeFinderOpen, onNodeFinderOpenChange, dependencyTrace, defaultDependencyTrace, onDependencyTraceChange, workCounters, renderNodeBody, getNodeBodyHeight, renderMinimizedNodeContent, renderPortContent, getNodeMenuItems, nodeMenuLabel, renderNodeTitle, renderNodeActions, className, ...props }: GraphCanvasProps & GraphCanvasKeyboardCancelProps): React.JSX.Element;
 
-declare const GraphCanvasNode: React.MemoExoticComponent<({ node, selected, hidden, layer, readOnly, pendingConnection, inputsConnectable, showPortColumnHeaders, showNodeCategory, getNodeWidth, minimizedNodeLayout: _minimizedNodeLayout, renderNodeBody, getNodeBodyHeight, renderMinimizedNodeContent, renderPortContent, getNodeMenuItems, nodeMenuLabel, renderNodeTitle, renderNodeActions, connectionTargets, detailLevel, onNodeSelect, onNodeMinimizedChange, onStartConnection, onCompleteConnection, onInputPointerUp, onOutputPointerDown, onOutputPointerUp, onNodePointerDown, className, ...props }: GraphCanvasNodeProps) => React.JSX.Element>;
+/**
+ * The node finder (#161): a search field over the existing nodes with a results list. Arrow keys
+ * move through the results, Enter chooses the active one (the best match by default), and Escape
+ * closes without choosing. Choosing never edits the document; the canvas selects and focuses the
+ * node. Opening moves focus into the field; `onClose` receives the element focused before, so
+ * focus can return there.
+ */
+declare function GraphCanvasNodeFinder({ search, onChoose, onClose, className, }: {
+    search: (query: string) => GraphEditorNodeSearchResults;
+    onChoose: (result: GraphEditorNodeSearchResult) => void;
+    onClose: (returnFocusTo: Element | null) => void;
+    className?: string;
+}): React.JSX.Element;
+/**
+ * The disambiguating line of a result: its detail, its group and its id, so equal labels stay
+ * distinguishable.
+ */
+declare function describeGraphCanvasNodeFinderResult(result: GraphEditorNodeSearchResult): string;
 
-declare function GraphCanvasToolbar({ zoom, minZoom, maxZoom, detailLevel, readOnly, selectedLabel, toolbarLabel, onZoomChange, onFitView, onDeleteSelection, className, ...props }: GraphCanvasToolbarProps): React.JSX.Element;
+/**
+ * The active dependency trace (#161): a polite status sentence that announces the traced paths,
+ * direction toggles and a clear button. Escape on the canvas clears the trace too.
+ */
+declare function GraphCanvasDependencyTraceBar({ description, direction, onDirectionChange, onClear, className, }: {
+    description: string;
+    direction: GraphEditorDependencyDirection;
+    onDirectionChange: (direction: GraphEditorDependencyDirection) => void;
+    onClear: () => void;
+    className?: string;
+}): React.JSX.Element;
+
+declare const GraphCanvasNode: React.MemoExoticComponent<({ node, selected, hidden, layer, readOnly, pendingConnection, inputsConnectable, showPortColumnHeaders, showNodeCategory, getNodeWidth, minimizedNodeLayout: _minimizedNodeLayout, renderNodeBody, getNodeBodyHeight, renderMinimizedNodeContent, renderPortContent, getNodeMenuItems, nodeMenuLabel, renderNodeTitle, renderNodeActions, connectionTargets, detailLevel, dependencyTrace, onNodeSelect, onNodeMinimizedChange, onStartConnection, onCompleteConnection, onInputPointerUp, onOutputPointerDown, onOutputPointerUp, onNodePointerDown, className, ...props }: GraphCanvasNodeProps) => React.JSX.Element>;
+
+declare function GraphCanvasToolbar({ zoom, minZoom, maxZoom, detailLevel, readOnly, selectedLabel, toolbarLabel, onZoomChange, onFitView, onDeleteSelection, onFindNode, dependencyTraceDirection, onTraceDependencies, canTraceDependencies, className, ...props }: GraphCanvasToolbarProps): React.JSX.Element;
 
 declare function GraphCanvasMiniMap({ nodes, edges: _edges, selectedNodeId, showPortColumnHeaders, getNodeWidth, minimizedNodeLayout: _minimizedNodeLayout, layoutOptions: canvasLayoutOptions, className, ...props }: GraphCanvasMiniMapProps): React.JSX.Element;
 
@@ -1522,6 +1694,12 @@ type GraphWorkbenchController<TNodeData = Record<string, unknown>, TEdgeData = R
         /** Tie tool (#83): the next surface drag draws a tie stroke across connections. */
         wireTieMode: boolean;
         setWireTieMode: (enabled: boolean) => void;
+        /** Node finder open state (#161). */
+        nodeFinderOpen: boolean;
+        setNodeFinderOpen: (open: boolean) => void;
+        /** The dependency trace shown on the canvas, or `null` (#161). */
+        dependencyTrace: GraphCanvasDependencyTrace | null;
+        setDependencyTrace: (trace: GraphCanvasDependencyTrace | null) => void;
     };
     actions: {
         addTemplateNode: (template: GraphWorkbenchPaletteItem<TNodeData>, position?: {
@@ -1546,6 +1724,14 @@ type GraphWorkbenchController<TNodeData = Record<string, unknown>, TEdgeData = R
         tieSelection: () => void;
         /** Takes the selected connections out of their ties; the connections stay. */
         untieSelection: () => void;
+        /** Opens the node finder (#161). */
+        findNode: () => void;
+        /**
+         * Traces the selected nodes upstream or downstream (#161). Tracing the same nodes the same
+         * way again clears the trace. Never edits the document.
+         */
+        traceSelection: (direction: GraphEditorDependencyDirection) => void;
+        clearDependencyTrace: () => void;
         /**
          * Imports `file`. Without a file (as the built-in "Import JSON" command runs it), opens the
          * browser's file picker for one JSON file first; cancelling the picker changes nothing.
@@ -1586,6 +1772,11 @@ type GraphWorkbenchProps<TNodeData = Record<string, unknown>, TEdgeData = Record
      * (overview, labels and ports, full). On by default; `false` always draws full detail.
      */
     semanticZoom?: GraphCanvasSemanticZoom;
+    /**
+     * `GraphCanvas` `nodeFinder` (#161): finding existing nodes (Ctrl/Cmd+F, the toolbar) and the
+     * host text they are found by, such as `getNodeSearchText`. On by default; `false` turns it off.
+     */
+    nodeFinder?: boolean | GraphCanvasNodeFinderOptions;
     disableHistory?: boolean;
     initialSelection?: GraphEditorSelectionState | null;
     historyLimit?: number;
@@ -1691,7 +1882,7 @@ type GraphWorkbenchKeyboardProps = {
 };
 declare function GraphWorkbench<TNodeData = Record<string, unknown>, TEdgeData = Record<string, unknown>, TPortType = unknown>(props: GraphWorkbenchProps<TNodeData, TEdgeData, TPortType> & GraphWorkbenchKeyboardProps): React.JSX.Element;
 
-declare function GraphWorkbenchCanvas<TNodeData = Record<string, unknown>, TEdgeData = Record<string, unknown>, TPortType = unknown>({ controller, hotkeys, showMiniMap, onViewportChange, connectionValidationOptions, createEdge, connectDocument, onConnectionReject, getConnectionRejectionMessage, renderContextPad, renderCanvasOverlay, onCanvasContextMenuCapture, onCanvasDoubleClickCapture, onConnectionDrop, getNodeDropOnEdge, onNodeDropOnEdge, getEdgeMenuItems, surfaceGestures, semanticZoom, }: {
+declare function GraphWorkbenchCanvas<TNodeData = Record<string, unknown>, TEdgeData = Record<string, unknown>, TPortType = unknown>({ controller, hotkeys, showMiniMap, onViewportChange, connectionValidationOptions, createEdge, connectDocument, onConnectionReject, getConnectionRejectionMessage, renderContextPad, renderCanvasOverlay, onCanvasContextMenuCapture, onCanvasDoubleClickCapture, onConnectionDrop, getNodeDropOnEdge, onNodeDropOnEdge, getEdgeMenuItems, surfaceGestures, semanticZoom, nodeFinder, }: {
     controller: GraphWorkbenchController<TNodeData, TEdgeData, TPortType>;
     hotkeys?: GraphEditorHotkeyMap;
     showMiniMap?: boolean;
@@ -1715,7 +1906,7 @@ declare function GraphWorkbenchCanvas<TNodeData = Record<string, unknown>, TEdge
     onCanvasContextMenuCapture?: (event: React.MouseEvent<HTMLDivElement>, controller: GraphWorkbenchController<TNodeData, TEdgeData, TPortType>) => void;
     onCanvasDoubleClickCapture?: (event: React.MouseEvent<HTMLDivElement>, controller: GraphWorkbenchController<TNodeData, TEdgeData, TPortType>) => void;
     onConnectionDrop?: (drop: GraphCanvasConnectionDrop, controller: GraphWorkbenchController<TNodeData, TEdgeData, TPortType>) => boolean | void;
-} & Pick<GraphWorkbenchProps<TNodeData, TEdgeData, TPortType>, "getNodeDropOnEdge" | "onNodeDropOnEdge" | "getEdgeMenuItems" | "surfaceGestures" | "semanticZoom">): React.JSX.Element;
+} & Pick<GraphWorkbenchProps<TNodeData, TEdgeData, TPortType>, "getNodeDropOnEdge" | "onNodeDropOnEdge" | "getEdgeMenuItems" | "surfaceGestures" | "semanticZoom" | "nodeFinder">): React.JSX.Element;
 
 declare function GraphWorkbenchHotkeySettings({ hotkeys, overrides, onHotkeysChange, onResetHotkey, onResetAll, }: {
     hotkeys: GraphEditorHotkeyMap;
@@ -1744,4 +1935,4 @@ declare function GraphWorkbenchContextPad<TNodeData = Record<string, unknown>, T
 
 declare function GraphWorkbenchOverlayPanel({ children, className }: React.ComponentProps<"div">): React.JSX.Element;
 
-export { GraphCanvas, type GraphCanvasBindingModifiers, type GraphCanvasConnection, type GraphCanvasConnectionAttemptInput, type GraphCanvasConnectionDrop, type GraphCanvasConnectionEndpoint, type GraphCanvasConnectionGesture, type GraphCanvasConnectionRejection, type GraphCanvasConnectionValidity, type GraphCanvasConnectionValidityInput, type GraphCanvasCubic, type GraphCanvasDetailLevel, type GraphCanvasDisconnectReason, type GraphCanvasEdge, type GraphCanvasEdgeDrop, type GraphCanvasEdgeDropInput, type GraphCanvasEdgeDropItem, type GraphCanvasEdgeDropVerdict, type GraphCanvasEdgeHitCandidate, type GraphCanvasEdgeMenuContext, type GraphCanvasEdgeMenuItem, type GraphCanvasEdgeRenderPlan, type GraphCanvasEdgeRenderPlanInput, type GraphCanvasEdgeRenderPlanStats, type GraphCanvasGroup, GraphCanvasMiniMap, type GraphCanvasMiniMapProps, type GraphCanvasModifierMatch, type GraphCanvasModifierState, GraphCanvasNode, type GraphCanvasNodeBodyContext, type GraphCanvasNodeData, type GraphCanvasNodeProps, type GraphCanvasPort, type GraphCanvasProps, type GraphCanvasRenderPlan, type GraphCanvasRenderPlanInput, type GraphCanvasRenderPlanStats, type GraphCanvasResolvedSemanticZoom, type GraphCanvasResolvedVirtualization, type GraphCanvasSelection, type GraphCanvasSemanticZoom, type GraphCanvasSemanticZoomOptions, type GraphCanvasSurfaceDragAction, type GraphCanvasSurfaceGestureAvailability, type GraphCanvasSurfaceGestureBinding, type GraphCanvasSurfaceGestureRule, type GraphCanvasSurfaceGestures, GraphCanvasToolbar, type GraphCanvasToolbarProps, type GraphCanvasViewport, type GraphCanvasVirtualization, type GraphCanvasVirtualizationOptions, type GraphCanvasVisibleArea, type GraphCanvasWheelAction, type GraphCanvasWheelZoom, type GraphCanvasWireTie, type GraphCanvasWireTieRoute, type GraphCanvasWorkCounter, type GraphCanvasWorkCounters, GraphInputOnlyNode, type GraphInputOnlyNodeData, type GraphInputOnlyNodeProps, GraphNode, GraphNodeActions, type GraphNodeActionsProps, GraphNodeBody, type GraphNodeBodyProps, type GraphNodeConnectionTargets, type GraphNodeData, type GraphNodeDetailLevel, GraphNodeDragHandle, type GraphNodeDragHandleProps, type GraphNodeDragOwnership, type GraphNodeLayoutOptions, type GraphNodeMenuItem, type GraphNodePort, type GraphNodePortConnectionState, type GraphNodePortConnectionTarget, type GraphNodeProps, type GraphNodeSize, type GraphNodeTypeScriptType, GraphOutputOnlyNode, type GraphOutputOnlyNodeData, type GraphOutputOnlyNodeProps, GraphWorkbench, type GraphWorkbenchAction, type GraphWorkbenchActionError, type GraphWorkbenchActionErrorCode, GraphWorkbenchCanvas, GraphEditorCommandId as GraphWorkbenchCommandId, GraphWorkbenchContextPad, type GraphWorkbenchController, GraphWorkbenchHotkeySettings, GraphWorkbenchInspector, type GraphWorkbenchInspectorSchema, type GraphWorkbenchKeyboardProps, GraphWorkbenchOverlayPanel, type GraphWorkbenchOverlayPosition, GraphWorkbenchPalette, type GraphWorkbenchPaletteCategoryGroup, type GraphWorkbenchPaletteItem, type GraphWorkbenchPanelBehavior, type GraphWorkbenchPanelPlacement, type GraphWorkbenchPanelState, type GraphWorkbenchProps, GraphWorkbenchToolbar, type InspectorActionsProps, type InspectorFieldDefinition, type InspectorFieldGroupProps, type InspectorFieldOption, type InspectorFieldProps, type InspectorFieldValue, InspectorPanel, type InspectorPanelHeaderProps, type InspectorPanelProps, type InspectorPanelSectionData, type InspectorPanelSectionProps, clampGraphOverlayPosition, createGraphCanvasWorkCounters, createGraphWorkbenchPaletteCategoryGroups, describeGraphCanvasConnectionRejection, describeGraphNodeOverview, diffGraphCanvasWorkCounters, filterGraphWorkbenchPaletteTemplates, findGraphCanvasEdgeNearPoint, getGraphCanvasConnectionTargets, getGraphCanvasConnectionValidity, getGraphCanvasCubicsDistance, getGraphCanvasCubicsPath, getGraphCanvasDetailLevel, getGraphCanvasEdgeAnchorPoint, getGraphCanvasEdgeCubics, getGraphCanvasEdgeCurveBounds, getGraphCanvasEdgeDropTolerance, getGraphCanvasNodeDetailLevel, getGraphCanvasRoutedEdgeCurveBounds, getGraphCanvasStrokeCrossing, getGraphCanvasSurfaceGesturesFromBindings, getGraphCanvasVisibleGraphBounds, getGraphCanvasWireTieBounds, getGraphCanvasWireTieHandleSize, getGraphCanvasWireTieRoutes, getGraphCanvasWireTieSlotOffset, getGraphNodeBodyHeight, getGraphNodeConnectionTargetState, getGraphNodeDragOwnership, getGraphNodePortCenterOffset, getGraphNodePortTypeLabel, getGraphNodePortTypeSource, getGraphNodeSize, getGraphOverlayMaxHeight, getGraphPalettePinnedStyle, getGraphWorkbenchPaletteCategoryPath, getGraphWorkbenchPaletteTemplateSearchText, graphCanvasDefaultSurfaceGestures, graphCanvasEdgeCurveMargin, graphCanvasEdgeDropScreenTolerance, graphCanvasSemanticZoomDefaults, graphCanvasVirtualizationDefaultOverscan, graphCanvasVirtualizationDefaultThreshold, graphCanvasWireTieSlotSpacing, graphCanvasWorkCounterNames, graphConnectionDragEnterEvent, graphConnectionDragHoverAttribute, graphConnectionDragLeaveEvent, graphNodeDetailLevels, graphNodeDragAttribute, graphNodeInteractiveSelector, graphWorkbenchOverlayMargin, isGraphCanvasWireTieKeyboardEvent, isGraphNodeContentTarget, isGraphNodeDragTarget, maxGraphNodeDetailLevel, planGraphCanvasEdgeRender, planGraphCanvasNodeRender, planGraphCanvasWireTieFromEndpoints, planGraphCanvasWireTieFromStroke, resetGraphCanvasWorkCounters, resolveGraphCanvasSemanticZoom, resolveGraphCanvasSurfaceDragAction, resolveGraphCanvasVirtualization, resolveGraphCanvasWheelAction, useGraphWorkbenchController };
+export { GraphCanvas, type GraphCanvasBindingModifiers, type GraphCanvasConnection, type GraphCanvasConnectionAttemptInput, type GraphCanvasConnectionDrop, type GraphCanvasConnectionEndpoint, type GraphCanvasConnectionGesture, type GraphCanvasConnectionRejection, type GraphCanvasConnectionValidity, type GraphCanvasConnectionValidityInput, type GraphCanvasCubic, type GraphCanvasDependencyTrace, GraphCanvasDependencyTraceBar, type GraphCanvasDetailLevel, type GraphCanvasDisconnectReason, type GraphCanvasEdge, type GraphCanvasEdgeDrop, type GraphCanvasEdgeDropInput, type GraphCanvasEdgeDropItem, type GraphCanvasEdgeDropVerdict, type GraphCanvasEdgeHitCandidate, type GraphCanvasEdgeMenuContext, type GraphCanvasEdgeMenuItem, type GraphCanvasEdgeRenderPlan, type GraphCanvasEdgeRenderPlanInput, type GraphCanvasEdgeRenderPlanStats, type GraphCanvasGroup, GraphCanvasMiniMap, type GraphCanvasMiniMapProps, type GraphCanvasModifierMatch, type GraphCanvasModifierState, GraphCanvasNode, type GraphCanvasNodeBodyContext, type GraphCanvasNodeData, GraphCanvasNodeFinder, type GraphCanvasNodeFinderOptions, type GraphCanvasNodeProps, type GraphCanvasPort, type GraphCanvasProps, type GraphCanvasRenderPlan, type GraphCanvasRenderPlanInput, type GraphCanvasRenderPlanStats, type GraphCanvasResolvedNodeFinder, type GraphCanvasResolvedSemanticZoom, type GraphCanvasResolvedVirtualization, type GraphCanvasSelection, type GraphCanvasSemanticZoom, type GraphCanvasSemanticZoomOptions, type GraphCanvasSurfaceDragAction, type GraphCanvasSurfaceGestureAvailability, type GraphCanvasSurfaceGestureBinding, type GraphCanvasSurfaceGestureRule, type GraphCanvasSurfaceGestures, GraphCanvasToolbar, type GraphCanvasToolbarProps, type GraphCanvasViewport, type GraphCanvasViewportArea, type GraphCanvasViewportForBoundsOptions, type GraphCanvasVirtualization, type GraphCanvasVirtualizationOptions, type GraphCanvasVisibleArea, type GraphCanvasWheelAction, type GraphCanvasWheelZoom, type GraphCanvasWireTie, type GraphCanvasWireTieRoute, type GraphCanvasWorkCounter, type GraphCanvasWorkCounters, GraphInputOnlyNode, type GraphInputOnlyNodeData, type GraphInputOnlyNodeProps, GraphNode, GraphNodeActions, type GraphNodeActionsProps, GraphNodeBody, type GraphNodeBodyProps, type GraphNodeConnectionTargets, type GraphNodeData, type GraphNodeDetailLevel, GraphNodeDragHandle, type GraphNodeDragHandleProps, type GraphNodeDragOwnership, type GraphNodeLayoutOptions, type GraphNodeMenuItem, type GraphNodePort, type GraphNodePortConnectionState, type GraphNodePortConnectionTarget, type GraphNodeProps, type GraphNodeSize, type GraphNodeTypeScriptType, GraphOutputOnlyNode, type GraphOutputOnlyNodeData, type GraphOutputOnlyNodeProps, GraphWorkbench, type GraphWorkbenchAction, type GraphWorkbenchActionError, type GraphWorkbenchActionErrorCode, GraphWorkbenchCanvas, GraphEditorCommandId as GraphWorkbenchCommandId, GraphWorkbenchContextPad, type GraphWorkbenchController, GraphWorkbenchHotkeySettings, GraphWorkbenchInspector, type GraphWorkbenchInspectorSchema, type GraphWorkbenchKeyboardProps, GraphWorkbenchOverlayPanel, type GraphWorkbenchOverlayPosition, GraphWorkbenchPalette, type GraphWorkbenchPaletteCategoryGroup, type GraphWorkbenchPaletteItem, type GraphWorkbenchPanelBehavior, type GraphWorkbenchPanelPlacement, type GraphWorkbenchPanelState, type GraphWorkbenchProps, GraphWorkbenchToolbar, type InspectorActionsProps, type InspectorFieldDefinition, type InspectorFieldGroupProps, type InspectorFieldOption, type InspectorFieldProps, type InspectorFieldValue, InspectorPanel, type InspectorPanelHeaderProps, type InspectorPanelProps, type InspectorPanelSectionData, type InspectorPanelSectionProps, clampGraphOverlayPosition, createGraphCanvasWorkCounters, createGraphWorkbenchPaletteCategoryGroups, describeGraphCanvasConnectionRejection, describeGraphCanvasNodeFinderResult, describeGraphNodeOverview, diffGraphCanvasWorkCounters, filterGraphWorkbenchPaletteTemplates, findGraphCanvasEdgeNearPoint, getGraphCanvasConnectionTargets, getGraphCanvasConnectionValidity, getGraphCanvasCubicsDistance, getGraphCanvasCubicsPath, getGraphCanvasDetailLevel, getGraphCanvasEdgeAnchorPoint, getGraphCanvasEdgeCubics, getGraphCanvasEdgeCurveBounds, getGraphCanvasEdgeDropTolerance, getGraphCanvasNodeDetailLevel, getGraphCanvasRoutedEdgeCurveBounds, getGraphCanvasStrokeCrossing, getGraphCanvasSurfaceGesturesFromBindings, getGraphCanvasViewportForBounds, getGraphCanvasVisibleGraphBounds, getGraphCanvasWireTieBounds, getGraphCanvasWireTieHandleSize, getGraphCanvasWireTieRoutes, getGraphCanvasWireTieSlotOffset, getGraphNodeBodyHeight, getGraphNodeConnectionTargetState, getGraphNodeDragOwnership, getGraphNodePortCenterOffset, getGraphNodePortTypeLabel, getGraphNodePortTypeSource, getGraphNodeSize, getGraphOverlayMaxHeight, getGraphPalettePinnedStyle, getGraphWorkbenchPaletteCategoryPath, getGraphWorkbenchPaletteTemplateSearchText, graphCanvasChromeAttribute, graphCanvasDefaultSurfaceGestures, graphCanvasEdgeCurveMargin, graphCanvasEdgeDropScreenTolerance, graphCanvasNodeFinderDefaults, graphCanvasSemanticZoomDefaults, graphCanvasViewportPadding, graphCanvasVirtualizationDefaultOverscan, graphCanvasVirtualizationDefaultThreshold, graphCanvasWireTieSlotSpacing, graphCanvasWorkCounterNames, graphConnectionDragEnterEvent, graphConnectionDragHoverAttribute, graphConnectionDragLeaveEvent, graphNodeDetailLevels, graphNodeDragAttribute, graphNodeInteractiveSelector, graphWorkbenchOverlayMargin, isGraphCanvasBoundsInView, isGraphCanvasChromeTarget, isGraphCanvasWireTieKeyboardEvent, isGraphNodeContentTarget, isGraphNodeDragTarget, maxGraphNodeDetailLevel, planGraphCanvasEdgeRender, planGraphCanvasNodeRender, planGraphCanvasWireTieFromEndpoints, planGraphCanvasWireTieFromStroke, resetGraphCanvasWorkCounters, resolveGraphCanvasNodeFinder, resolveGraphCanvasSemanticZoom, resolveGraphCanvasSurfaceDragAction, resolveGraphCanvasVirtualization, resolveGraphCanvasWheelAction, useGraphWorkbenchController };

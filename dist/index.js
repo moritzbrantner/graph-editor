@@ -3,11 +3,13 @@ import {
   createGraphEditorMemoryStorage,
   loadGraphEditorRuntimePersistence,
   saveGraphEditorRuntimePersistence
-} from "./chunk-ZU43LLJE.js";
+} from "./chunk-WPFCCGZD.js";
 import {
   GraphCanvas,
+  GraphCanvasDependencyTraceBar,
   GraphCanvasMiniMap,
   GraphCanvasNode,
+  GraphCanvasNodeFinder,
   GraphCanvasToolbar,
   GraphInputOnlyNode,
   GraphNode,
@@ -28,6 +30,7 @@ import {
   createGraphCanvasWorkCounters,
   createGraphWorkbenchPaletteCategoryGroups,
   describeGraphCanvasConnectionRejection,
+  describeGraphCanvasNodeFinderResult,
   describeGraphNodeOverview,
   diffGraphCanvasWorkCounters,
   filterGraphWorkbenchPaletteTemplates,
@@ -45,6 +48,7 @@ import {
   getGraphCanvasRoutedEdgeCurveBounds,
   getGraphCanvasStrokeCrossing,
   getGraphCanvasSurfaceGesturesFromBindings,
+  getGraphCanvasViewportForBounds,
   getGraphCanvasVisibleGraphBounds,
   getGraphCanvasWireTieBounds,
   getGraphCanvasWireTieHandleSize,
@@ -61,10 +65,13 @@ import {
   getGraphPalettePinnedStyle,
   getGraphWorkbenchPaletteCategoryPath,
   getGraphWorkbenchPaletteTemplateSearchText,
+  graphCanvasChromeAttribute,
   graphCanvasDefaultSurfaceGestures,
   graphCanvasEdgeCurveMargin,
   graphCanvasEdgeDropScreenTolerance,
+  graphCanvasNodeFinderDefaults,
   graphCanvasSemanticZoomDefaults,
+  graphCanvasViewportPadding,
   graphCanvasVirtualizationDefaultOverscan,
   graphCanvasVirtualizationDefaultThreshold,
   graphCanvasWireTieSlotSpacing,
@@ -76,6 +83,8 @@ import {
   graphNodeDragAttribute,
   graphNodeInteractiveSelector,
   graphWorkbenchOverlayMargin,
+  isGraphCanvasBoundsInView,
+  isGraphCanvasChromeTarget,
   isGraphCanvasWireTieKeyboardEvent,
   isGraphNodeContentTarget,
   isGraphNodeDragTarget,
@@ -85,30 +94,31 @@ import {
   planGraphCanvasWireTieFromEndpoints,
   planGraphCanvasWireTieFromStroke,
   resetGraphCanvasWorkCounters,
+  resolveGraphCanvasNodeFinder,
   resolveGraphCanvasSemanticZoom,
   resolveGraphCanvasSurfaceDragAction,
   resolveGraphCanvasVirtualization,
   resolveGraphCanvasWheelAction,
   useGraphWorkbenchController
-} from "./chunk-YXU5A3RW.js";
+} from "./chunk-YS23MDDF.js";
 import {
   parseGraphEditorDocumentJson,
   readSerializedGraphEditorDocument,
   serializeGraphEditorDocument
-} from "./chunk-FJQGDKI3.js";
+} from "./chunk-KX23X3PD.js";
 import {
   getGraphEditorHotkeyConflicts,
   graphEditorDefaultHotkeys,
   graphEditorHotkeyDefinitions,
   resolveGraphEditorHotkeys
-} from "./chunk-BVYHQQUP.js";
+} from "./chunk-FUQQE4PN.js";
 import {
   createGraphEditorCommands,
   getGraphEditorCommandFromKeyboardEvent,
   getGraphEditorShortcutLabel,
   graphEditorCommandShortcuts,
   isGraphEditorEditableTarget
-} from "./chunk-P5D7OFKH.js";
+} from "./chunk-EXKDOHMS.js";
 import {
   beginGraphEditorMoveInteraction,
   cancelGraphEditorInteraction,
@@ -116,7 +126,7 @@ import {
   commitGraphEditorInteractionOperation,
   createGraphEditorInteractionSession,
   previewGraphEditorMoveInteraction
-} from "./chunk-QFEKTAFW.js";
+} from "./chunk-7JP3LCLC.js";
 import {
   applyGraphEditorOperation,
   createGraphEditorRuntime,
@@ -126,7 +136,7 @@ import {
   resetGraphEditorRuntime,
   setGraphEditorRuntimeSelection,
   undoGraphEditorRuntime
-} from "./chunk-EKPYAAO3.js";
+} from "./chunk-BPLPAV2B.js";
 import {
   createGraphEditorPluginRegistry,
   getGraphEditorPluginDiagnostics,
@@ -141,7 +151,7 @@ import {
   readGraphEditorOperationLog,
   serializeGraphEditorOperation,
   serializeGraphEditorOperationLog
-} from "./chunk-2FVQ3DCY.js";
+} from "./chunk-C7RXQB4R.js";
 import {
   createGraphEditorAddEdgeOperation,
   createGraphEditorAddNodeOperation,
@@ -160,13 +170,13 @@ import {
   createGraphEditorUpdateNodeOperation,
   createGraphEditorUpdateViewportOperation,
   createGraphEditorWireTieOperation
-} from "./chunk-F33RMIGG.js";
+} from "./chunk-3MKV43NA.js";
 import {
   applyGraphEditorDocumentPatch,
   diffGraphEditorDocuments,
   invertEditorPatch,
   isEditorPatchEmpty
-} from "./chunk-VJV57YTX.js";
+} from "./chunk-VXDOXZFO.js";
 import {
   getGraphEditorNodeBodyHeight,
   getGraphEditorNodeGeometry,
@@ -180,7 +190,7 @@ import {
   graphEditorNodePortRowGap,
   graphEditorNodePortRowHeight,
   layoutGraphEditorDocument
-} from "./chunk-GH3JMDVQ.js";
+} from "./chunk-IW7ZKM6H.js";
 import {
   GraphEditorDocumentValidationError,
   addGraphEditorEdge,
@@ -195,9 +205,11 @@ import {
   createGraphEditorGraphAdapter,
   createGraphEditorGraphIndex,
   createGraphEditorGroup,
+  createGraphEditorNodeSearch,
   createGraphEditorSpatialIndex,
   createGraphEditorWireTieId,
   describeGraphEditorConnectionRejection,
+  describeGraphEditorDependencyTrace,
   detectGraphEditorCycles,
   duplicateGraphEditorNode,
   duplicateGraphEditorSelection,
@@ -216,6 +228,7 @@ import {
   graphEditorConnectionRejectionReasonText,
   graphEditorDocumentAdapter,
   graphEditorDocumentFormat,
+  graphEditorNodeSearchDefaultLimit,
   graphEditorSchemaVersion,
   graphEditorSelectionToEditorSelection,
   isGraphEditorDirectedAcyclicGraph,
@@ -223,6 +236,7 @@ import {
   moveGraphEditorNode,
   normalizeGraphEditorBounds,
   normalizeGraphEditorDocument,
+  normalizeGraphEditorSearchText,
   normalizeGraphEditorSelection,
   normalizeGraphEditorWireTies,
   pasteGraphEditorClipboardPayload,
@@ -237,6 +251,7 @@ import {
   toEditorGraphNode,
   toEditorGraphPort,
   topologicallySortGraphEditorNodes,
+  traceGraphEditorDependencies,
   ungroupGraphEditorGroup,
   updateGraphEditorEdge,
   updateGraphEditorGroup,
@@ -245,7 +260,7 @@ import {
   validateGraphEditorConnection,
   validateGraphEditorDocument,
   wouldCreateGraphEditorCycle
-} from "./chunk-PLQ3AJCF.js";
+} from "./chunk-JKOOWU42.js";
 
 // src/spatial.ts
 function nudgeGraphEditorNodes(document, nodeIds, delta) {
@@ -379,8 +394,10 @@ function finiteOr(value, fallback) {
 }
 export {
   GraphCanvas,
+  GraphCanvasDependencyTraceBar,
   GraphCanvasMiniMap,
   GraphCanvasNode,
+  GraphCanvasNodeFinder,
   GraphCanvasToolbar,
   GraphEditorDocumentValidationError,
   GraphInputOnlyNode,
@@ -429,6 +446,7 @@ export {
   createGraphEditorLocalStorage,
   createGraphEditorMemoryStorage,
   createGraphEditorMoveNodesOperation,
+  createGraphEditorNodeSearch,
   createGraphEditorPasteOperation,
   createGraphEditorPatchOperation,
   createGraphEditorPluginRegistry,
@@ -446,7 +464,9 @@ export {
   createGraphEditorWireTieOperation,
   createGraphWorkbenchPaletteCategoryGroups,
   describeGraphCanvasConnectionRejection,
+  describeGraphCanvasNodeFinderResult,
   describeGraphEditorConnectionRejection,
+  describeGraphEditorDependencyTrace,
   describeGraphNodeOverview,
   detectGraphEditorCycles,
   diffGraphCanvasWorkCounters,
@@ -472,6 +492,7 @@ export {
   getGraphCanvasRoutedEdgeCurveBounds,
   getGraphCanvasStrokeCrossing,
   getGraphCanvasSurfaceGesturesFromBindings,
+  getGraphCanvasViewportForBounds,
   getGraphCanvasVisibleGraphBounds,
   getGraphCanvasWireTieBounds,
   getGraphCanvasWireTieHandleSize,
@@ -503,10 +524,13 @@ export {
   getGraphWorkbenchPaletteCategoryPath,
   getGraphWorkbenchPaletteTemplateSearchText,
   getGraphEditorShortcutLabel as getGraphWorkbenchShortcutLabel,
+  graphCanvasChromeAttribute,
   graphCanvasDefaultSurfaceGestures,
   graphCanvasEdgeCurveMargin,
   graphCanvasEdgeDropScreenTolerance,
+  graphCanvasNodeFinderDefaults,
   graphCanvasSemanticZoomDefaults,
+  graphCanvasViewportPadding,
   graphCanvasVirtualizationDefaultOverscan,
   graphCanvasVirtualizationDefaultThreshold,
   graphCanvasWireTieSlotSpacing,
@@ -531,6 +555,7 @@ export {
   graphEditorNodeMinimizedWidth,
   graphEditorNodePortRowGap,
   graphEditorNodePortRowHeight,
+  graphEditorNodeSearchDefaultLimit,
   graphEditorOperationFromSerializedOperation,
   graphEditorOperationLogAdapter,
   graphEditorOperationLogFormat,
@@ -543,6 +568,8 @@ export {
   graphEditorCommandShortcuts as graphWorkbenchCommandShortcuts,
   graphWorkbenchOverlayMargin,
   invertEditorPatch as invertGraphEditorDocumentPatch,
+  isGraphCanvasBoundsInView,
+  isGraphCanvasChromeTarget,
   isGraphCanvasWireTieKeyboardEvent,
   isGraphEditorDirectedAcyclicGraph,
   isEditorPatchEmpty as isGraphEditorDocumentPatchEmpty,
@@ -558,6 +585,7 @@ export {
   moveGraphEditorNode,
   normalizeGraphEditorBounds,
   normalizeGraphEditorDocument,
+  normalizeGraphEditorSearchText,
   normalizeGraphEditorSelection,
   normalizeGraphEditorWireTies,
   nudgeGraphEditorNodes,
@@ -581,6 +609,7 @@ export {
   replaceGraphEditorSelection,
   resetGraphCanvasWorkCounters,
   resetGraphEditorRuntime,
+  resolveGraphCanvasNodeFinder,
   resolveGraphCanvasSemanticZoom,
   resolveGraphCanvasSurfaceDragAction,
   resolveGraphCanvasVirtualization,
@@ -598,6 +627,7 @@ export {
   toEditorGraphNode,
   toEditorGraphPort,
   topologicallySortGraphEditorNodes,
+  traceGraphEditorDependencies,
   undoGraphEditorRuntime,
   ungroupGraphEditorGroup,
   updateGraphEditorEdge,
