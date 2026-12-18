@@ -75,6 +75,7 @@ import {
   selectionFromPasteResult,
   graphWorkbenchCanvasLayoutOptions,
 } from "../document-helpers";
+import { useGraphWorkbenchLatestState } from "../latest-state";
 import {
   type GraphWorkbenchCommitOptions,
   type GraphWorkbenchController,
@@ -192,18 +193,10 @@ export function useGraphWorkbenchController<
         : hostRuntimeState,
     [externalSelection, hostRuntimeState, selection],
   );
-  const layoutSelectionNodeIds = React.useMemo(() => {
-    const ids = new Set(selection.nodeIds);
-    const groupIds = new Set(selection.groupIds ?? []);
-    for (const group of document.groups ?? []) {
-      if (groupIds.has(group.id)) {
-        group.nodeIds.forEach((nodeId) => ids.add(nodeId));
-      }
-    }
-    return ids.size === 0
-      ? []
-      : document.nodes.flatMap((node) => (ids.has(node.id) ? [node.id] : []));
-  }, [document, selection]);
+  const layoutSelectionNodeIds = React.useMemo(
+    () => getGraphWorkbenchLayoutSelectionNodeIds(document, selection),
+    [document, selection],
+  );
   const selectedNode = document.nodes.find((node) => node.id === selection.nodeIds.at(-1));
   const selectedEdge = document.edges.find((edge) => edge.id === selection.edgeIds.at(-1));
   const selectedGroup = (document.groups ?? []).find(
@@ -277,10 +270,20 @@ export function useGraphWorkbenchController<
   const { actionError, clearActionError, reportActionError } =
     useGraphWorkbenchActionError(onActionError);
 
+  // Every action reads its starting state here and commits through it, so actions called back to
+  // back in one event compose in call order (#208).
+  const { read: readLatest, propose: proposeRuntime } = useGraphWorkbenchLatestState({
+    runtime: runtimeState,
+    document,
+    selection,
+  });
+
   const commitSelection = React.useCallback(
     (nextSelection: GraphEditorSelectionState) => {
-      const normalized = normalizeGraphEditorSelection(document, nextSelection);
-      const nextRuntime = setGraphEditorRuntimeSelection(runtimeState, normalized);
+      const { runtime } = readLatest();
+      const normalized = normalizeGraphEditorSelection(runtime.document, nextSelection);
+      const nextRuntime = setGraphEditorRuntimeSelection(runtime, normalized);
+      proposeRuntime(nextRuntime);
       if (!externalSelectionProvided && !controlledRuntime) {
         setInternalRuntime(nextRuntime);
       }
@@ -289,24 +292,26 @@ export function useGraphWorkbenchController<
     },
     [
       controlledRuntime,
-      document,
       externalSelectionProvided,
       onRuntimeChange,
       onSelectionStateChange,
-      runtimeState,
+      proposeRuntime,
+      readLatest,
     ],
   );
 
   const commitRuntime = React.useCallback(
     (nextRuntime: GraphEditorRuntimeState<TNodeData, TEdgeData, TPortType>) => {
+      const { runtime: previousRuntime } = readLatest();
+      proposeRuntime(nextRuntime);
       if (!controlledRuntime) {
         setInternalRuntime(nextRuntime);
       }
       onRuntimeChange?.(nextRuntime);
-      if (nextRuntime.document !== runtimeState.document) {
+      if (nextRuntime.document !== previousRuntime.document) {
         onDocumentChange?.(nextRuntime.document);
       }
-      if (nextRuntime.selection !== runtimeState.selection) {
+      if (nextRuntime.selection !== previousRuntime.selection) {
         onSelectionStateChange?.(nextRuntime.selection);
       }
     },
@@ -315,8 +320,8 @@ export function useGraphWorkbenchController<
       onDocumentChange,
       onRuntimeChange,
       onSelectionStateChange,
-      runtimeState.document,
-      runtimeState.selection,
+      proposeRuntime,
+      readLatest,
     ],
   );
 
@@ -325,9 +330,9 @@ export function useGraphWorkbenchController<
       operation: GraphEditorOperation<TNodeData, TEdgeData, TPortType>,
       options: { merge?: boolean } = {},
     ) => {
-      commitRuntime(applyGraphEditorOperation(runtimeState, operation, options));
+      commitRuntime(applyGraphEditorOperation(readLatest().runtime, operation, options));
     },
-    [commitRuntime, runtimeState],
+    [commitRuntime, readLatest],
   );
 
   const commitDocument = React.useCallback(
@@ -335,6 +340,7 @@ export function useGraphWorkbenchController<
       nextDocument: GraphEditorDocument<TNodeData, TEdgeData, TPortType>,
       options: GraphWorkbenchCommitOptions = {},
     ) => {
+      const { runtime: runtimeState, document, selection } = readLatest();
       const normalizedDocument = normalizeGraphWorkbenchDocument(nextDocument, normalizeDocument);
 
       if (options.drag === "move") {
@@ -390,16 +396,20 @@ export function useGraphWorkbenchController<
         ),
       );
     },
-    [commitRuntime, dispatch, document, normalizeDocument, runtimeState, selection],
+    [commitRuntime, dispatch, normalizeDocument, readLatest],
   );
 
   const getViewportCenterPosition = React.useCallback(() => {
-    const viewport = document.viewport ?? { x: 0, y: 0, zoom: graphWorkbenchDefaultZoom };
+    const viewport = readLatest().document.viewport ?? {
+      x: 0,
+      y: 0,
+      zoom: graphWorkbenchDefaultZoom,
+    };
     return {
       x: Math.round((240 - viewport.x) / Math.max(viewport.zoom, 0.1)),
       y: Math.round((180 - viewport.y) / Math.max(viewport.zoom, 0.1)),
     };
-  }, [document.viewport]);
+  }, [readLatest]);
 
   const addTemplateNode = React.useCallback(
     (template: GraphWorkbenchPaletteItem<TNodeData>, position = getViewportCenterPosition()) => {
@@ -407,7 +417,7 @@ export function useGraphWorkbenchController<
         return;
       }
 
-      const id = createGraphWorkbenchNodeId(template.id, document);
+      const id = createGraphWorkbenchNodeId(template.id, readLatest().document);
       dispatch(
         createGraphEditorAddNodeOperation<TNodeData, TEdgeData, TPortType>({
           template: template as GraphEditorNodeTemplate<TNodeData, TPortType>,
@@ -417,7 +427,7 @@ export function useGraphWorkbenchController<
         }),
       );
     },
-    [dispatch, document, getViewportCenterPosition, readOnly],
+    [dispatch, getViewportCenterPosition, readLatest, readOnly],
   );
 
   const updateViewport = React.useCallback(
@@ -425,12 +435,12 @@ export function useGraphWorkbenchController<
       dispatch(
         createGraphEditorUpdateViewportOperation<TNodeData, TEdgeData, TPortType>(viewport, {
           history: false,
-          selectionAfter: selection,
+          selectionAfter: readLatest().selection,
         }),
       );
       onViewportChange?.(viewport);
     },
-    [dispatch, onViewportChange, selection],
+    [dispatch, onViewportChange, readLatest],
   );
 
   const { getConnectionValidity, connectDocument } = useGraphWorkbenchConnections<
@@ -449,8 +459,12 @@ export function useGraphWorkbenchController<
         return;
       }
 
+      const { document, selection } = readLatest();
+      const selectedNodeId = selection.nodeIds.at(-1);
       const sourceNode =
-        document.nodes.find((node) => node.id === sourceNodeId) ?? selectedNode ?? null;
+        document.nodes.find((node) => node.id === sourceNodeId) ??
+        document.nodes.find((node) => node.id === selectedNodeId) ??
+        null;
       if (!sourceNode || !sourceNode.outputs?.length) {
         return;
       }
@@ -501,16 +515,16 @@ export function useGraphWorkbenchController<
     [
       commitDocument,
       connectDocument,
-      document,
       filteredItems,
       getConnectionValidity,
       normalizeDocument,
+      readLatest,
       readOnly,
-      selectedNode,
     ],
   );
 
   const exportJson = React.useCallback(() => {
+    const { document } = readLatest();
     onExportDocument?.(document);
 
     if (onExportDocument || typeof document === "undefined" || typeof window === "undefined") {
@@ -518,7 +532,7 @@ export function useGraphWorkbenchController<
     }
 
     downloadEditorJson(document, { filename: "graph-editor-document.json" });
-  }, [document, onExportDocument]);
+  }, [onExportDocument, readLatest]);
 
   const latestImportJsonRef = React.useRef<((file?: File) => Promise<void>) | null>(null);
   const importJson = React.useCallback(
@@ -565,8 +579,7 @@ export function useGraphWorkbenchController<
     TEdgeData,
     TPortType
   >({
-    document,
-    selection,
+    readLatest,
     readOnly,
     copySelection: customCopySelection,
     pasteClipboardPayload,
@@ -577,6 +590,7 @@ export function useGraphWorkbenchController<
   });
 
   const duplicateSelection = React.useCallback(() => {
+    const { document, selection } = readLatest();
     if (readOnly || selection.nodeIds.length === 0) {
       return;
     }
@@ -590,7 +604,7 @@ export function useGraphWorkbenchController<
     }
 
     dispatch(createGraphEditorDuplicateSelectionOperation(selection));
-  }, [commitDocument, customDuplicateSelection, dispatch, document, readOnly, selection]);
+  }, [commitDocument, customDuplicateSelection, dispatch, readLatest, readOnly]);
 
   // The canvas's own zoom and Fit view (#206), wired by the workbench canvas.
   const viewportControlRef = React.useRef<GraphCanvasViewportControl | null>(null);
@@ -600,32 +614,33 @@ export function useGraphWorkbenchController<
       viewportControlRef.current.fitView();
       return;
     }
-    const bounds = getGraphWorkbenchDocumentBounds(document);
+    const bounds = getGraphWorkbenchDocumentBounds(readLatest().document);
     const viewport = {
       x: Math.round(48 - bounds.x * graphWorkbenchDefaultZoom),
       y: Math.round(48 - bounds.y * graphWorkbenchDefaultZoom),
       zoom: graphWorkbenchDefaultZoom,
     };
     updateViewport(viewport);
-  }, [document, updateViewport]);
+  }, [readLatest, updateViewport]);
 
   const findNode = React.useCallback(() => setNodeFinderOpen(true), []);
   const clearDependencyTrace = React.useCallback(() => setDependencyTrace(null), []);
   const traceSelection = React.useCallback(
     (direction: GraphEditorDependencyDirection) => {
-      if (selection.nodeIds.length === 0) {
+      const { nodeIds } = readLatest().selection;
+      if (nodeIds.length === 0) {
         return;
       }
       setDependencyTrace((current) =>
         current &&
         current.direction === direction &&
-        current.nodeIds.length === selection.nodeIds.length &&
-        current.nodeIds.every((nodeId, index) => nodeId === selection.nodeIds[index])
+        current.nodeIds.length === nodeIds.length &&
+        current.nodeIds.every((nodeId, index) => nodeId === nodeIds[index])
           ? null
-          : { nodeIds: [...selection.nodeIds], direction },
+          : { nodeIds: [...nodeIds], direction },
       );
     },
-    [selection.nodeIds],
+    [readLatest],
   );
 
   const setZoom = React.useCallback(
@@ -635,25 +650,30 @@ export function useGraphWorkbenchController<
         return;
       }
       const safeZoom = Math.min(Math.max(zoom, minZoom), maxZoom);
-      const viewport = { ...(document.viewport ?? { x: 0, y: 0, zoom: 1 }), zoom: safeZoom };
+      const viewport = {
+        ...(readLatest().document.viewport ?? { x: 0, y: 0, zoom: 1 }),
+        zoom: safeZoom,
+      };
       updateViewport(viewport);
     },
-    [document, maxZoom, minZoom, updateViewport],
+    [maxZoom, minZoom, readLatest, updateViewport],
   );
 
   const deleteSelection = React.useCallback(() => {
     if (readOnly) {
       return;
     }
+    const { document, selection } = readLatest();
     if (removeSelection) {
       commitDocument(removeSelection(document, selection), { selectionAfter: emptySelection });
       return;
     }
 
     dispatch(createGraphEditorRemoveSelectionOperation(selection));
-  }, [commitDocument, dispatch, document, readOnly, removeSelection, selection]);
+  }, [commitDocument, dispatch, readLatest, readOnly, removeSelection]);
 
   const groupSelection = React.useCallback(() => {
+    const { document, selection } = readLatest();
     if (readOnly || selection.nodeIds.length < 1) {
       return;
     }
@@ -680,9 +700,10 @@ export function useGraphWorkbenchController<
     dispatch(
       createGraphEditorCreateGroupOperation(selection.nodeIds, { selectionBefore: selection }),
     );
-  }, [commitDocument, createGroup, dispatch, document, readOnly, selection]);
+  }, [commitDocument, createGroup, dispatch, readLatest, readOnly]);
 
   const ungroupSelection = React.useCallback(() => {
+    const { selection } = readLatest();
     if (readOnly || !selection.groupIds?.length) {
       return;
     }
@@ -693,9 +714,10 @@ export function useGraphWorkbenchController<
         selectionAfter: { nodeIds: selection.nodeIds, edgeIds: selection.edgeIds },
       }),
     );
-  }, [dispatch, readOnly, selection]);
+  }, [dispatch, readLatest, readOnly]);
 
   const tieSelection = React.useCallback(() => {
+    const { document, selection } = readLatest();
     if (readOnly || selection.edgeIds.length === 0) {
       return;
     }
@@ -731,9 +753,10 @@ export function useGraphWorkbenchController<
     if (change) {
       dispatch(createGraphEditorWireTieOperation(change, { selectionBefore: selection }));
     }
-  }, [dispatch, document, readOnly, selection]);
+  }, [dispatch, readLatest, readOnly]);
 
   const untieSelection = React.useCallback(() => {
+    const { selection } = readLatest();
     if (readOnly || selection.edgeIds.length === 0) {
       return;
     }
@@ -743,13 +766,14 @@ export function useGraphWorkbenchController<
         { selectionBefore: selection },
       ),
     );
-  }, [dispatch, readOnly, selection]);
+  }, [dispatch, readLatest, readOnly]);
 
   const setGroupsCollapsed = React.useCallback(
     (groupIds: readonly string[], collapsed: boolean) => {
       if (readOnly || groupIds.length === 0) {
         return;
       }
+      const { document, selection } = readLatest();
       const nextDocument = setGraphEditorGroupsCollapsed(document, groupIds, collapsed);
       if (nextDocument === document) {
         return;
@@ -768,21 +792,22 @@ export function useGraphWorkbenchController<
         }),
       );
     },
-    [dispatch, document, readOnly, selection],
+    [dispatch, readLatest, readOnly],
   );
 
-  const collapseSelection = React.useCallback(
-    () => setGroupsCollapsed(getGraphEditorGroupCollapseTargets(document, selection, true), true),
-    [document, selection, setGroupsCollapsed],
-  );
+  const collapseSelection = React.useCallback(() => {
+    const { document, selection } = readLatest();
+    setGroupsCollapsed(getGraphEditorGroupCollapseTargets(document, selection, true), true);
+  }, [readLatest, setGroupsCollapsed]);
 
-  const expandSelection = React.useCallback(
-    () => setGroupsCollapsed(getGraphEditorGroupCollapseTargets(document, selection, false), false),
-    [document, selection, setGroupsCollapsed],
-  );
+  const expandSelection = React.useCallback(() => {
+    const { document, selection } = readLatest();
+    setGroupsCollapsed(getGraphEditorGroupCollapseTargets(document, selection, false), false);
+  }, [readLatest, setGroupsCollapsed]);
 
   const revealNodes = React.useCallback(
     (nodeIds: readonly string[]) => {
+      const { document, selection } = readLatest();
       const nodeSelection: GraphEditorSelectionState = {
         nodeIds: [...nodeIds],
         edgeIds: [],
@@ -800,7 +825,7 @@ export function useGraphWorkbenchController<
         }),
       );
     },
-    [commitSelection, dispatch, document, readOnly, selection],
+    [commitSelection, dispatch, readLatest, readOnly],
   );
 
   const autoLayout = React.useCallback(() => {
@@ -808,8 +833,10 @@ export function useGraphWorkbenchController<
       return;
     }
 
+    const { document, selection } = readLatest();
     // Two or more selected nodes arrange only the selection; everything else stays anchored.
-    const nodeIds = layoutSelectionNodeIds.length >= 2 ? layoutSelectionNodeIds : undefined;
+    const selectedNodeIds = getGraphWorkbenchLayoutSelectionNodeIds(document, selection);
+    const nodeIds = selectedNodeIds.length >= 2 ? selectedNodeIds : undefined;
 
     if (layoutDocument) {
       commitDocument(layoutDocument(document, nodeIds ? { nodeIds } : undefined));
@@ -827,30 +854,23 @@ export function useGraphWorkbenchController<
         selectionAfter: selection,
       }),
     );
-  }, [
-    commitDocument,
-    dispatch,
-    document,
-    layoutDocument,
-    layoutOptions,
-    layoutSelectionNodeIds,
-    readOnly,
-    selection,
-  ]);
+  }, [commitDocument, dispatch, layoutDocument, layoutOptions, readLatest, readOnly]);
 
   const undo = React.useCallback(() => {
-    if (readOnly || !runtimeState.canUndo) {
+    const { runtime } = readLatest();
+    if (readOnly || !runtime.canUndo) {
       return;
     }
-    commitRuntime(undoGraphEditorRuntime(runtimeState));
-  }, [commitRuntime, readOnly, runtimeState]);
+    commitRuntime(undoGraphEditorRuntime(runtime));
+  }, [commitRuntime, readLatest, readOnly]);
 
   const redo = React.useCallback(() => {
-    if (readOnly || !runtimeState.canRedo) {
+    const { runtime } = readLatest();
+    if (readOnly || !runtime.canRedo) {
       return;
     }
-    commitRuntime(redoGraphEditorRuntime(runtimeState));
-  }, [commitRuntime, readOnly, runtimeState]);
+    commitRuntime(redoGraphEditorRuntime(runtime));
+  }, [commitRuntime, readLatest, readOnly]);
 
   const actionsRef = React.useRef<Record<string, () => void | Promise<void>>>({});
   const runCommand = React.useCallback(
@@ -887,6 +907,7 @@ export function useGraphWorkbenchController<
         pasteSelection,
         duplicateSelection,
         selectAll() {
+          const { document } = readLatest();
           commitSelection({
             nodeIds: document.nodes.map((node) => node.id),
             edgeIds: [],
@@ -1014,6 +1035,7 @@ export function useGraphWorkbenchController<
     layoutSelectionNodeIds,
     nodeTemplates,
     pasteSelection,
+    readLatest,
     readOnly,
     redo,
     revealNodes,
@@ -1052,6 +1074,23 @@ export function useGraphWorkbenchController<
   }, [controller.commands]);
 
   return controller;
+}
+
+/** The selected nodes and the members of selected groups, in document order. */
+function getGraphWorkbenchLayoutSelectionNodeIds(
+  document: GraphEditorDocument<any, any, any>,
+  selection: GraphEditorSelectionState,
+) {
+  const ids = new Set(selection.nodeIds);
+  const groupIds = new Set(selection.groupIds ?? []);
+  for (const group of document.groups ?? []) {
+    if (groupIds.has(group.id)) {
+      group.nodeIds.forEach((nodeId) => ids.add(nodeId));
+    }
+  }
+  return ids.size === 0
+    ? []
+    : document.nodes.flatMap((node) => (ids.has(node.id) ? [node.id] : []));
 }
 
 function graphWorkbenchSelectionIdsEqual(

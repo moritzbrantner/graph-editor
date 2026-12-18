@@ -66,39 +66,46 @@ async function shoot(page: Page, testInfo: import("@playwright/test").TestInfo, 
   await testInfo.attach(name, { path, contentType: "image/png" });
 }
 
-test("finds an off-screen node and brings its full bounds into view, focused", async ({
-  page,
-}, testInfo) => {
-  await open(page);
-  const before = await state(page);
-  const archive = node(page, "archive-report");
-  // Far outside the initial view: not even rendered, or rendered outside the surface.
-  if ((await archive.count()) > 0) {
-    const area = (await surface(page).boundingBox())!;
-    const box = (await archive.boundingBox())!;
-    expect(box.x > area.x + area.width || box.y > area.y + area.height).toBe(true);
-  }
+// Selection and viewport change in one event (#208); a host that applies changes in a later
+// microtask must still end up with both.
+for (const host of [
+  { name: "", query: "" },
+  { name: " (host applies changes later)", query: "&applyLater=microtask" },
+]) {
+  test(`finds an off-screen node and brings its full bounds into view, focused${host.name}`, async ({
+    page,
+  }, testInfo) => {
+    await open(page, host.query);
+    const before = await state(page);
+    const archive = node(page, "archive-report");
+    // Far outside the initial view: not even rendered, or rendered outside the surface.
+    if ((await archive.count()) > 0) {
+      const area = (await surface(page).boundingBox())!;
+      const box = (await archive.boundingBox())!;
+      expect(box.x > area.x + area.width || box.y > area.y + area.height).toBe(true);
+    }
 
-  await openFinder(page, testInfo.project.name);
-  await finder(page).fill("archive");
-  await expect(page.getByRole("option")).toHaveCount(1);
-  await expect(page.getByRole("option")).toContainText("Archive · compliance");
-  await shoot(page, testInfo, "finder-open");
-  await page.keyboard.press("Enter");
+    await openFinder(page, testInfo.project.name);
+    await finder(page).fill("archive");
+    await expect(page.getByRole("option")).toHaveCount(1);
+    await expect(page.getByRole("option")).toContainText("Archive · compliance");
+    await shoot(page, testInfo, "finder-open");
+    await page.keyboard.press("Enter");
 
-  await expect.poll(async () => (await state(page)).selection).toEqual(["archive-report"]);
-  await expect(archive).toBeVisible();
-  await expectInsideSurface(page, archive);
-  await expect(archive.locator("[data-slot='workflow-node-select']")).toBeFocused();
-  await expect(archive).toHaveAttribute("data-detail-level", "full");
-  const after = await state(page);
-  expect(after.viewport.zoom).toBeGreaterThanOrEqual(0.5);
-  expect(after.viewport.zoom).toBeLessThanOrEqual(1.75);
-  expect(after.viewport).not.toEqual(before.viewport);
-  expect(after.documentEdits).toBe(0);
-  await expect(page.getByRole("button", { name: "Undo" }).first()).toBeDisabled();
-  await shoot(page, testInfo, "found-off-screen");
-});
+    await expect.poll(async () => (await state(page)).selection).toEqual(["archive-report"]);
+    await expect(archive).toBeVisible();
+    await expectInsideSurface(page, archive);
+    await expect(archive.locator("[data-slot='workflow-node-select']")).toBeFocused();
+    await expect(archive).toHaveAttribute("data-detail-level", "full");
+    const after = await state(page);
+    expect(after.viewport.zoom).toBeGreaterThanOrEqual(0.5);
+    expect(after.viewport.zoom).toBeLessThanOrEqual(1.75);
+    expect(after.viewport).not.toEqual(before.viewport);
+    expect(after.documentEdits).toBe(0);
+    await expect(page.getByRole("button", { name: "Undo" }).first()).toBeDisabled();
+    await shoot(page, testInfo, `found-off-screen${host.query ? "-apply-later" : ""}`);
+  });
+}
 
 test("repeated labels are told apart; Escape closes without changing anything", async ({
   page,

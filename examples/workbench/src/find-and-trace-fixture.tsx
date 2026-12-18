@@ -98,15 +98,31 @@ function getFixtureContent({ nodes, edges, groups }: GraphEditorDocument<StepDat
   return JSON.stringify({ nodes, edges, groups });
 }
 
+/**
+ * `?applyLater=microtask` makes the host apply every change in a later microtask, like hosts that
+ * store changes asynchronously (#208); by default it applies them at once.
+ */
+function useHostState<T>(initial: T | (() => T), applyLater: boolean) {
+  const [value, setValue] = React.useState(initial);
+  const apply = React.useCallback(
+    (next: T) => (applyLater ? queueMicrotask(() => setValue(() => next)) : setValue(() => next)),
+    [applyLater],
+  );
+  return [value, apply] as const;
+}
+
 export function FindAndTraceFixture() {
-  const readOnly = new URLSearchParams(window.location.search).get("readOnly") === "true";
-  const [document, setDocument] = React.useState(createFixtureDocument);
-  const [selection, setSelection] = React.useState<GraphEditorSelectionState>({
-    nodeIds: [],
-    edgeIds: [],
-  });
-  const [viewport, setViewport] = React.useState<GraphEditorViewport | undefined>(
+  const params = new URLSearchParams(window.location.search);
+  const readOnly = params.get("readOnly") === "true";
+  const applyLater = params.get("applyLater") === "microtask";
+  const [document, setDocument] = useHostState(createFixtureDocument, applyLater);
+  const [selection, setSelection] = useHostState<GraphEditorSelectionState>(
+    { nodeIds: [], edgeIds: [] },
+    applyLater,
+  );
+  const [viewport, setViewport] = useHostState<GraphEditorViewport | undefined>(
     document.viewport,
+    applyLater,
   );
   // Emitted documents whose nodes, edges or groups differ from the initial ones (the viewport
   // aside). Finding and tracing must leave this at 0.

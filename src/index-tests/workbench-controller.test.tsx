@@ -3,6 +3,7 @@ import {
   GraphWorkbench,
   createGraphEditorMoveNodesOperation,
   createGraphEditorRuntime,
+  createGraphEditorUpdateViewportOperation,
   undoGraphEditorRuntime,
   useGraphWorkbenchController,
   type GraphEditorDocument,
@@ -175,6 +176,155 @@ describe("controlled document and selection sync (#94 item 1)", () => {
     act(() => host.rerender!());
 
     expect(normalizeDocument).toHaveBeenCalledTimes(callsAfterMount);
+  });
+});
+
+describe("actions called back to back in one event compose (#208)", () => {
+  const selectB: GraphEditorSelectionState = {
+    nodeIds: ["b"],
+    edgeIds: [],
+    primary: { type: "node", id: "b" },
+  };
+  const viewport = { x: -120, y: 40, zoom: 1.25 };
+  const viewportOperation = createGraphEditorUpdateViewportOperation(viewport, { history: false });
+  const movedA = (document: Document): Document => ({
+    ...document,
+    nodes: document.nodes.map((node) => (node.id === "a" ? { ...node, x: 160 } : node)),
+  });
+  const nodeX = (document: Document, id: string) =>
+    document.nodes.find((node) => node.id === id)?.x;
+  /** A host that owns the document and stores every emitted one at once. */
+  function renderAcceptingHost() {
+    return renderHook(() => {
+      const [document, setDocument] = React.useState(twoNodes);
+      return useGraphWorkbenchController({ document, onDocumentChange: setDocument });
+    });
+  }
+
+  test("select, then change the viewport", () => {
+    const { result } = renderAcceptingHost();
+
+    act(() => {
+      result.current.actions.setSelection(selectB);
+      result.current.view.setZoom(1.5);
+    });
+
+    expect(result.current.selection.nodeIds).toEqual(["b"]);
+    expect(result.current.document.viewport?.zoom).toBe(1.5);
+
+    act(() => {
+      result.current.actions.setSelection({ nodeIds: ["a"], edgeIds: [] });
+      result.current.dispatch(viewportOperation);
+    });
+
+    expect(result.current.selection.nodeIds).toEqual(["a"]);
+    expect(result.current.document.viewport).toEqual(viewport);
+  });
+
+  test("select, then update the document, and the reverse", () => {
+    const { result } = renderAcceptingHost();
+
+    act(() => {
+      const { document } = result.current;
+      result.current.actions.setSelection(selectB);
+      result.current.actions.updateDocument(movedA(document));
+    });
+
+    expect(result.current.selection.nodeIds).toEqual(["b"]);
+    expect(nodeX(result.current.document, "a")).toBe(160);
+
+    act(() => {
+      const { document } = result.current;
+      result.current.actions.updateDocument({ ...movedA(document), nodes: [...twoNodes.nodes] });
+      result.current.actions.setSelection({ nodeIds: ["a"], edgeIds: [] });
+    });
+
+    expect(result.current.selection.nodeIds).toEqual(["a"]);
+    expect(nodeX(result.current.document, "a")).toBe(0);
+    // Each step stays its own undo entry, in call order.
+    act(() => result.current.actions.undo());
+    expect(nodeX(result.current.document, "a")).toBe(160);
+  });
+
+  test("a later action starts from the earlier one: add a node, then group the selection", () => {
+    const { result } = renderAcceptingHost();
+
+    act(() => {
+      result.current.actions.addTemplateNode(template, { x: 0, y: 300 });
+      result.current.actions.groupSelection();
+    });
+
+    expect(nodeIds(result.current.document)).toBe("a,b,added");
+    expect(result.current.document.groups?.[0]?.nodeIds).toEqual(["added"]);
+  });
+
+  test("a controlled document and selection host receives both changes", () => {
+    const { controller, emitted } = renderControlledDocument({
+      accept: true,
+      controlSelection: true,
+    });
+
+    act(() => {
+      controller().actions.setSelection(selectB);
+      controller().dispatch(viewportOperation);
+    });
+
+    expect(controller().selection.nodeIds).toEqual(["b"]);
+    expect(controller().document.viewport).toEqual(viewport);
+    expect(emitted.at(-1)?.viewport).toEqual(viewport);
+  });
+
+  test("a controlled runtime host that applies changes in a microtask keeps both", async () => {
+    const controller: { current: GraphWorkbenchController | null } = { current: null };
+
+    function Host() {
+      const [runtime, setRuntime] = React.useState(() =>
+        createGraphEditorRuntime({ initialDocument: twoNodes }),
+      );
+      controller.current = useGraphWorkbenchController({
+        runtime,
+        onRuntimeChange: (next) => queueMicrotask(() => setRuntime(next)),
+      });
+      return null;
+    }
+    render(<Host />);
+
+    await act(async () => {
+      controller.current!.actions.setSelection(selectB);
+      controller.current!.dispatch(viewportOperation);
+    });
+
+    expect(controller.current!.selection.nodeIds).toEqual(["b"]);
+    expect(controller.current!.document.viewport).toEqual(viewport);
+  });
+
+  test("a change the host rejects is not built upon by the next event", async () => {
+    const runtime = createGraphEditorRuntime({ initialDocument: twoNodes });
+    const onRuntimeChange = vi.fn<(next: GraphEditorRuntimeState) => void>();
+    const { result } = renderHook(() => useGraphWorkbenchController({ runtime, onRuntimeChange }));
+
+    act(() => result.current.actions.addTemplateNode(template, { x: 0, y: 300 }));
+    expect(nodeIds(onRuntimeChange.mock.lastCall![0].document)).toBe("a,b,added");
+    // The event ends: its pending changes are dropped.
+    await act(async () => {});
+
+    act(() => result.current.actions.setSelection(selectB));
+    const latest = onRuntimeChange.mock.lastCall![0];
+    expect(nodeIds(latest.document)).toBe("a,b");
+    expect(latest.selection.nodeIds).toEqual(["b"]);
+  });
+
+  test("a rejected controlled document still resets after composed actions", () => {
+    const { controller, emitted } = renderControlledDocument({ accept: false });
+
+    act(() => {
+      controller().actions.addTemplateNode(template, { x: 0, y: 300 });
+      controller().actions.setSelection(selectB);
+    });
+
+    expect(emitted).toHaveLength(1);
+    expect(nodeIds(controller().document)).toBe("a,b");
+    expect(controller().selection.nodeIds).toEqual(["b"]);
   });
 });
 
