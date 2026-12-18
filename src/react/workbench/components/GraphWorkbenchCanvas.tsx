@@ -68,6 +68,7 @@ export function GraphWorkbenchCanvas<
   getNodeDropOnEdge,
   onNodeDropOnEdge,
   getEdgeMenuItems,
+  surfaceGestures,
 }: {
   controller: GraphWorkbenchController<TNodeData, TEdgeData, TPortType>;
   hotkeys?: GraphEditorHotkeyMap;
@@ -119,7 +120,7 @@ export function GraphWorkbenchCanvas<
   ) => boolean | void;
 } & Pick<
   GraphWorkbenchProps<TNodeData, TEdgeData, TPortType>,
-  "getNodeDropOnEdge" | "onNodeDropOnEdge" | "getEdgeMenuItems"
+  "getNodeDropOnEdge" | "onNodeDropOnEdge" | "getEdgeMenuItems" | "surfaceGestures"
 >) {
   const containerRef = React.useRef<HTMLDivElement | null>(null);
   const canvasNodes = controller.document.nodes as unknown as GraphCanvasNodeData[];
@@ -311,6 +312,7 @@ export function GraphWorkbenchCanvas<
           getConfiguredDirection(event.nativeEvent, "navigate", hotkeys)
         }
         showMiniMap={showMiniMap}
+        surfaceGestures={surfaceGestures}
         showToolbar={false}
         showPortColumnHeaders={false}
         viewport={controller.document.viewport}

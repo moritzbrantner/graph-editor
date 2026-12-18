@@ -67,6 +67,7 @@ export function GraphWorkbench<
     getNodeDropOnEdge,
     onNodeDropOnEdge,
     getEdgeMenuItems,
+    surfaceGestures,
     hotkeys: controlledHotkeys,
     defaultHotkeys = {},
     onHotkeysChange,
@@ -290,6 +291,7 @@ export function GraphWorkbench<
                 getNodeDropOnEdge={getNodeDropOnEdge}
                 onNodeDropOnEdge={onNodeDropOnEdge}
                 getEdgeMenuItems={getEdgeMenuItems}
+                surfaceGestures={surfaceGestures}
               />
             </div>
           </EditorPaneMain>

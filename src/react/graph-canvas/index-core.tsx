@@ -35,6 +35,7 @@ import {
   type GraphNodePortConnectionTarget,
 } from "../nodes";
 import type { GraphCanvasVirtualization } from "./render-plan";
+import type { GraphCanvasSurfaceGestures } from "./surface-gestures";
 import type { GraphCanvasWorkCounters } from "./work-counters";
 
 type GraphCanvasPort<TypeScriptType = unknown> = WorkflowCanvasNodePort<TypeScriptType>;
@@ -353,8 +354,16 @@ type GraphCanvasProps = Omit<React.ComponentProps<"div">, "onChange"> & {
    */
   minimizedNodeLayout?: "stacked" | "inline";
   enableMarqueeSelection?: boolean;
+  /** Turns off panning: empty-canvas drag pans and wheel pans alike. */
   enablePan?: boolean;
   enableWheelZoom?: boolean;
+  /**
+   * Which modifier-and-wheel or modifier-and-drag input starts which empty-canvas gesture (#191):
+   * plain serializable data, for example derived from shared input bindings with
+   * `getGraphCanvasSurfaceGesturesFromBindings`. Omitted fields keep
+   * `graphCanvasDefaultSurfaceGestures`. Touch and keyboard input are unaffected.
+   */
+  surfaceGestures?: GraphCanvasSurfaceGestures;
   toolbarLabel?: React.ReactNode;
   measurePorts?: "auto" | "dom" | "deterministic";
   /**

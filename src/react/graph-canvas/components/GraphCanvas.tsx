@@ -104,6 +104,15 @@ import {
   shouldGraphCanvasCullNodes,
 } from "../render-plan";
 import {
+  getGraphCanvasModifierState,
+  getGraphCanvasWheelDelta,
+  getGraphCanvasWheelPan,
+  getGraphCanvasWheelZoomFactor,
+  graphCanvasDefaultSurfaceGestures,
+  resolveGraphCanvasSurfaceDragAction,
+  resolveGraphCanvasWheelAction,
+} from "../surface-gestures";
+import {
   getGraphCanvasCubicsPath,
   getGraphCanvasEdgeCubics,
   getGraphCanvasRoutedEdgeCurveBounds,
@@ -247,6 +256,7 @@ export function GraphCanvas({
   enableMarqueeSelection = true,
   enablePan = true,
   enableWheelZoom = true,
+  surfaceGestures,
   toolbarLabel = "Workflow",
   measurePorts = "auto",
   virtualization,
@@ -1681,8 +1691,23 @@ export function GraphCanvas({
       return;
     }
 
-    // The tie tool (or Alt) turns the press into a tie stroke instead of a pan or marquee.
-    if (canEditWireTies && (wireTieMode || event.altKey)) {
+    // The surface gesture bindings (#191) choose the gesture for the held modifiers. A touch press
+    // is no mouse-button input: it keeps the built-in mapping, so one finger pans (#179).
+    const dragAction = resolveGraphCanvasSurfaceDragAction(
+      getGraphCanvasPointerType(event) === "touch"
+        ? graphCanvasDefaultSurfaceGestures
+        : surfaceGestures,
+      getGraphCanvasModifierState(event),
+      {
+        pan: enablePan,
+        marquee: enableMarqueeSelection,
+        zoom: false,
+        wireTie: canEditWireTies,
+      },
+    );
+
+    // The tie tool turns every press into a tie stroke instead of a pan or marquee.
+    if ((canEditWireTies && wireTieMode) || dragAction === "wire-tie") {
       // No text selection while drawing, and the canvas takes focus so Escape reaches it.
       event.preventDefault();
       surfaceRef.current?.focus({ preventScroll: true });
@@ -1693,10 +1718,7 @@ export function GraphCanvas({
       return;
     }
 
-    const useMarquee =
-      enableMarqueeSelection && (!enablePan || event.shiftKey || event.ctrlKey || event.metaKey);
-
-    if (useMarquee) {
+    if (dragAction === "marquee") {
       const canvasPoint = getGraphCanvasPointerPoint(
         event,
         viewportRef.current,
@@ -1712,7 +1734,7 @@ export function GraphCanvas({
       return;
     }
 
-    if (enablePan) {
+    if (dragAction === "pan") {
       interaction.beginPan(getWorkflowPointer(event));
       captureGraphCanvasGesturePointer(gestureCaptureRef, event, event.currentTarget);
     } else {
@@ -1789,18 +1811,59 @@ export function GraphCanvas({
     }
   };
 
-  const handleWheel = (event: React.WheelEvent<HTMLDivElement>) => {
-    if (!enableWheelZoom || (event.ctrlKey === false && event.metaKey === false)) {
+  /**
+   * Wheel pan and zoom, as the surface gesture bindings choose (#191). An unmapped wheel stays the
+   * browser's (native scrolling of the surface), and so does a wheel over a popover inside the
+   * canvas, which scrolls its own list.
+   */
+  const handleWheel = (event: WheelEvent) => {
+    const surface = event.currentTarget;
+    if (
+      !(surface instanceof HTMLElement) ||
+      (event.target instanceof Element && event.target.closest("[popover]"))
+    ) {
+      return;
+    }
+    const action = resolveGraphCanvasWheelAction(
+      surfaceGestures,
+      getGraphCanvasModifierState(event),
+      { pan: enablePan, marquee: false, zoom: enableWheelZoom, wireTie: false },
+    );
+    if (action === "none") {
       return;
     }
 
     event.preventDefault();
-    const surfaceRect = event.currentTarget.getBoundingClientRect();
-    interaction.zoomAt(
-      { x: event.clientX - surfaceRect.left, y: event.clientY - surfaceRect.top },
-      event.deltaY > 0 ? 0.9 : 1.1,
-    );
+    const delta = getGraphCanvasWheelDelta(event, {
+      width: surface.clientWidth,
+      height: surface.clientHeight,
+    });
+    if (action === "zoom") {
+      const surfaceRect = surface.getBoundingClientRect();
+      interaction.zoomAt(
+        { x: event.clientX - surfaceRect.left, y: event.clientY - surfaceRect.top },
+        getGraphCanvasWheelZoomFactor(
+          surfaceGestures?.wheelZoom ?? graphCanvasDefaultSurfaceGestures.wheelZoom,
+          delta,
+        ),
+      );
+      return;
+    }
+    interaction.panBy(getGraphCanvasWheelPan(action, delta));
   };
+  // A native, non-passive listener: React's wheel listener is passive and cannot keep the browser
+  // from scrolling or zooming the page. The ref hands it the latest props without resubscribing.
+  const handleWheelRef = React.useRef(handleWheel);
+  handleWheelRef.current = handleWheel;
+  React.useEffect(() => {
+    const surface = surfaceRef.current;
+    if (!surface) {
+      return;
+    }
+    const listener = (event: WheelEvent) => handleWheelRef.current(event);
+    surface.addEventListener("wheel", listener, { passive: false });
+    return () => surface.removeEventListener("wheel", listener);
+  }, []);
 
   const completeConnection = React.useCallback(
     (targetNodeId: string, targetPortId: string) => {
@@ -2481,7 +2544,6 @@ export function GraphCanvas({
         // the browser takes over, or a lost capture, ends it without a release.
         onPointerCancel={handleSurfaceGestureAbort}
         onLostPointerCapture={handleLostPointerCapture}
-        onWheel={handleWheel}
         onScroll={
           cullingEligible
             ? (event) => {

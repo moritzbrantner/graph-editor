@@ -58,6 +58,7 @@ import {
   usePlaygroundShellBindings,
   useStudioColorScheme,
 } from "./shell-preferences-panel";
+import { SurfaceGesturesFixture } from "./surface-gestures-fixture";
 import {
   cloneWorkbenchExampleDocument,
   defaultWorkbenchExample,
@@ -266,6 +267,10 @@ function App() {
 
   if (fixture === "connection-drop") {
     return <ConnectionDropFixture />;
+  }
+
+  if (fixture === "surface-gestures") {
+    return <SurfaceGesturesFixture />;
   }
 
   if (fixture === "edge-insert") {

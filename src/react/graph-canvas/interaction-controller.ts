@@ -354,6 +354,17 @@ export function createGraphCanvasInteractionController(
       });
     },
 
+    /** Pans by `delta` (screen pixels); a zero delta commits nothing. */
+    panBy(delta: GraphCanvasPoint) {
+      const viewport = controller.getViewport();
+      const x = Math.round(viewport.x + delta.x);
+      const y = Math.round(viewport.y + delta.y);
+      if (x === viewport.x && y === viewport.y) {
+        return viewport;
+      }
+      return controller.commitViewport({ ...viewport, x, y });
+    },
+
     // Surface gestures -------------------------------------------------------------------------
 
     /**
