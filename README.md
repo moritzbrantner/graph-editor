@@ -481,6 +481,15 @@ multi-selection moves the whole selection; a click without movement selects only
 Empty-canvas drag pans the viewport, an empty-canvas click clears the selection, and modifier wheel
 zooms around the pointer.
 
+`GraphCanvas`'s toolbar (`showToolbar`, default `true`) is always one row, so the canvas below it
+never moves when the width or the selection changes (#224). The title and the zoom controls always
+show; the selection badge takes the free width and truncates. When the row runs out of width, the
+detail level text hides from view (its status region still announces it) and then the other
+actions (**Find node**, **Trace upstream**/**downstream**, **Add note**, **Delete selected**)
+collapse, last first, into a **More actions** menu (`data-slot="workflow-builder-toolbar-menu"`)
+that works with the keyboard and touch. What fits never depends on the selection. A row that is too
+wide even with every action collapsed scrolls horizontally.
+
 #### Surface gesture bindings
 
 `surfaceGestures` chooses which modifier-and-wheel or modifier-and-drag input starts which
