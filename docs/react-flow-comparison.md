@@ -34,7 +34,8 @@ Both libraries behave the same for:
 - dragging one node of a multi-selection, which moves the whole selection and keeps it (#176);
 - node drag by header, by mouse and by touch;
 - group drag, which moves the members and selects the group;
-- empty-canvas mouse pan;
+- empty-canvas pan, by mouse and by one-finger touch (#179);
+- a node drag that leaves the canvas and comes back keeps tracking the pointer until release (#178);
 - ctrl+wheel zoom anchored at the pointer (step sizes differ: GraphCanvas 1.1×, React Flow 1.15× for one wheel notch);
 - connect by drag, by mouse and by touch;
 - rewiring a selected edge's target end;
@@ -44,11 +45,11 @@ Both libraries behave the same for:
 
 Neither canvas primitive owns undo/redo: Ctrl/Cmd+Z after a drag changes nothing in either. In graph-editor, history belongs to `GraphWorkbench` and the runtime; in React Flow, to the application.
 
-Shared findings that are not divergences:
+Findings that are not divergences:
 
 - Escape does not cancel an in-progress node drag in either library. GraphCanvas's Escape cancels connection and surface gestures only.
 - A cancelled touch (`touchcancel`) during a node drag commits the last position in both.
-- A cancelled touch during a connection drag leaves the connection preview in both. For GraphCanvas this is a defect (#178), whatever the reference does.
+- A cancelled touch during a connection drag leaves no edge in either. GraphCanvas also drops its connection preview (#178); React Flow leaves its connection line on screen.
 
 ## Divergences
 
@@ -66,8 +67,6 @@ Shared findings that are not divergences:
 | `tab-focus`                 | intentional product choice | Tab focuses the canvas, then arrow keys navigate                   | Tab walks edges and nodes                                            | –     |
 | `arrow-key`                 | intentional product choice | arrows move the selection to the neighbouring node                 | arrows move the selected node 5 units                                | –     |
 | `shift-arrow-key`           | intentional product choice | Shift+arrow nudges 10 units                                        | Shift+arrow moves 20 units                                           | –     |
-| `leave-during-drag`         | graph-editor defect        | the drag ends where the pointer leaves the surface                 | the drag tracks the pointer until release                            | #178  |
-| `touch-pan`                 | graph-editor defect        | a one-finger drag on the empty canvas does not pan                 | pans                                                                 | #179  |
 
 ## Timings
 

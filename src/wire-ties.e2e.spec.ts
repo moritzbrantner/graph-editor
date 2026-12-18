@@ -181,9 +181,8 @@ test("ties three crossing edges, moves and inspects the tie, and keeps it throug
     .locator("[data-slot='workflow-builder-node'][data-node-id='analytics']")
     .locator("[data-slot='workflow-node-header']");
   const headerBox = (await analyticsHeader.boundingBox())!;
-  // Select first: the workbench context pad appears on selection, and a pad that pops up under
-  // a drag in progress swallows its pointer events (a pre-existing workbench behavior).
-  await page.mouse.click(headerBox.x + 60, headerBox.y + 10);
+  // One gesture on the unselected node: the canvas keeps the pointer even though the context pad
+  // appears under it on selection (#185).
   await mouseDrag(
     page,
     { x: headerBox.x + 60, y: headerBox.y + 10 },

@@ -2,6 +2,12 @@
 
 import * as React from "react";
 
+import {
+  graphConnectionDragEnterEvent,
+  graphConnectionDragHoverAttribute,
+  graphConnectionDragLeaveEvent,
+} from "../../connection-drag-hover";
+
 /** Keep the picker inside its node for canvas hit testing, but above the zoomed canvas for legibility. */
 export function GraphPortBundle({
   label,
@@ -16,6 +22,7 @@ export function GraphPortBundle({
   top: number;
   children: React.ReactNode;
 }) {
+  const root = React.useRef<HTMLDivElement>(null);
   const panel = React.useRef<HTMLDivElement>(null);
   const trigger = React.useRef<HTMLButtonElement>(null);
   const id = React.useId();
@@ -39,6 +46,23 @@ export function GraphPortBundle({
     document.addEventListener("keydown", dismissPicker, true);
     return () => document.removeEventListener("keydown", dismissPicker, true);
   }, [open]);
+  // A connection drag holds the pointer, so its hover arrives from the canvas instead of
+  // `pointerenter`/`pointerleave`: passing over the bundle opens the list of drop targets.
+  React.useEffect(() => {
+    const element = root.current!;
+    const enter = () => show();
+    const leave = () => scheduleDismiss(element);
+    element.addEventListener(graphConnectionDragEnterEvent, enter);
+    element.addEventListener(graphConnectionDragLeaveEvent, leave);
+    return () => {
+      element.removeEventListener(graphConnectionDragEnterEvent, enter);
+      element.removeEventListener(graphConnectionDragLeaveEvent, leave);
+    };
+  });
+  function scheduleDismiss(element: HTMLElement) {
+    if (!element.contains(document.activeElement))
+      dismiss.current = window.setTimeout(() => panel.current?.hidePopover(), 250);
+  }
   function show() {
     cancelDismiss();
     const list = panel.current!;
@@ -56,11 +80,12 @@ export function GraphPortBundle({
   }
   return (
     <div
+      ref={root}
       data-graph-node-drag="none"
+      {...{ [graphConnectionDragHoverAttribute]: "" }}
       onPointerEnter={cancelDismiss}
       onPointerLeave={(event) => {
-        if (event.pointerType === "mouse" && !event.currentTarget.contains(document.activeElement))
-          dismiss.current = window.setTimeout(() => panel.current?.hidePopover(), 250);
+        if (event.pointerType === "mouse") scheduleDismiss(event.currentTarget);
       }}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) panel.current?.hidePopover();

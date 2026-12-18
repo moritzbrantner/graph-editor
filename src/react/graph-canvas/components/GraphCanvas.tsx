@@ -21,6 +21,10 @@ import {
   type GraphEditorWireTieChange,
 } from "../../../core";
 import {
+  getGraphConnectionDragHoverTarget,
+  moveGraphConnectionDragHover,
+} from "../../connection-drag-hover";
+import {
   getGraphNodeSize,
   isGraphNodeContentTarget,
   isGraphNodeDragTarget,
@@ -73,6 +77,7 @@ import {
   getGraphCanvasInteractionPinnedEdgeIds,
   getGraphCanvasInteractionPinnedNodeIds,
   graphCanvasConnectionDragStructuresEqual,
+  isBeyondClickTolerance,
 } from "../interaction-controller";
 import {
   boundsIntersect,
@@ -250,6 +255,14 @@ export function GraphCanvas({
   const viewportRef = React.useRef<HTMLDivElement>(null);
   const surfaceRef = React.useRef<HTMLDivElement>(null);
   const suppressNextPortClickRef = React.useRef(false);
+  /**
+   * The element that holds the active gesture's pointer capture. `handOffFrom` (screen pixels) is
+   * set while a pressed element holds it: once the pointer leaves the click tolerance around that
+   * point, the surface takes the capture.
+   */
+  const gestureCaptureRef = React.useRef<GraphCanvasGestureCapture | null>(null);
+  /** The element a connection drag hovers, by hit test (see `connection-drag-hover.ts`). */
+  const connectionDragHoverRef = React.useRef<Element | null>(null);
   // The last refused connection attempt, shown in the status region until the next attempt. The
   // id rekeys the message so a repeated identical rejection is announced again.
   const [connectionRejection, setConnectionRejection] = React.useState<{
@@ -361,6 +374,9 @@ export function GraphCanvas({
     (current) => current.getState().wireTie.drag,
   );
   const canEditWireTies = !readOnly && Boolean(onWireTiesChange);
+  /** Whether a one-finger drag on the empty canvas starts a canvas gesture (#179). */
+  const surfaceOwnsTouch =
+    !readOnly && (enablePan || enableMarqueeSelection || (canEditWireTies && wireTieMode));
   const pendingConnection = useGraphCanvasInteractionSelector(
     interaction,
     "connection",
@@ -373,6 +389,16 @@ export function GraphCanvas({
     (current) => getGraphCanvasConnectionDragStructure(current.getState().connection.drag),
     graphCanvasConnectionDragStructuresEqual,
   );
+  // However a connection drag ends, what it hovered is left.
+  const connectionDragActive = connectionDrag !== null;
+  React.useEffect(() => {
+    if (!connectionDragActive) {
+      connectionDragHoverRef.current = moveGraphConnectionDragHover(
+        connectionDragHoverRef.current,
+        null,
+      );
+    }
+  }, [connectionDragActive]);
   const currentSelectedNodeIds = currentSelection.nodeIds;
   const currentSelectedEdgeIds = currentSelection.edgeIds;
   const currentSelectedGroupIds = currentSelection.groupIds ?? [];
@@ -1194,12 +1220,17 @@ export function GraphCanvas({
     };
   };
 
+  /** One owner per press and per pointer: see `acceptsInput` on the interaction controller. */
+  const acceptsInput = (event: GraphCanvasInputEvent) =>
+    interaction.acceptsInput(event.type, isGraphCanvasPointerEvent(event) ? event : undefined);
+
   const handlePointerMove = (
     event: React.PointerEvent<HTMLDivElement> | React.MouseEvent<HTMLDivElement>,
   ) => {
-    if (readOnly || !interaction.acceptsInput(event.type)) {
+    if (readOnly || !acceptsInput(event)) {
       return;
     }
+    handOffGraphCanvasGestureCapture(gestureCaptureRef, event, surfaceRef.current);
     // Event-time reads: surface gestures and connection drags are not rendered by this component,
     // so their latest state comes from the controller rather than from the last render.
     const { surfaceGesture, connection, nodeDrag: dragState, wireTie } = interaction.getState();
@@ -1232,6 +1263,11 @@ export function GraphCanvas({
     }
 
     if (connection.drag) {
+      // The capture hides the pointer from what it passes over: hover reaches targets by hit test.
+      connectionDragHoverRef.current = moveGraphConnectionDragHover(
+        connectionDragHoverRef.current,
+        getGraphConnectionDragHoverTarget(event.clientX, event.clientY),
+      );
       const pointerPoint = getGraphCanvasPointerPoint(event, viewportRef.current, eventZoom);
       interaction.updateConnectionDrag(
         pointerPoint,
@@ -1300,7 +1336,9 @@ export function GraphCanvas({
       node: GraphCanvasNodeData,
     ) => {
       // One owner per press: the compatibility mouse event of a pointer press is refused (#176).
-      if (!interaction.acceptsInput(event.type)) {
+      if (
+        !interaction.acceptsInput(event.type, isGraphCanvasPointerEvent(event) ? event : undefined)
+      ) {
         return;
       }
       interaction.setKeyboardTarget(null);
@@ -1360,6 +1398,13 @@ export function GraphCanvas({
           ? { clickSelection: replaceGraphEditorSelection(selectionDocument, item) }
           : {}),
       });
+      // The pressed element keeps the drag even when a host renders over it on selection (#185).
+      captureGraphCanvasGesturePointer(
+        gestureCaptureRef,
+        event,
+        event.target instanceof Element ? event.target : event.currentTarget,
+        true,
+      );
     },
     // `getSelectionModeFromEvent` only reads `selectionMode`.
     [
@@ -1420,7 +1465,7 @@ export function GraphCanvas({
     event: React.PointerEvent<HTMLDivElement> | React.MouseEvent<HTMLDivElement>,
   ) => {
     if (
-      !interaction.acceptsInput(event.type) ||
+      !acceptsInput(event) ||
       (event.button !== 0 && event.button !== undefined) ||
       isGraphCanvasInteractiveTarget(event.target) ||
       isGraphCanvasSurfaceChromePress(event)
@@ -1442,6 +1487,7 @@ export function GraphCanvas({
       interaction.beginWireTieStroke(
         getGraphCanvasPointerPoint(event, viewportRef.current, interaction.getViewport().zoom),
       );
+      captureGraphCanvasGesturePointer(gestureCaptureRef, event, event.currentTarget);
       return;
     }
 
@@ -1460,11 +1506,13 @@ export function GraphCanvas({
         selectionBefore: interaction.getSelection(),
         mode: getSelectionModeFromEvent(event),
       });
+      captureGraphCanvasGesturePointer(gestureCaptureRef, event, event.currentTarget);
       return;
     }
 
     if (enablePan) {
       interaction.beginPan(getWorkflowPointer(event));
+      captureGraphCanvasGesturePointer(gestureCaptureRef, event, event.currentTarget);
     } else {
       interaction.beginSurfacePress(getWorkflowPointer(event));
     }
@@ -1484,29 +1532,58 @@ export function GraphCanvas({
     }
   };
 
-  /** A release on the surface ends every gesture; it is the only end that commits or clicks. */
+  /**
+   * A release ends every gesture; it is the only end that commits or clicks. With the pointer
+   * captured, it arrives here wherever the pointer is released.
+   */
   const handleSurfaceRelease = (
     event: React.PointerEvent<HTMLDivElement> | React.MouseEvent<HTMLDivElement>,
   ) => {
-    if (!interaction.acceptsInput(event.type)) {
+    if (!acceptsInput(event)) {
       return;
     }
+    // The browser releases the capture itself after this event.
+    gestureCaptureRef.current = null;
     completeConnectionDragFromPointer(event);
     finishNodeDrag(true);
     finishWireTieDrag();
     finishSurfaceGesture(event);
   };
 
-  /** Leaving the surface or a cancelled pointer ends every gesture without a release. */
-  const handleSurfaceGestureAbort = (
-    event: React.PointerEvent<HTMLDivElement> | React.MouseEvent<HTMLDivElement>,
-  ) => {
-    if (!interaction.acceptsInput(event.type)) {
-      return;
+  /**
+   * Ends every gesture without a release (#178): a cancelled pointer, a lost capture, or a mouse
+   * leaving the surface where pointer events never arrive. A node or tie drag keeps its last
+   * position, a marquee selects nothing, a tie stroke is discarded, and a connection or rewire
+   * drag is dropped, its preview included, without connecting or detaching anything.
+   */
+  const abortGestures = () => {
+    releaseGraphCanvasGestureCapture(gestureCaptureRef);
+    const connectionDrag = interaction.cancelConnectionDrag();
+    if (connectionDrag?.type === "new" && connectionDrag.started) {
+      onConnectionCancel?.();
     }
     finishNodeDrag();
     finishWireTieDrag();
     finishSurfaceGesture();
+  };
+
+  const handleSurfaceGestureAbort = (
+    event: React.PointerEvent<HTMLDivElement> | React.MouseEvent<HTMLDivElement>,
+  ) => {
+    if (acceptsInput(event)) {
+      abortGestures();
+    }
+  };
+
+  /**
+   * A capture lost while its gesture is active ends the gesture. Losses after a release or cancel,
+   * and the pressed element's loss when the surface takes over, are not this gesture's end.
+   */
+  const handleLostPointerCapture = (event: React.PointerEvent<HTMLDivElement>) => {
+    const capture = gestureCaptureRef.current;
+    if (capture && capture.element === event.target && capture.pointerId === event.pointerId) {
+      abortGestures();
+    }
   };
 
   const handleWheel = (event: React.WheelEvent<HTMLDivElement>) => {
@@ -1728,6 +1805,10 @@ export function GraphCanvas({
         onConnectionCancel?.();
       }
       interaction.cancelGestures();
+      // A node drag survives Escape and keeps its capture; any other gesture is gone.
+      if (!interaction.getState().nodeDrag) {
+        releaseGraphCanvasGestureCapture(gestureCaptureRef);
+      }
       if (wireTieMode) {
         onWireTieModeChange?.(false);
       }
@@ -1821,12 +1902,15 @@ export function GraphCanvas({
       if (readOnly || (event.button !== 0 && event.button !== undefined)) {
         return;
       }
-      // Touch and pen implicitly capture the pointer on the output. Release it so the input
-      // under the pointer receives the drop just like it does for a mouse.
-      const target = event.target;
-      if (target instanceof Element && target.hasPointerCapture?.(event.pointerId)) {
-        target.releasePointerCapture(event.pointerId);
-      }
+      // The output keeps the capture until the drag leaves the click tolerance, so a tap still
+      // clicks it (click-to-connect); then the surface takes over. A drop resolves the input under
+      // the release point (`completeConnectionDragFromPointer`), wherever the capture is.
+      captureGraphCanvasGesturePointer(
+        gestureCaptureRef,
+        event,
+        event.target instanceof Element ? event.target : event.currentTarget,
+        true,
+      );
       const pointerPoint = getGraphCanvasPointerPoint(
         event,
         viewportRef.current,
@@ -1926,16 +2010,21 @@ export function GraphCanvas({
         className={cn(
           "relative overflow-auto rounded-md border bg-editor-canvas",
           showGrid && graphCanvasGridClassName,
-          // The tie tool takes touch drags on the surface instead of native scrolling.
-          canEditWireTies && wireTieMode && "cursor-crosshair touch-none select-none",
+          // Touch action (#179): where a one-finger drag on the empty canvas is a canvas gesture
+          // (pan, marquee or tie stroke), the browser must not take it for native scrolling. A
+          // read-only canvas, or one with neither pan nor marquee, leaves touch to the browser,
+          // like the node drag surfaces do (#171).
+          surfaceOwnsTouch && "touch-none",
+          canEditWireTies && wireTieMode && "cursor-crosshair select-none",
         )}
         style={{ height: typeof surfaceHeight === "number" ? `${surfaceHeight}px` : surfaceHeight }}
         onPointerDown={handleSurfacePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handleSurfaceRelease}
-        onPointerLeave={handleSurfaceGestureAbort}
-        // A touch the browser takes over (scroll, pinch) ends the gesture without a release.
+        // Gestures capture their pointer, so leaving the surface never ends one (#178). A pointer
+        // the browser takes over, or a lost capture, ends it without a release.
         onPointerCancel={handleSurfaceGestureAbort}
+        onLostPointerCapture={handleLostPointerCapture}
         onWheel={handleWheel}
         onScroll={
           cullingEligible
@@ -2036,6 +2125,9 @@ export function GraphCanvas({
                 }}
                 onPointerDown={(event) => {
                   event.stopPropagation();
+                  if (!acceptsInput(event)) {
+                    return;
+                  }
                   selectItem(
                     { type: "group", id: group.groupId },
                     getSelectionModeFromEvent(event),
@@ -2066,6 +2158,12 @@ export function GraphCanvas({
                     originalY: firstNode.y,
                     originalPositions,
                   });
+                  captureGraphCanvasGesturePointer(
+                    gestureCaptureRef,
+                    event,
+                    event.currentTarget,
+                    true,
+                  );
                 }}
                 onKeyDown={(event) => {
                   if (event.key === "Enter" || event.key === " ") {
@@ -2181,6 +2279,11 @@ export function GraphCanvas({
                             startPoint: pointerPoint,
                             pointerPoint,
                           });
+                          captureGraphCanvasGesturePointer(
+                            gestureCaptureRef,
+                            event,
+                            surfaceRef.current,
+                          );
                         }}
                       />
                       <GraphCanvasEdgeHandle
@@ -2201,6 +2304,11 @@ export function GraphCanvas({
                             startPoint: pointerPoint,
                             pointerPoint,
                           });
+                          captureGraphCanvasGesturePointer(
+                            gestureCaptureRef,
+                            event,
+                            surfaceRef.current,
+                          );
                         }}
                       />
                     </>
@@ -2285,6 +2393,7 @@ export function GraphCanvas({
                     x: tie.x,
                     y: tie.y,
                   });
+                  captureGraphCanvasGesturePointer(gestureCaptureRef, event, surfaceRef.current);
                 }}
                 onMove={(dx, dy) =>
                   commitWireTieChange({ type: "move", tieId: tie.id, x: tie.x + dx, y: tie.y + dy })
@@ -2399,6 +2508,89 @@ function isGraphCanvasSurfaceChromePress(
     event.clientX - rect.left - surface.clientLeft >= surface.clientWidth ||
     event.clientY - rect.top - surface.clientTop >= surface.clientHeight
   );
+}
+
+type GraphCanvasGestureCapture = {
+  element: Element;
+  pointerId: number;
+  handOffFrom?: GraphCanvasPoint;
+};
+
+type GraphCanvasInputEvent = React.PointerEvent<Element> | React.MouseEvent<Element>;
+
+const isGraphCanvasPointerEvent = (
+  event: GraphCanvasInputEvent,
+): event is React.PointerEvent<Element> =>
+  "pointerId" in event && typeof event.pointerId === "number";
+
+/**
+ * Pointer capture keeps a gesture's moves, release and cancel on the canvas until the gesture
+ * ends (#178, #185). They keep arriving when the pointer leaves the surface, and when something
+ * renders under it, such as a host's context pad over a newly selected node. Gestures that start
+ * on the empty surface or on a handle capture on the surface. A press on a node, group or port
+ * captures on the pressed element and sets `handOff`: a tap then still clicks that element (the
+ * title button, click-to-connect on a port), and once the pointer leaves the click tolerance the
+ * surface takes over (see `handOffGraphCanvasGestureCapture`). Mouse events without pointer events
+ * have nothing to capture. Returns whether the capture was taken.
+ */
+function captureGraphCanvasGesturePointer(
+  captureRef: React.RefObject<GraphCanvasGestureCapture | null>,
+  event: GraphCanvasInputEvent,
+  element: Element | null,
+  handOff = false,
+) {
+  if (
+    !element ||
+    !isGraphCanvasPointerEvent(event) ||
+    typeof element.setPointerCapture !== "function"
+  ) {
+    return false;
+  }
+  try {
+    element.setPointerCapture(event.pointerId);
+  } catch {
+    // Not an active pointer, such as a synthetic event: the gesture runs without capture.
+    return false;
+  }
+  captureRef.current = {
+    element,
+    pointerId: event.pointerId,
+    handOffFrom: handOff ? getWorkflowPointer(event) : undefined,
+  };
+  return true;
+}
+
+/**
+ * Moves a pressed element's capture to the surface once the pointer leaves the click tolerance.
+ * The surface outlives anything the gesture rerenders, and a drag released there never clicks the
+ * element it started on (a connection drag never starts click-to-connect on its source port).
+ */
+function handOffGraphCanvasGestureCapture(
+  captureRef: React.RefObject<GraphCanvasGestureCapture | null>,
+  event: GraphCanvasInputEvent,
+  surface: Element | null,
+) {
+  const capture = captureRef.current;
+  if (
+    !capture?.handOffFrom ||
+    !isGraphCanvasPointerEvent(event) ||
+    capture.pointerId !== event.pointerId ||
+    !isBeyondClickTolerance(capture.handOffFrom, getWorkflowPointer(event))
+  ) {
+    return;
+  }
+  captureGraphCanvasGesturePointer(captureRef, event, surface);
+}
+
+/** Forgets the gesture's capture and, unless the pointer is already up, releases it. */
+function releaseGraphCanvasGestureCapture(
+  captureRef: React.RefObject<GraphCanvasGestureCapture | null>,
+) {
+  const capture = captureRef.current;
+  captureRef.current = null;
+  if (capture?.element.hasPointerCapture?.(capture.pointerId)) {
+    capture.element.releasePointerCapture(capture.pointerId);
+  }
 }
 
 /** Shared empty connection-target map, so idle renders pass every node the same `undefined`. */

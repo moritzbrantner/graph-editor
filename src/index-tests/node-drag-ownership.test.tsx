@@ -164,18 +164,14 @@ describe("GraphCanvas node drag ownership", () => {
       "[data-slot='workflow-builder-surface']",
     )!;
     const press = async (target: Element, pointerType = "mouse") => {
+      // A browser marks the first touch (and every mouse) primary; jsdom defaults to false.
+      const pointer = { pointerId: 1, pointerType, isPrimary: true };
       await act(async () => {
-        fireEvent.pointerDown(target, {
-          clientX: 10,
-          clientY: 10,
-          button: 0,
-          pointerId: 1,
-          pointerType,
-        });
-        fireEvent.pointerMove(surface, { clientX: 130, clientY: 70, pointerId: 1, pointerType });
+        fireEvent.pointerDown(target, { clientX: 10, clientY: 10, button: 0, ...pointer });
+        fireEvent.pointerMove(surface, { clientX: 130, clientY: 70, ...pointer });
         // Dragged positions are reported once per frame.
         await new Promise((resolve) => setTimeout(resolve, 40));
-        fireEvent.pointerUp(surface, { clientX: 130, clientY: 70, pointerId: 1, pointerType });
+        fireEvent.pointerUp(surface, { clientX: 130, clientY: 70, ...pointer });
       });
     };
     return { ...result, state, surface, press };
