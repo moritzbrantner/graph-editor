@@ -5,11 +5,20 @@ import { Maximize2Icon, MinusIcon, PlusIcon, Trash2Icon, WorkflowIcon } from "lu
 import { Badge, Button, Separator, cn } from "@moritzbrantner/ui";
 
 import { type GraphCanvasToolbarProps } from "../index-core";
+import { type GraphCanvasDetailLevel } from "../semantic-zoom";
+
+/** How the toolbar names each semantic zoom level (#160). */
+const graphCanvasDetailLevelLabels: Record<GraphCanvasDetailLevel, string> = {
+  overview: "Overview",
+  labels: "Labels and ports",
+  full: "Full detail",
+};
 
 export function GraphCanvasToolbar({
   zoom,
   minZoom = 0.5,
   maxZoom = 1.75,
+  detailLevel,
   readOnly,
   selectedLabel,
   toolbarLabel = "Workflow",
@@ -46,6 +55,18 @@ export function GraphCanvasToolbar({
         <span className="min-w-12 text-center text-xs text-muted-foreground">
           {Math.round(zoom * 100)}%
         </span>
+        {detailLevel ? (
+          // Announced politely: the level changes only when the zoom crosses a threshold.
+          <span
+            data-slot="workflow-builder-detail-level"
+            data-detail-level={detailLevel}
+            role="status"
+            aria-live="polite"
+            className="text-xs whitespace-nowrap text-muted-foreground"
+          >
+            {graphCanvasDetailLevelLabels[detailLevel]}
+          </span>
+        ) : null}
         <Button
           type="button"
           variant="outline"

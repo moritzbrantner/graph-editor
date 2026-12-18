@@ -27,10 +27,29 @@ async function emptyPoint(page: Page): Promise<Point> {
   return point;
 }
 
-/** The surface-relative point GraphCanvas zooms around. */
+/**
+ * The point GraphCanvas zooms around, in the coordinates of the viewport translation: inside the
+ * surface border and in its scrolled content (a native wheel may have scrolled the surface).
+ */
 async function surfacePoint(page: Page, client: Point): Promise<Point> {
   const box = (await surface(page).boundingBox())!;
-  return { x: client.x - box.x, y: client.y - box.y };
+  const offset = await surface(page).evaluate((element) => ({
+    x: element.scrollLeft - element.clientLeft,
+    y: element.scrollTop - element.clientTop,
+  }));
+  return { x: client.x - box.x + offset.x, y: client.y - box.y + offset.y };
+}
+
+/** The graph point drawn under a client point, read from the rendered viewport. */
+async function graphPointAt(page: Page, client: Point): Promise<Point> {
+  return page.evaluate(({ x, y }) => {
+    const viewport = document.querySelector<HTMLElement>(
+      "[data-slot='workflow-builder-viewport']",
+    )!;
+    const rect = viewport.getBoundingClientRect();
+    const zoom = Number(viewport.style.getPropertyValue("--graph-canvas-zoom"));
+    return { x: (x - rect.left) / zoom, y: (y - rect.top) / zoom };
+  }, client);
 }
 
 async function withKey(page: Page, key: string, action: () => Promise<void>) {
@@ -98,12 +117,17 @@ for (const mapping of mappings) {
       await withKey(page, "Shift", () => wheelAt(page, at, 0, 100));
       await expect.poll(() => readViewport(page)).toEqual(mapping.shiftWheel(afterPlain));
       const beforeZoom = await readViewport(page);
+      const graphBefore = await graphPointAt(page, at);
 
       await withKey(page, "Control", () => wheelAt(page, at, 0, -100));
       await expect.poll(async () => (await readViewport(page)).zoom).toBeGreaterThan(1);
       const afterZoom = await readViewport(page);
       mapping.zoomIn(afterZoom.zoom);
       expectAnchored(beforeZoom, afterZoom, await surfacePoint(page, at));
+      // On screen: the same graph point stays under the pointer, scrolled surface or not.
+      const graphAfter = await graphPointAt(page, at);
+      expect(Math.abs(graphAfter.x - graphBefore.x) * afterZoom.zoom).toBeLessThanOrEqual(1);
+      expect(Math.abs(graphAfter.y - graphBefore.y) * afterZoom.zoom).toBeLessThanOrEqual(1);
     });
 
     test("a plain drag pans and a modifier drag draws a marquee", async ({ page }) => {

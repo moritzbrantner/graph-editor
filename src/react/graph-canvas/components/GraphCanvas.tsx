@@ -104,6 +104,12 @@ import {
   shouldGraphCanvasCullNodes,
 } from "../render-plan";
 import {
+  getGraphCanvasDetailLevel,
+  getGraphCanvasNodeDetailLevel,
+  resolveGraphCanvasSemanticZoom,
+  type GraphCanvasDetailLevel,
+} from "../semantic-zoom";
+import {
   getGraphCanvasModifierState,
   getGraphCanvasWheelDelta,
   getGraphCanvasWheelPan,
@@ -260,6 +266,9 @@ export function GraphCanvas({
   toolbarLabel = "Workflow",
   measurePorts = "auto",
   virtualization,
+  semanticZoom,
+  getNodeDetailLevel,
+  onDetailLevelChange,
   workCounters,
   renderNodeBody,
   getNodeBodyHeight,
@@ -415,6 +424,52 @@ export function GraphCanvas({
     "viewport",
     (current) => current.getViewport().zoom,
   );
+  // Semantic zoom (#160): the canvas detail level follows the zoom with hysteresis, so the level
+  // holds while the zoom rests near a threshold. The box keeps the last level for the selector.
+  const requestedSemanticZoom = resolveGraphCanvasSemanticZoom(semanticZoom);
+  const resolvedSemanticZoom = React.useMemo(
+    () => requestedSemanticZoom,
+    // Only the resolved values matter, not the identity of an inline options object.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+    [
+      requestedSemanticZoom.enabled,
+      requestedSemanticZoom.labelsZoom,
+      requestedSemanticZoom.fullZoom,
+      requestedSemanticZoom.hysteresis,
+    ],
+  );
+  const [detailLevelBox] = React.useState(() => ({
+    current: null as GraphCanvasDetailLevel | null,
+  }));
+  const canvasDetailLevel = useGraphCanvasInteractionSelector(
+    interaction,
+    "viewport",
+    React.useCallback(
+      (current: typeof interaction) => {
+        const level = getGraphCanvasDetailLevel(
+          current.getViewport().zoom,
+          resolvedSemanticZoom,
+          detailLevelBox.current,
+        );
+        detailLevelBox.current = level;
+        return level;
+      },
+      [detailLevelBox, resolvedSemanticZoom],
+    ),
+  );
+  const canvasDetailLevelRef = React.useRef(canvasDetailLevel);
+  canvasDetailLevelRef.current = canvasDetailLevel;
+  const onDetailLevelChangeRef = React.useRef(onDetailLevelChange);
+  onDetailLevelChangeRef.current = onDetailLevelChange;
+  const reportedDetailLevelRef = React.useRef(canvasDetailLevel);
+  React.useEffect(() => {
+    if (reportedDetailLevelRef.current !== canvasDetailLevel) {
+      reportedDetailLevelRef.current = canvasDetailLevel;
+      onDetailLevelChangeRef.current?.(canvasDetailLevel);
+    }
+  }, [canvasDetailLevel]);
+  // The node under a connection drag below full detail, drawn with its ports so it can be targeted.
+  const [connectionHoverNodeId, setConnectionHoverNodeId] = React.useState<string | null>(null);
   const dragState = useGraphCanvasInteractionSelector(
     interaction,
     "nodeDrag",
@@ -452,6 +507,7 @@ export function GraphCanvas({
         connectionDragHoverRef.current,
         null,
       );
+      setConnectionHoverNodeId(null);
     }
   }, [connectionDragActive]);
   const currentSelectedNodeIds = currentSelection.nodeIds;
@@ -662,6 +718,44 @@ export function GraphCanvas({
     if (workRef.current) workRef.current.nodeScans += 1;
     return nodes.filter((node) => renderedNodeIds.has(node.id));
   }, [nodes, renderedNodeIds]);
+  // Nodes drawn in more detail than the canvas level (#160): the focused node in full, so focus
+  // and its editing controls stay where they are, and the nodes of a connection gesture (and the
+  // node a drag hovers) with their ports, so they can be targeted at any zoom.
+  const revealedNodeLevels = React.useMemo(() => {
+    const levels = new Map<string, GraphCanvasDetailLevel>();
+    for (const nodeId of getGraphCanvasInteractionPinnedNodeIds({
+      nodeDrag: null,
+      focusedNodeId: null,
+      keyboardTargetNodeId: null,
+      pending: pendingConnection,
+      drag: connectionDrag,
+    })) {
+      levels.set(nodeId, "labels");
+    }
+    if (connectionHoverNodeId) levels.set(connectionHoverNodeId, "labels");
+    if (focusedNodeId) levels.set(focusedNodeId, "full");
+    return levels;
+  }, [connectionDrag, connectionHoverNodeId, focusedNodeId, pendingConnection]);
+  const nodeDetailLevels = React.useMemo(() => {
+    const levels = new Map<string, GraphCanvasDetailLevel>();
+    let ports = 0;
+    for (const node of renderedNodes) {
+      const level = getGraphCanvasNodeDetailLevel(
+        canvasDetailLevel,
+        getNodeDetailLevel?.(node, canvasDetailLevel),
+        revealedNodeLevels.get(node.id),
+      );
+      levels.set(node.id, level);
+      if (level !== "overview") {
+        ports += (node.inputs?.length ?? 0) + (node.outputs?.length ?? 0);
+      }
+    }
+    if (workRef.current) {
+      workRef.current.nodeDetailPlans += 1;
+      workRef.current.portsRendered += ports;
+    }
+    return levels;
+  }, [canvasDetailLevel, getNodeDetailLevel, renderedNodes, revealedNodeLevels]);
   const renderedGroupBounds = React.useMemo(() => {
     const queryBounds = renderPlan.queryBounds;
     return queryBounds
@@ -939,8 +1033,24 @@ export function GraphCanvas({
 
   React.useEffect(() => () => interaction.dispose(), [interaction]);
 
+  /**
+   * Toolbar zoom keeps the graph point at the middle of the visible surface in place, so stepping
+   * back in after a fit or an overview returns to the same place (#160).
+   */
   const commitZoom = (nextZoom: number) => {
-    interaction.setZoom(nextZoom);
+    const surface = surfaceRef.current;
+    const { zoom } = interaction.getViewport();
+    if (!surface || !(surface.clientWidth > 0) || !(zoom > 0)) {
+      interaction.setZoom(nextZoom);
+      return;
+    }
+    interaction.zoomAt(
+      {
+        x: surface.scrollLeft + surface.clientWidth / 2,
+        y: surface.scrollTop + surface.clientHeight / 2,
+      },
+      nextZoom / zoom,
+    );
   };
 
   const getCanvasSelection = React.useCallback(
@@ -1471,6 +1581,14 @@ export function GraphCanvas({
         connectionDragHoverRef.current,
         getGraphConnectionDragHoverTarget(event.clientX, event.clientY),
       );
+      // Below full detail a hovered node may not draw its ports yet; it reveals them (#160).
+      if (canvasDetailLevelRef.current !== "full") {
+        const hoverNodeId =
+          document
+            .elementFromPoint?.(event.clientX, event.clientY)
+            ?.closest<HTMLElement>("[data-slot='workflow-builder-node']")?.dataset.nodeId ?? null;
+        setConnectionHoverNodeId((current) => (current === hoverNodeId ? current : hoverNodeId));
+      }
       const pointerPoint = getGraphCanvasPointerPoint(event, viewportRef.current, eventZoom);
       interaction.updateConnectionDrag(
         pointerPoint,
@@ -1840,8 +1958,12 @@ export function GraphCanvas({
     });
     if (action === "zoom") {
       const surfaceRect = surface.getBoundingClientRect();
+      // The viewport transform lives in the scrolled content, so the anchor includes the scroll.
       interaction.zoomAt(
-        { x: event.clientX - surfaceRect.left, y: event.clientY - surfaceRect.top },
+        {
+          x: event.clientX - surfaceRect.left - surface.clientLeft + surface.scrollLeft,
+          y: event.clientY - surfaceRect.top - surface.clientTop + surface.scrollTop,
+        },
         getGraphCanvasWheelZoomFactor(
           surfaceGestures?.wheelZoom ?? graphCanvasDefaultSurfaceGestures.wheelZoom,
           delta,
@@ -2480,6 +2602,8 @@ export function GraphCanvas({
     );
   }, [connectionDrag, currentZoom, edges, measurePorts, nodes, pendingConnection, renderedNodeIds]);
 
+  const edgeOverview = canvasDetailLevel === "overview";
+
   return (
     <div
       data-slot="workflow-builder"
@@ -2504,6 +2628,7 @@ export function GraphCanvas({
           zoom={currentZoom}
           minZoom={minZoom}
           maxZoom={maxZoom}
+          detailLevel={resolvedSemanticZoom.enabled ? canvasDetailLevel : undefined}
           readOnly={readOnly}
           selectedLabel={currentSelectedGroupId ?? selectedNode?.label ?? selectedEdge?.id}
           toolbarLabel={toolbarLabel}
@@ -2516,6 +2641,7 @@ export function GraphCanvas({
         ref={surfaceRef}
         data-slot="workflow-builder-surface"
         data-virtualized={renderPlan.culling ? "true" : undefined}
+        data-detail-level={canvasDetailLevel}
         data-nodes-rendered={renderPlan.culling ? renderPlan.stats.nodesRendered : undefined}
         data-nodes-considered={renderPlan.culling ? renderPlan.stats.nodesConsidered : undefined}
         data-edges-rendered={
@@ -2774,6 +2900,11 @@ export function GraphCanvas({
                     d={line.path}
                     className={cn(
                       "fill-none stroke-muted-foreground/80",
+                      // At overview an edge keeps a readable on-screen stroke (#160).
+                      edgeOverview &&
+                        (selected
+                          ? "[stroke-width:max(3px,calc(3px/var(--graph-canvas-zoom,1)))]"
+                          : "[stroke-width:max(2px,calc(2px/var(--graph-canvas-zoom,1)))]"),
                       selected && "stroke-primary",
                       edge.status === "error" && "stroke-destructive",
                       edge.status === "success" && "stroke-success",
@@ -2891,6 +3022,7 @@ export function GraphCanvas({
               renderNodeTitle={renderNodeTitle}
               renderNodeActions={renderNodeActions}
               connectionTargets={connectionTargets.get(node.id)}
+              detailLevel={nodeDetailLevels.get(node.id) ?? canvasDetailLevel}
               onNodeSelect={selectNodeFromKeyboard}
               onNodeMinimizedChange={onNodesChange ? changeNodeMinimized : undefined}
               onStartConnection={handleStartConnection}

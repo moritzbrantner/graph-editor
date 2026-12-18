@@ -64,12 +64,17 @@ export function GraphCanvasViewportLayer({
   return (
     <div
       {...props}
-      style={{
-        transform: `translate(${viewport.x}px, ${viewport.y}px) scale(${viewport.zoom})`,
-        minWidth: canvasSize?.width,
-        minHeight: canvasSize?.height,
-        width: `${100 / viewport.zoom}%`,
-      }}
+      style={
+        {
+          transform: `translate(${viewport.x}px, ${viewport.y}px) scale(${viewport.zoom})`,
+          minWidth: canvasSize?.width,
+          minHeight: canvasSize?.height,
+          width: `${100 / viewport.zoom}%`,
+          // Content that keeps a screen size at any zoom (overview labels, strokes and focus
+          // outlines, #160) reads the zoom here, so zooming restyles it without rerendering.
+          "--graph-canvas-zoom": String(viewport.zoom),
+        } as React.CSSProperties
+      }
     />
   );
 }

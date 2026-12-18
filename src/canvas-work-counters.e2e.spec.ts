@@ -162,4 +162,42 @@ test("bounded stress: minimum zoom keeps rendering below the document size", asy
   expect(settled.edgeIndexBuilds).toBe(1);
   expect(settled.nodesRendered / settled.nodePlans).toBeLessThan(1_800);
   expect(settled.edgeGeometry / Math.max(settled.edgePlans, 1)).toBeLessThan(6_000);
+  // Semantic zoom (#160): at minimum zoom every node is an overview that draws no ports.
+  expect(settled.nodeDetailPlans).toBeGreaterThan(0);
+  expect(settled.portsRendered).toBe(0);
+  expect(await page.locator('[data-slot="workflow-node-port"]').count()).toBe(0);
+});
+
+test("semantic zoom: the overview mounts far less DOM than full detail at minimum zoom", async ({
+  page,
+}, testInfo) => {
+  const countElements = () =>
+    page.evaluate(
+      () => document.querySelectorAll('[data-slot="workflow-builder-viewport"] *').length,
+    );
+  const measure = async (url: string, name: string) => {
+    const settled = await open(page, url);
+    const path = testInfo.outputPath(`large-graph-${name}-${testInfo.project.name}.png`);
+    await page.locator('[data-slot="workflow-builder-surface"]').screenshot({ path });
+    await testInfo.attach(name, { path, contentType: "image/png" });
+    return {
+      nodes: await page.locator('[data-slot="workflow-builder-node"]').count(),
+      elements: await countElements(),
+      ports: await page.locator('[data-slot="workflow-node-port"]').count(),
+      portsRendered: settled.portsRendered,
+    };
+  };
+  const full = await measure(`${stressFixture}&zoom=0.1&semanticZoom=off`, "full-detail");
+  const overview = await measure(`${stressFixture}&zoom=0.1`, "overview");
+  testInfo.annotations.push({
+    type: "work",
+    description: `zoom 0.1: full detail ${full.nodes} nodes / ${full.elements} elements / ${full.ports} ports; overview ${overview.nodes} nodes / ${overview.elements} elements / ${overview.ports} ports`,
+  });
+  // The same nodes are rendered, with a fraction of the DOM and no ports.
+  expect(overview.nodes).toBe(full.nodes);
+  expect(overview.ports).toBe(0);
+  expect(overview.portsRendered).toBe(0);
+  expect(full.ports).toBe(2 * full.nodes);
+  expect(full.portsRendered).toBeGreaterThanOrEqual(full.ports);
+  expect(overview.elements).toBeLessThan(full.elements * 0.6);
 });

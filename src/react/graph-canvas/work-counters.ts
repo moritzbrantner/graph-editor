@@ -13,6 +13,13 @@ export type GraphCanvasWorkCounters = {
   nodeCandidates: number;
   /** Nodes rendered, summed over node render plans. */
   nodesRendered: number;
+  /** Node detail plans computed: a detail level for every rendered node (#160). */
+  nodeDetailPlans: number;
+  /**
+   * Ports the rendered nodes draw at their detail level, summed over node detail plans. Nodes at
+   * `overview` draw none, so semantic zoom shows up here as less detail work.
+   */
+  portsRendered: number;
   /** Edge render plans computed. */
   edgePlans: number;
   /** Edge curve bounds tested by edge render plans (every visible edge when not culling). */
@@ -64,6 +71,8 @@ export const graphCanvasWorkCounterNames: readonly GraphCanvasWorkCounter[] = [
   "nodePlans",
   "nodeCandidates",
   "nodesRendered",
+  "nodeDetailPlans",
+  "portsRendered",
   "edgePlans",
   "edgeCandidates",
   "edgeGeometry",

@@ -28,6 +28,7 @@ export const GraphCanvasNode = React.memo(function GraphCanvasNode({
   renderNodeTitle,
   renderNodeActions,
   connectionTargets,
+  detailLevel = "full",
   onNodeSelect,
   onNodeMinimizedChange,
   onStartConnection,
@@ -61,12 +62,16 @@ export const GraphCanvasNode = React.memo(function GraphCanvasNode({
     () => (node.minimized === undefined ? { ...node, minimized: false } : node),
     [node],
   );
+  // Semantic zoom (#160): host content a level leaves out is not rendered at all.
+  const inlineSettings = detailLevel === "full";
+  const headerContent = detailLevel !== "overview";
 
   return (
     <div
       data-slot="workflow-builder-node"
       data-graph-node-drag="handle"
       data-node-id={node.id}
+      data-detail-level={detailLevel}
       data-selected={selected ? "true" : undefined}
       data-hidden={hidden ? "true" : undefined}
       data-status={node.status}
@@ -101,10 +106,11 @@ export const GraphCanvasNode = React.memo(function GraphCanvasNode({
         outputDisabled={readOnly}
         showPortColumnHeaders={showPortColumnHeaders}
         showCategory={showNodeCategory}
+        detailLevel={detailLevel}
         nodeBodyHeight={nodeBodyHeight}
         nodeWidth={nodeWidth}
         body={
-          renderNodeBody && bodyHeight > 0
+          inlineSettings && renderNodeBody && bodyHeight > 0
             ? renderNodeBody({
                 node,
                 selected: !!selected,
@@ -114,7 +120,7 @@ export const GraphCanvasNode = React.memo(function GraphCanvasNode({
             : undefined
         }
         minimizedContent={
-          renderMinimizedNodeContent && node.minimized
+          inlineSettings && renderMinimizedNodeContent && node.minimized
             ? renderMinimizedNodeContent({
                 node,
                 selected: !!selected,
@@ -123,23 +129,31 @@ export const GraphCanvasNode = React.memo(function GraphCanvasNode({
               })
             : undefined
         }
-        menuItems={getNodeMenuItems?.(node)}
-        actions={renderNodeActions?.({
-          node,
-          selected: !!selected,
-          readOnly: !!readOnly,
-          height: 0,
-        })}
+        menuItems={headerContent ? getNodeMenuItems?.(node) : undefined}
+        actions={
+          headerContent
+            ? renderNodeActions?.({
+                node,
+                selected: !!selected,
+                readOnly: !!readOnly,
+                height: 0,
+              })
+            : undefined
+        }
         connectionTargets={connectionTargets}
         {...(nodeMenuLabel === undefined ? {} : { menuLabel: nodeMenuLabel })}
-        titleContent={renderNodeTitle?.({
-          node,
-          selected: !!selected,
-          readOnly: !!readOnly,
-          height: 0,
-        })}
+        titleContent={
+          headerContent
+            ? renderNodeTitle?.({
+                node,
+                selected: !!selected,
+                readOnly: !!readOnly,
+                height: 0,
+              })
+            : undefined
+        }
         renderPortContent={
-          renderPortContent
+          inlineSettings && renderPortContent
             ? (port, direction) =>
                 renderPortContent({
                   node,

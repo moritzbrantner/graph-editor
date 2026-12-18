@@ -6,6 +6,8 @@
       "nodePlans": 1,
       "nodeCandidates": 500,
       "nodesRendered": 500,
+      "nodeDetailPlans": 1,
+      "portsRendered": 1000,
       "edgePlans": 1,
       "edgeCandidates": 1000,
       "edgeGeometry": 1000,
@@ -18,7 +20,9 @@
     "zoom": {
       "nodePlans": 5,
       "nodeCandidates": 2500,
-      "nodesRendered": 2500
+      "nodesRendered": 2500,
+      "nodeDetailPlans": 2,
+      "portsRendered": 2000
     },
     "navigate": {
       "nodePlans": 6,
@@ -34,6 +38,8 @@
       "nodePlans": 8,
       "nodeCandidates": 4000,
       "nodesRendered": 4000,
+      "nodeDetailPlans": 6,
+      "portsRendered": 6000,
       "edgePlans": 1,
       "edgeCandidates": 1000,
       "edgeGeometry": 6000,
@@ -52,7 +58,8 @@
     "stress": {
       "nodePlans": 1,
       "nodeCandidates": 500,
-      "nodesRendered": 500
+      "nodesRendered": 500,
+      "nodeDetailPlans": 1
     }
   }
 }
