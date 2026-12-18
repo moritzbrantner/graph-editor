@@ -3,8 +3,8 @@ import {
   diffGraphEditorDocuments,
   invertEditorPatch,
   isEditorPatchEmpty
-} from "./chunk-VXDOXZFO.js";
-import "./chunk-JKOOWU42.js";
+} from "./chunk-TP6JV74C.js";
+import "./chunk-52M7KF7U.js";
 export {
   applyGraphEditorDocumentPatch,
   diffGraphEditorDocuments,

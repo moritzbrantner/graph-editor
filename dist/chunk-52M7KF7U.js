@@ -1176,6 +1176,13 @@ function validateGraphEditorDocument(value, options = {}) {
         path: `${path}.label`
       });
     }
+    if (group.minimized !== void 0 && typeof group.minimized !== "boolean") {
+      diagnostics.push({
+        code: "invalid-group",
+        message: "Graph group minimized (collapse state) must be a boolean",
+        path: `${path}.minimized`
+      });
+    }
     if (!Array.isArray(group.nodeIds)) {
       diagnostics.push({
         code: "invalid-group",
@@ -1614,9 +1621,11 @@ function normalizeGraphEditorGroups(groups, nodeIds) {
       return [];
     }
     seenGroupIds.add(id);
+    const { minimized, ...rest } = group;
     return [
       {
-        ...group,
+        ...rest,
+        ...typeof minimized === "boolean" ? { minimized } : {},
         id,
         label: typeof group.label === "string" ? group.label : "Group",
         nodeIds: groupNodeIds
@@ -1803,6 +1812,271 @@ function describeGraphEditorDependencyTrace(trace, rootLabel) {
 }
 function countLabel(count, noun) {
   return `${count.toLocaleString("en-US")} ${noun}${count === 1 ? "" : "s"}`;
+}
+
+// src/core/group-collapse.ts
+var graphEditorCollapsedGroupWidth = 240;
+var graphEditorCollapsedGroupHeaderHeight = 44;
+var graphEditorCollapsedGroupPortRowHeight = 26;
+var graphEditorCollapsedGroupPaddingBottom = 8;
+var graphEditorGroupFramePadding = 24;
+function isGraphEditorGroupCollapsed(group) {
+  return group.minimized === true;
+}
+function hasGraphEditorCollapsedGroups(groups) {
+  return groups?.some(isGraphEditorGroupCollapsed) ?? false;
+}
+function setGraphEditorGroupsCollapsed(document, groupIds, collapsed) {
+  const targets = new Set(groupIds);
+  let changed = false;
+  const groups = [];
+  for (const group of document.groups ?? []) {
+    if (!targets.has(group.id) || isGraphEditorGroupCollapsed(group) === collapsed) {
+      groups.push(group);
+      continue;
+    }
+    changed = true;
+    const { minimized: _minimized, ...expanded } = group;
+    groups.push(collapsed ? { ...expanded, minimized: true } : expanded);
+  }
+  return changed ? { ...document, groups } : document;
+}
+function getGraphEditorGroupCollapseTargets(document, selection, collapsed) {
+  const groupIds = new Set(selection.groupIds ?? []);
+  const nodeIds = new Set(selection.nodeIds);
+  return (document.groups ?? []).flatMap(
+    (group) => isGraphEditorGroupCollapsed(group) !== collapsed && group.nodeIds.length > 0 && (groupIds.has(group.id) || group.nodeIds.some((nodeId) => nodeIds.has(nodeId))) ? [group.id] : []
+  );
+}
+function getGraphEditorCollapsedGroupIdsForNodes(document, nodeIds) {
+  if (nodeIds.length === 0) {
+    return [];
+  }
+  const wanted = new Set(nodeIds);
+  const claimed = /* @__PURE__ */ new Set();
+  const groupIds = [];
+  for (const group of document.groups ?? []) {
+    let hides = false;
+    for (const nodeId of group.nodeIds) {
+      if (claimed.has(nodeId)) continue;
+      claimed.add(nodeId);
+      if (isGraphEditorGroupCollapsed(group) && wanted.has(nodeId)) hides = true;
+    }
+    if (hides) groupIds.push(group.id);
+  }
+  return groupIds;
+}
+function getGraphEditorCollapsedGroupHeight(portCount) {
+  return graphEditorCollapsedGroupHeaderHeight + portCount * graphEditorCollapsedGroupPortRowHeight + (portCount > 0 ? graphEditorCollapsedGroupPaddingBottom : 0);
+}
+var emptyProjection = {
+  groups: [],
+  groupById: /* @__PURE__ */ new Map(),
+  groupIdByNodeId: /* @__PURE__ */ new Map(),
+  hiddenNodeIds: /* @__PURE__ */ new Set(),
+  hiddenEdgeIds: /* @__PURE__ */ new Set(),
+  ports: []
+};
+function getGraphEditorGroupCollapseProjection(document, options) {
+  if (!hasGraphEditorCollapsedGroups(document.groups)) {
+    return emptyProjection;
+  }
+  const padding = options.padding ?? graphEditorGroupFramePadding;
+  const nodeById = new Map(document.nodes.map((node) => [node.id, node]));
+  const collapsedGroups = getCollapsedGroupsWithOwnedMembers(document.groups ?? []);
+  const frames = getGraphEditorGroupBounds(
+    { nodes: document.nodes, edges: [], groups: collapsedGroups },
+    options.getNodeBounds,
+    { padding, hiddenNodeIds: options.hiddenNodeIds }
+  );
+  const groupIdByNodeId = /* @__PURE__ */ new Map();
+  const drafts = /* @__PURE__ */ new Map();
+  const groupById = new Map(collapsedGroups.map((group) => [group.id, group]));
+  for (const frame of frames) {
+    const group = groupById.get(frame.groupId);
+    for (const nodeId of frame.nodeIds) groupIdByNodeId.set(nodeId, group.id);
+    drafts.set(group.id, {
+      group,
+      frame: frame.bounds,
+      nodeIds: frame.nodeIds,
+      internalEdgeIds: [],
+      incomingEdgeIds: [],
+      outgoingEdgeIds: [],
+      ports: /* @__PURE__ */ new Map()
+    });
+  }
+  if (drafts.size === 0) {
+    return emptyProjection;
+  }
+  const hiddenEdgeIds = /* @__PURE__ */ new Set();
+  const addPort = (draft, direction, nodeId, portId, edgeId) => {
+    const id = `${direction}:${nodeId}:${portId}`;
+    const existing = draft.ports.get(id);
+    if (existing) {
+      existing.edgeIds.push(edgeId);
+      return;
+    }
+    const node = nodeById.get(nodeId);
+    const port = (direction === "input" ? node?.inputs : node?.outputs)?.find(
+      (candidate) => candidate.id === portId
+    );
+    draft.ports.set(id, {
+      id,
+      direction,
+      nodeId,
+      portId,
+      nodeLabel: node?.label || nodeId,
+      portLabel: port?.label || portId,
+      edgeIds: [edgeId]
+    });
+  };
+  for (const edge of document.edges) {
+    const sourceGroupId = groupIdByNodeId.get(edge.sourceNodeId);
+    const targetGroupId = groupIdByNodeId.get(edge.targetNodeId);
+    if (!sourceGroupId && !targetGroupId) continue;
+    if (sourceGroupId && sourceGroupId === targetGroupId) {
+      drafts.get(sourceGroupId).internalEdgeIds.push(edge.id);
+      hiddenEdgeIds.add(edge.id);
+      continue;
+    }
+    if (sourceGroupId) {
+      const draft = drafts.get(sourceGroupId);
+      draft.outgoingEdgeIds.push(edge.id);
+      addPort(draft, "output", edge.sourceNodeId, edge.sourcePortId, edge.id);
+    }
+    if (targetGroupId) {
+      const draft = drafts.get(targetGroupId);
+      draft.incomingEdgeIds.push(edge.id);
+      addPort(draft, "input", edge.targetNodeId, edge.targetPortId, edge.id);
+    }
+  }
+  const groups = [];
+  const ports = [];
+  for (const draft of drafts.values()) {
+    const memberOrder = new Map(draft.nodeIds.map((nodeId, index) => [nodeId, index]));
+    const portOrder = (port) => {
+      const node = nodeById.get(port.nodeId);
+      const declared = (port.direction === "input" ? node?.inputs : node?.outputs) ?? [];
+      const index = declared.findIndex((candidate) => candidate.id === port.portId);
+      return index === -1 ? declared.length : index;
+    };
+    const sorted = [...draft.ports.values()].sort(
+      (left, right) => (left.direction === right.direction ? 0 : left.direction === "input" ? -1 : 1) || memberOrder.get(left.nodeId) - memberOrder.get(right.nodeId) || portOrder(left) - portOrder(right) || // Undeclared ports keep a stable order by id.
+      (left.portId < right.portId ? -1 : left.portId > right.portId ? 1 : 0)
+    );
+    const bounds = {
+      x: draft.frame.x,
+      y: draft.frame.y,
+      width: graphEditorCollapsedGroupWidth,
+      height: getGraphEditorCollapsedGroupHeight(sorted.length)
+    };
+    const groupPorts = sorted.map((port, row) => ({
+      id: port.id,
+      direction: port.direction,
+      nodeId: port.nodeId,
+      portId: port.portId,
+      nodeLabel: port.nodeLabel,
+      portLabel: port.portLabel,
+      edgeIds: port.edgeIds,
+      point: {
+        x: port.direction === "input" ? bounds.x : bounds.x + bounds.width,
+        y: bounds.y + graphEditorCollapsedGroupHeaderHeight + row * graphEditorCollapsedGroupPortRowHeight + graphEditorCollapsedGroupPortRowHeight / 2
+      }
+    }));
+    ports.push(...groupPorts);
+    groups.push({
+      groupId: draft.group.id,
+      label: draft.group.label,
+      bounds,
+      expandedBounds: draft.frame,
+      nodeIds: draft.nodeIds,
+      internalEdgeIds: draft.internalEdgeIds,
+      incomingEdgeIds: draft.incomingEdgeIds,
+      outgoingEdgeIds: draft.outgoingEdgeIds,
+      ports: groupPorts
+    });
+  }
+  return {
+    groups,
+    groupById: new Map(groups.map((group) => [group.groupId, group])),
+    groupIdByNodeId,
+    hiddenNodeIds: new Set(groupIdByNodeId.keys()),
+    hiddenEdgeIds,
+    ports
+  };
+}
+function getCollapsedGroupsWithOwnedMembers(groups) {
+  const ownerByNodeId = /* @__PURE__ */ new Map();
+  for (const group of groups) {
+    for (const nodeId of group.nodeIds) {
+      if (!ownerByNodeId.has(nodeId)) ownerByNodeId.set(nodeId, group.id);
+    }
+  }
+  return groups.flatMap(
+    (group) => isGraphEditorGroupCollapsed(group) ? [{ ...group, nodeIds: group.nodeIds.filter((id) => ownerByNodeId.get(id) === group.id) }] : []
+  );
+}
+function getGraphEditorCollapsedGroupMembership(document, hiddenNodeIds = []) {
+  if (!hasGraphEditorCollapsedGroups(document.groups)) {
+    return emptyProjection;
+  }
+  const existing = new Set(document.nodes.map((node) => node.id));
+  const hostHidden = new Set(hiddenNodeIds);
+  const groupIdByNodeId = /* @__PURE__ */ new Map();
+  for (const group of getCollapsedGroupsWithOwnedMembers(document.groups ?? [])) {
+    for (const nodeId of group.nodeIds) {
+      if (existing.has(nodeId) && !hostHidden.has(nodeId)) groupIdByNodeId.set(nodeId, group.id);
+    }
+  }
+  const hiddenEdgeIds = /* @__PURE__ */ new Set();
+  for (const edge of document.edges) {
+    const groupId = groupIdByNodeId.get(edge.sourceNodeId);
+    if (groupId && groupId === groupIdByNodeId.get(edge.targetNodeId)) hiddenEdgeIds.add(edge.id);
+  }
+  return { groupIdByNodeId, hiddenNodeIds: new Set(groupIdByNodeId.keys()), hiddenEdgeIds };
+}
+function foldGraphEditorSelectionIntoCollapsedGroups(selection, projection) {
+  if (projection.groupIdByNodeId.size === 0) {
+    return selection;
+  }
+  const hidesNode = selection.nodeIds.some((id) => projection.groupIdByNodeId.has(id));
+  const hidesEdge = selection.edgeIds.some((id) => projection.hiddenEdgeIds.has(id));
+  if (!hidesNode && !hidesEdge) {
+    return selection;
+  }
+  const groupIds = [...selection.groupIds ?? []];
+  const nodeIds = [];
+  for (const nodeId of selection.nodeIds) {
+    const groupId = projection.groupIdByNodeId.get(nodeId);
+    if (!groupId) {
+      nodeIds.push(nodeId);
+    } else if (!groupIds.includes(groupId)) {
+      groupIds.push(groupId);
+    }
+  }
+  const edgeIds = selection.edgeIds.filter((id) => !projection.hiddenEdgeIds.has(id));
+  const primary = selection.primary;
+  const primaryGroupId = primary?.type === "node" ? projection.groupIdByNodeId.get(primary.id) : void 0;
+  const nextPrimary = primaryGroupId !== void 0 ? { type: "group", id: primaryGroupId } : primary?.type === "edge" && projection.hiddenEdgeIds.has(primary.id) ? groupIds.length > 0 ? { type: "group", id: groupIds.at(-1) } : void 0 : primary;
+  return {
+    nodeIds,
+    edgeIds,
+    ...groupIds.length > 0 ? { groupIds } : {},
+    ...nextPrimary ? { primary: nextPrimary } : {}
+  };
+}
+function describeGraphEditorCollapsedGroup(group) {
+  const count = (value, singular, plural = `${singular}s`) => `${value} ${value === 1 ? singular : plural}`;
+  const parts = [count(group.nodeIds.length, "node")];
+  const incoming = group.incomingEdgeIds.length;
+  const outgoing = group.outgoingEdgeIds.length;
+  parts.push(
+    incoming + outgoing === 0 ? "no outside connections" : `${incoming} incoming and ${count(outgoing, "outgoing connection")}`
+  );
+  if (group.internalEdgeIds.length > 0) {
+    parts.push(`${count(group.internalEdgeIds.length, "internal connection")} hidden`);
+  }
+  return parts.join("; ");
 }
 
 // src/core/node-search.ts
@@ -2346,6 +2620,21 @@ export {
   describeGraphEditorConnectionRejection,
   traceGraphEditorDependencies,
   describeGraphEditorDependencyTrace,
+  graphEditorCollapsedGroupWidth,
+  graphEditorCollapsedGroupHeaderHeight,
+  graphEditorCollapsedGroupPortRowHeight,
+  graphEditorCollapsedGroupPaddingBottom,
+  graphEditorGroupFramePadding,
+  isGraphEditorGroupCollapsed,
+  hasGraphEditorCollapsedGroups,
+  setGraphEditorGroupsCollapsed,
+  getGraphEditorGroupCollapseTargets,
+  getGraphEditorCollapsedGroupIdsForNodes,
+  getGraphEditorCollapsedGroupHeight,
+  getGraphEditorGroupCollapseProjection,
+  getGraphEditorCollapsedGroupMembership,
+  foldGraphEditorSelectionIntoCollapsedGroups,
+  describeGraphEditorCollapsedGroup,
   graphEditorNodeSearchDefaultLimit,
   createGraphEditorNodeSearch,
   normalizeGraphEditorSearchText,

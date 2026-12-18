@@ -7,7 +7,7 @@ import { GraphEditorNodeLayoutOptions, GraphEditorNodeSize, GraphEditorLayoutOpt
 import { GraphEditorCommandId } from './commands.js';
 export { getGraphEditorCommandFromKeyboardEvent as getGraphWorkbenchCommandFromKeyboardEvent, getGraphEditorShortcutLabel as getGraphWorkbenchShortcutLabel, graphEditorCommandShortcuts as graphWorkbenchCommandShortcuts, isGraphEditorEditableTarget as isGraphWorkbenchEditableTarget } from './commands.js';
 import { G as GraphEditorClipboardPayload } from './clipboard-types-DROXa3OB.js';
-import { G as GraphEditorOperation } from './types-BsSyb75i.js';
+import { G as GraphEditorOperation } from './types-DjO_MbZ4.js';
 import { a as GraphEditorRuntimeState } from './types-Dy3qjNTA.js';
 import { GraphEditorHotkeyOverrides, GraphEditorHotkeyMap, GraphEditorHotkeyId } from './hotkeys.js';
 import '@moenarch/editor-core/entities';
@@ -905,7 +905,17 @@ type GraphCanvasNodeFinderOptions = {
 type GraphCanvasProps = Omit<React.ComponentProps<"div">, "onChange"> & {
     nodes: GraphCanvasNodeData[];
     edges: GraphCanvasEdge[];
+    /**
+     * Groups draw as frames around their members. A group with `minimized: true` is collapsed
+     * (#162): its members and internal Edges are not drawn, and one card shows its title, member
+     * count and a row per boundary port; crossing Edges stay individual and attach to those rows.
+     */
     groups?: GraphCanvasGroup[];
+    /**
+     * Called when the user collapses (`true`) or expands a group with its frame toggle. Without
+     * it, or when read-only, the toggle is not shown and the persisted state only renders.
+     */
+    onGroupCollapsedChange?: (groupId: string, collapsed: boolean) => void;
     /**
      * Wire ties (#83): visual bundles that route their member Edges through a movable point in
      * graph coordinates. They are layout metadata only; members stay independent Edges. Members
@@ -1219,6 +1229,12 @@ type GraphCanvasMiniMapProps = React.ComponentProps<"div"> & {
      * `showPortColumnHeaders` and `getNodeWidth`, so the minimap bounds use the canvas's geometry.
      */
     layoutOptions?: GraphNodeLayoutOptions;
+    /** Collapsed group cards (#162), drawn as bars and included in the bounds. */
+    collapsedGroups?: ReadonlyArray<{
+        groupId: string;
+        bounds: GraphEditorBounds;
+    }>;
+    selectedGroupIds?: readonly string[];
 };
 type PendingConnection = {
     sourceNodeId: string;
@@ -1479,7 +1495,7 @@ type GraphCanvasKeyboardCancelProps = {
      */
     getKeyboardNavigationDirection?: (event: React.KeyboardEvent<HTMLDivElement>) => GraphCanvasKeyboardDirection | null;
 };
-declare function GraphCanvas({ nodes, edges, groups, wireTies, onWireTiesChange, wireTieMode, onWireTieModeChange, onNodesChange, onNodesChangeEnd, onEdgesChange, selectedNodeId, selectedEdgeId, selectedGroupId, selectedNodeIds, selectedEdgeIds, selectedGroupIds, hiddenNodeIds, hiddenEdgeIds, getNodeDragGroupIds, onNodePointerSelect, onSelectionChange, onSelectionStateChange, selectionMode, readOnly, defaultZoom, zoom, onZoomChange, viewport, defaultViewport, onViewportChange, isConnectionValid, onConnectionStart, onConnectionCancel, onConnectionDrop, getNodeDropOnEdge, onNodeDropOnEdge, getEdgeMenuItems, edgeMenuLabel, onConnectionComplete, onConnectionDisconnect, onConnectionCreate, onConnectionRewire, onConnectionDelete, onConnectionReject, getConnectionRejectionMessage, showConnectionRejectionStatus, isCancelKeyboardEvent, getKeyboardNavigationDirection, minZoom, maxZoom, surfaceHeight, canvasSize, showMiniMap, showGrid, showToolbar, showPortColumnHeaders, showNodeCategory, getNodeWidth, minimizedNodeLayout: _minimizedNodeLayout, enableMarqueeSelection, enablePan, enableWheelZoom, surfaceGestures, toolbarLabel, measurePorts, virtualization, semanticZoom, getNodeDetailLevel, onDetailLevelChange, nodeFinder, nodeFinderOpen, onNodeFinderOpenChange, dependencyTrace, defaultDependencyTrace, onDependencyTraceChange, workCounters, renderNodeBody, getNodeBodyHeight, renderMinimizedNodeContent, renderPortContent, getNodeMenuItems, nodeMenuLabel, renderNodeTitle, renderNodeActions, className, ...props }: GraphCanvasProps & GraphCanvasKeyboardCancelProps): React.JSX.Element;
+declare function GraphCanvas({ nodes, edges, groups, onGroupCollapsedChange, wireTies, onWireTiesChange, wireTieMode, onWireTieModeChange, onNodesChange, onNodesChangeEnd, onEdgesChange, selectedNodeId, selectedEdgeId, selectedGroupId, selectedNodeIds, selectedEdgeIds, selectedGroupIds, hiddenNodeIds, hiddenEdgeIds, getNodeDragGroupIds, onNodePointerSelect, onSelectionChange, onSelectionStateChange, selectionMode, readOnly, defaultZoom, zoom, onZoomChange, viewport, defaultViewport, onViewportChange, isConnectionValid, onConnectionStart, onConnectionCancel, onConnectionDrop, getNodeDropOnEdge, onNodeDropOnEdge, getEdgeMenuItems, edgeMenuLabel, onConnectionComplete, onConnectionDisconnect, onConnectionCreate, onConnectionRewire, onConnectionDelete, onConnectionReject, getConnectionRejectionMessage, showConnectionRejectionStatus, isCancelKeyboardEvent, getKeyboardNavigationDirection, minZoom, maxZoom, surfaceHeight, canvasSize, showMiniMap, showGrid, showToolbar, showPortColumnHeaders, showNodeCategory, getNodeWidth, minimizedNodeLayout: _minimizedNodeLayout, enableMarqueeSelection, enablePan, enableWheelZoom, surfaceGestures, toolbarLabel, measurePorts, virtualization, semanticZoom, getNodeDetailLevel, onDetailLevelChange, nodeFinder, nodeFinderOpen, onNodeFinderOpenChange, dependencyTrace, defaultDependencyTrace, onDependencyTraceChange, workCounters, renderNodeBody, getNodeBodyHeight, renderMinimizedNodeContent, renderPortContent, getNodeMenuItems, nodeMenuLabel, renderNodeTitle, renderNodeActions, className, ...props }: GraphCanvasProps & GraphCanvasKeyboardCancelProps): React.JSX.Element;
 
 /**
  * The node finder (#161): a search field over the existing nodes with a results list. Arrow keys
@@ -1516,7 +1532,7 @@ declare const GraphCanvasNode: React.MemoExoticComponent<({ node, selected, hidd
 
 declare function GraphCanvasToolbar({ zoom, minZoom, maxZoom, detailLevel, readOnly, selectedLabel, toolbarLabel, onZoomChange, onFitView, onDeleteSelection, onFindNode, dependencyTraceDirection, onTraceDependencies, canTraceDependencies, className, ...props }: GraphCanvasToolbarProps): React.JSX.Element;
 
-declare function GraphCanvasMiniMap({ nodes, edges: _edges, selectedNodeId, showPortColumnHeaders, getNodeWidth, minimizedNodeLayout: _minimizedNodeLayout, layoutOptions: canvasLayoutOptions, className, ...props }: GraphCanvasMiniMapProps): React.JSX.Element;
+declare function GraphCanvasMiniMap({ nodes, edges: _edges, selectedNodeId, showPortColumnHeaders, getNodeWidth, minimizedNodeLayout: _minimizedNodeLayout, layoutOptions: canvasLayoutOptions, collapsedGroups, selectedGroupIds, className, ...props }: GraphCanvasMiniMapProps): React.JSX.Element;
 
 type GraphWorkbenchAction = {
     id: GraphEditorCommandId | string;
@@ -1732,6 +1748,20 @@ type GraphWorkbenchController<TNodeData = Record<string, unknown>, TEdgeData = R
          */
         traceSelection: (direction: GraphEditorDependencyDirection) => void;
         clearDependencyTrace: () => void;
+        /**
+         * Collapses the selected groups and the groups holding selected nodes (#162) as one undoable
+         * step. Hidden members leave the selection for their group.
+         */
+        collapseSelection: () => void;
+        /** Expands the selected collapsed groups as one undoable step (#162). */
+        expandSelection: () => void;
+        /** Collapses or expands `groupIds` as one undoable step, such as from a group's own toggle. */
+        setGroupsCollapsed: (groupIds: readonly string[], collapsed: boolean) => void;
+        /**
+         * Selects `nodeIds`, first expanding the collapsed groups that hide any of them (one undoable
+         * step), so a found or referenced node is never selected while invisible.
+         */
+        revealNodes: (nodeIds: readonly string[]) => void;
         /**
          * Imports `file`. Without a file (as the built-in "Import JSON" command runs it), opens the
          * browser's file picker for one JSON file first; cancelling the picker changes nothing.

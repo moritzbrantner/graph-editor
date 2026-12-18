@@ -1,6 +1,6 @@
 import {
   graphEditorCommandShortcuts
-} from "./chunk-EXKDOHMS.js";
+} from "./chunk-TWN7624C.js";
 
 // src/hotkeys.ts
 import {
@@ -42,6 +42,8 @@ var graphEditorHotkeyDefinitions = [
   { id: "find-node", label: "Find node", group: "Navigation" },
   { id: "trace-upstream", label: "Trace upstream", group: "Navigation" },
   { id: "trace-downstream", label: "Trace downstream", group: "Navigation" },
+  { id: "collapse-groups", label: "Collapse group", group: "Commands" },
+  { id: "expand-groups", label: "Expand group", group: "Commands" },
   { id: "selection.clear", label: "Clear selection / cancel", group: "Navigation" },
   { id: "navigate.up", label: "Navigate up", group: "Navigation" },
   { id: "navigate.right", label: "Navigate right", group: "Navigation" },

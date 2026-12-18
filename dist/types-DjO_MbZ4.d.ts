@@ -4,7 +4,7 @@ import { G as GraphEditorWireTieChange } from './wire-ties-BlIQpHIX.js';
 import { GraphEditorLayoutResult } from './layout.js';
 import { GraphEditorDocumentPatch } from './patches.js';
 
-type GraphEditorOperationId = "graph.select" | "graph.add-node" | "graph.update-node" | "graph.move-nodes" | "graph.remove-selection" | "graph.add-edge" | "graph.update-edge" | "graph.remove-edge" | "graph.duplicate-selection" | "graph.paste" | "graph.create-group" | "graph.ungroup" | "graph.layout" | "graph.update-viewport" | "graph.replace-document" | "graph.patch" | "graph.wire-tie";
+type GraphEditorOperationId = "graph.select" | "graph.add-node" | "graph.update-node" | "graph.move-nodes" | "graph.remove-selection" | "graph.add-edge" | "graph.update-edge" | "graph.remove-edge" | "graph.duplicate-selection" | "graph.paste" | "graph.create-group" | "graph.ungroup" | "graph.collapse-groups" | "graph.layout" | "graph.update-viewport" | "graph.replace-document" | "graph.patch" | "graph.wire-tie";
 type GraphEditorOperation<TNodeData = Record<string, unknown>, TEdgeData = Record<string, unknown>, TPortType = unknown> = EditorOperation<GraphEditorDocument<TNodeData, TEdgeData, TPortType>, GraphEditorSelectionState> & {
     id: GraphEditorOperationId;
     getSelectionAfter?: (before: GraphEditorDocument<TNodeData, TEdgeData, TPortType>, after: GraphEditorDocument<TNodeData, TEdgeData, TPortType>) => GraphEditorSelectionState | null | undefined;
@@ -14,6 +14,10 @@ type GraphEditorOperation<TNodeData = Record<string, unknown>, TEdgeData = Recor
             layoutResult?: GraphEditorLayoutResult<TNodeData, TEdgeData, TPortType>;
             patch?: GraphEditorDocumentPatch;
             wireTieChange?: GraphEditorWireTieChange;
+            collapseGroups?: {
+                groupIds: string[];
+                collapsed: boolean;
+            };
         };
     };
 };

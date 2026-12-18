@@ -5,7 +5,7 @@ import { G as GraphEditorDocument, w as GraphEditorSelectionState, x as GraphEdi
 import '@moenarch/editor-core/entities';
 import '@moenarch/editor-core/viewport';
 
-type GraphEditorCommandId = "undo" | "redo" | "copy" | "paste" | "duplicate" | "delete" | "select-all" | "fit-view" | "auto-layout" | "export-json" | "import-json" | "group-selection" | "ungroup-selection" | "tie-edges" | "untie-edges" | "find-node" | "trace-upstream" | "trace-downstream";
+type GraphEditorCommandId = "undo" | "redo" | "copy" | "paste" | "duplicate" | "delete" | "select-all" | "fit-view" | "auto-layout" | "export-json" | "import-json" | "group-selection" | "ungroup-selection" | "tie-edges" | "untie-edges" | "find-node" | "trace-upstream" | "trace-downstream" | "collapse-groups" | "expand-groups";
 type GraphEditorCommand = EditorResolvedCommandDefinition<GraphEditorCommandId>;
 type GraphEditorShortcutEvent = Pick<KeyboardEvent | React.KeyboardEvent, "altKey" | "ctrlKey" | "key" | "metaKey" | "shiftKey" | "target">;
 type CreateGraphEditorCommandsOptions<TNodeData = Record<string, unknown>, TEdgeData = Record<string, unknown>, TPortType = unknown> = {

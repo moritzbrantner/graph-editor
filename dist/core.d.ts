@@ -1,4 +1,4 @@
-import { n as GraphEditorEdge, q as GraphEditorNode, s as GraphEditorPort, G as GraphEditorDocument, a as GraphEditorBounds, p as GraphEditorGroupBounds, w as GraphEditorSelectionState, e as GraphEditorConnectionValidity, c as GraphEditorConnectionInvalidReason, b as GraphEditorConnectionInput, d as GraphEditorConnectionValidationOptions, g as GraphEditorDocumentContext, k as GraphEditorDocumentNormalizationOptions, f as GraphEditorCreateGroupOptions, m as GraphEditorDuplicateNodeOptions, o as GraphEditorGroup, v as GraphEditorSelectionMode, t as GraphEditorSelectableBounds, u as GraphEditorSelectionItem, l as GraphEditorDocumentValidationOptions, h as GraphEditorDocumentDiagnostic } from './types-sxdIii8k.js';
+import { n as GraphEditorEdge, q as GraphEditorNode, s as GraphEditorPort, G as GraphEditorDocument, a as GraphEditorBounds, p as GraphEditorGroupBounds, w as GraphEditorSelectionState, e as GraphEditorConnectionValidity, c as GraphEditorConnectionInvalidReason, b as GraphEditorConnectionInput, d as GraphEditorConnectionValidationOptions, g as GraphEditorDocumentContext, k as GraphEditorDocumentNormalizationOptions, o as GraphEditorGroup, f as GraphEditorCreateGroupOptions, m as GraphEditorDuplicateNodeOptions, v as GraphEditorSelectionMode, t as GraphEditorSelectableBounds, u as GraphEditorSelectionItem, l as GraphEditorDocumentValidationOptions, h as GraphEditorDocumentDiagnostic } from './types-sxdIii8k.js';
 export { i as GraphEditorDocumentDiagnosticCode, j as GraphEditorDocumentNormalizationMode, r as GraphEditorNodeTemplate, x as GraphEditorViewport, y as GraphEditorWireTie } from './types-sxdIii8k.js';
 import { G as GraphEditorClipboardPayload, b as GraphEditorPasteResult, a as GraphEditorPasteOptions } from './clipboard-types-DROXa3OB.js';
 export { g as graphEditorClipboardFormat, a as graphEditorClipboardVersion, b as graphEditorDocumentFormat, c as graphEditorSchemaVersion } from './constants-_NXtRtPP.js';
@@ -131,6 +131,159 @@ declare function wouldCreateGraphEditorCycle<TNodeData = Record<string, unknown>
 declare function isGraphEditorDirectedAcyclicGraph<TNodeData = Record<string, unknown>, TEdgeData = Record<string, unknown>, TPortType = unknown>(document: GraphEditorDocument<TNodeData, TEdgeData, TPortType>): boolean;
 declare function topologicallySortGraphEditorNodes<TNodeData = Record<string, unknown>, TEdgeData = Record<string, unknown>, TPortType = unknown>(document: GraphEditorDocument<TNodeData, TEdgeData, TPortType>): GraphEditorNode<TNodeData, TPortType>[];
 
+/**
+ * Collapsed visual groups (#162).
+ *
+ * A group's `minimized` flag is its collapse state: presentation metadata persisted with the
+ * document, like node positions or wire ties. Collapsing never adds, removes or rewires a node or
+ * an Edge, and never turns a group into a subgraph: the projection below only decides what a
+ * renderer draws. Every consumer (canvas, minimap, fit view, hosts) reads the same projection.
+ */
+/** Width of a collapsed group card. */
+declare const graphEditorCollapsedGroupWidth = 240;
+/** Height of a collapsed group card's header (toggle, title and member count). */
+declare const graphEditorCollapsedGroupHeaderHeight = 44;
+/** Height of one boundary port row on a collapsed group card. */
+declare const graphEditorCollapsedGroupPortRowHeight = 26;
+/** Space below the last boundary port row. */
+declare const graphEditorCollapsedGroupPaddingBottom = 8;
+/** Padding around member bounds that forms an expanded group frame (and places a card). */
+declare const graphEditorGroupFramePadding = 24;
+type CollapseNode = {
+    id: string;
+    label?: string;
+    inputs?: ReadonlyArray<{
+        id: string;
+        label?: string;
+    }>;
+    outputs?: ReadonlyArray<{
+        id: string;
+        label?: string;
+    }>;
+};
+type CollapseEdge = {
+    id: string;
+    sourceNodeId: string;
+    sourcePortId: string;
+    targetNodeId: string;
+    targetPortId: string;
+};
+type CollapseGroup = Pick<GraphEditorGroup, "id" | "label" | "nodeIds" | "minimized">;
+/** The structural document shape the projection reads; GraphCanvas props satisfy it too. */
+type GraphEditorGroupCollapseDocument = {
+    nodes: readonly CollapseNode[];
+    edges: readonly CollapseEdge[];
+    groups?: readonly CollapseGroup[];
+};
+/**
+ * One boundary port of a collapsed group: a member port that has at least one Edge crossing the
+ * group boundary. Edges keep their identity and endpoints; a renderer draws them to `point`.
+ */
+type GraphEditorCollapsedGroupPort = {
+    /** Stable id: `${direction}:${nodeId}:${portId}`. */
+    id: string;
+    direction: "input" | "output";
+    nodeId: string;
+    portId: string;
+    nodeLabel: string;
+    portLabel: string;
+    /** Crossing Edges at this port, in document order. */
+    edgeIds: string[];
+    /** Anchor on the card's left (input) or right (output) side, in graph coordinates. */
+    point: {
+        x: number;
+        y: number;
+    };
+};
+type GraphEditorCollapsedGroup = {
+    groupId: string;
+    label: string;
+    /** The card: deterministic from member geometry, at the expanded frame's top-left corner. */
+    bounds: GraphEditorBounds;
+    /** The frame the group would draw expanded (member bounds plus padding). */
+    expandedBounds: GraphEditorBounds;
+    /** Members the card stands for (existing, not hidden by the host), in group order. */
+    nodeIds: string[];
+    /** Edges with both endpoints in this group: hidden while collapsed. */
+    internalEdgeIds: string[];
+    /** Edges entering the group (target inside, source outside), in document order. */
+    incomingEdgeIds: string[];
+    /** Edges leaving the group (source inside, target outside), in document order. */
+    outgoingEdgeIds: string[];
+    /** Boundary ports: inputs first, then outputs, each in member then port order. */
+    ports: GraphEditorCollapsedGroupPort[];
+};
+type GraphEditorGroupCollapseProjection = {
+    /** Collapsed groups that draw a card, in document order. */
+    groups: GraphEditorCollapsedGroup[];
+    groupById: ReadonlyMap<string, GraphEditorCollapsedGroup>;
+    /** The collapsed group that hides each member node. */
+    groupIdByNodeId: ReadonlyMap<string, string>;
+    /** Member nodes a renderer must not draw. */
+    hiddenNodeIds: ReadonlySet<string>;
+    /** Internal Edges a renderer must not draw. */
+    hiddenEdgeIds: ReadonlySet<string>;
+    /** Boundary ports of every card, in card order. */
+    ports: GraphEditorCollapsedGroupPort[];
+};
+type GraphEditorGroupCollapseOptions = {
+    /** Bounds of a node as drawn; members' bounds place the card. */
+    getNodeBounds: (node: CollapseNode) => GraphEditorBounds;
+    /** Nodes the host already hides: they neither place a card nor count as members. */
+    hiddenNodeIds?: readonly string[];
+    /** Frame padding around member bounds. Defaults to `graphEditorGroupFramePadding`. */
+    padding?: number;
+};
+/** Whether a group is collapsed (`minimized: true`). */
+declare function isGraphEditorGroupCollapsed(group: Pick<GraphEditorGroup, "minimized">): boolean;
+/** Whether any group of the document is collapsed; cheap, so renderers can skip the projection. */
+declare function hasGraphEditorCollapsedGroups(groups: readonly CollapseGroup[] | undefined): boolean;
+/**
+ * Sets the collapse state of `groupIds`. Expanding removes the flag, so a document that was never
+ * collapsed and one collapsed then expanded serialize identically. Returns the same document when
+ * nothing changes. Nodes, Edges, wire ties and every other field are untouched.
+ */
+declare function setGraphEditorGroupsCollapsed<TNodeData = Record<string, unknown>, TEdgeData = Record<string, unknown>, TPortType = unknown>(document: GraphEditorDocument<TNodeData, TEdgeData, TPortType>, groupIds: readonly string[], collapsed: boolean): GraphEditorDocument<TNodeData, TEdgeData, TPortType>;
+/**
+ * The groups a collapse (`collapsed: true`) or expand command acts on for a selection: selected
+ * groups and the groups holding selected nodes, whose state would change, in document order.
+ */
+declare function getGraphEditorGroupCollapseTargets(document: Pick<GraphEditorGroupCollapseDocument, "groups">, selection: GraphEditorSelectionState, collapsed: boolean): string[];
+/** Collapsed groups that hide any of `nodeIds`, in document order: the groups to expand to reveal them. */
+declare function getGraphEditorCollapsedGroupIdsForNodes(document: Pick<GraphEditorGroupCollapseDocument, "groups">, nodeIds: readonly string[]): string[];
+/** Height of a collapsed group card with `portCount` boundary port rows. */
+declare function getGraphEditorCollapsedGroupHeight(portCount: number): number;
+/**
+ * What a renderer draws for the document's collapsed groups: a card per collapsed group with
+ * members, the members and internal Edges it hides, and a boundary port for every member port
+ * whose Edges cross the boundary. Pure and deterministic: equal input gives equal output.
+ *
+ * - The card sits at the top-left corner of the frame the group would draw expanded, so expand
+ *   and collapse fold in place, and moving the members moves the card.
+ * - An Edge between two collapsed groups attaches to a boundary port of each.
+ * - A node in several groups belongs to the first group that lists it.
+ * - A collapsed group without visible members (empty, or all members hidden by the host) draws
+ *   no card and hides nothing.
+ */
+declare function getGraphEditorGroupCollapseProjection(document: GraphEditorGroupCollapseDocument, options: GraphEditorGroupCollapseOptions): GraphEditorGroupCollapseProjection;
+/**
+ * Which nodes and Edges collapsed groups hide, without geometry: the same membership
+ * `getGraphEditorGroupCollapseProjection` uses, for headless consumers such as selection folding
+ * or commands.
+ */
+declare function getGraphEditorCollapsedGroupMembership(document: GraphEditorGroupCollapseDocument, hiddenNodeIds?: readonly string[]): Pick<GraphEditorGroupCollapseProjection, "groupIdByNodeId" | "hiddenNodeIds" | "hiddenEdgeIds">;
+/**
+ * The selection a user can act on while groups are collapsed: a selected hidden member is
+ * replaced by its collapsed group, and selected internal Edges are dropped, so no command edits
+ * something that is not drawn. Returns the same selection when nothing is hidden.
+ */
+declare function foldGraphEditorSelectionIntoCollapsedGroups(selection: GraphEditorSelectionState, projection: Pick<GraphEditorGroupCollapseProjection, "groupIdByNodeId" | "hiddenEdgeIds">): GraphEditorSelectionState;
+/**
+ * Plain-language summary of a collapsed group for assistive technology and tooltips, for example
+ * "3 nodes; 2 incoming and 1 outgoing connection; 4 internal connections hidden".
+ */
+declare function describeGraphEditorCollapsedGroup(group: Pick<GraphEditorCollapsedGroup, "nodeIds" | "incomingEdgeIds" | "outgoingEdgeIds" | "internalEdgeIds">): string;
+
 declare function addGraphEditorNode<TNodeData = Record<string, unknown>, TEdgeData = Record<string, unknown>, TPortType = unknown>(document: GraphEditorDocument<TNodeData, TEdgeData, TPortType>, node: GraphEditorNode<TNodeData, TPortType>): GraphEditorDocument<TNodeData, TEdgeData, TPortType>;
 declare function updateGraphEditorNode<TNodeData = Record<string, unknown>, TEdgeData = Record<string, unknown>, TPortType = unknown>(document: GraphEditorDocument<TNodeData, TEdgeData, TPortType>, nodeId: string, patch: Partial<GraphEditorNode<TNodeData, TPortType>>): GraphEditorDocument<TNodeData, TEdgeData, TPortType>;
 declare function removeGraphEditorNode<TNodeData = Record<string, unknown>, TEdgeData = Record<string, unknown>, TPortType = unknown>(document: GraphEditorDocument<TNodeData, TEdgeData, TPortType>, nodeId: string): GraphEditorDocument<TNodeData, TEdgeData, TPortType>;
@@ -210,4 +363,4 @@ declare function editorSelectionToGraphEditorSelection<TNodeData = Record<string
 
 declare function validateGraphEditorDocument(value: unknown, options?: GraphEditorDocumentValidationOptions): GraphEditorDocumentDiagnostic[];
 
-export { GraphEditorBounds, GraphEditorClipboardPayload, GraphEditorConnectionInput, GraphEditorConnectionInvalidReason, GraphEditorConnectionValidationOptions, GraphEditorConnectionValidity, GraphEditorCreateGroupOptions, type GraphEditorDirectionalQueryOptions, GraphEditorDocument, GraphEditorDocumentContext, GraphEditorDocumentDiagnostic, GraphEditorDocumentNormalizationOptions, GraphEditorDocumentValidationOptions, GraphEditorDuplicateNodeOptions, GraphEditorEdge, type GraphEditorFoundationEdge, type GraphEditorFoundationNode, type GraphEditorFoundationPort, type GraphEditorGraphAdapter, type GraphEditorGraphIndex, GraphEditorGroup, GraphEditorGroupBounds, type GraphEditorIndexedEdge, type GraphEditorIndexedNode, GraphEditorNode, type GraphEditorNodeIdFilter, GraphEditorPasteOptions, GraphEditorPasteResult, GraphEditorPort, GraphEditorSelectableBounds, GraphEditorSelectionItem, GraphEditorSelectionMode, GraphEditorSelectionState, type GraphEditorSpatialDirection, GraphEditorSpatialIndex, type GraphEditorSpatialSelectionOptions, type GraphEditorSubgraph, GraphEditorWireTieChange, addGraphEditorEdge, addGraphEditorNode, changeGraphEditorWireTies, clearGraphEditorSelection, connectGraphEditorNodes, copyGraphEditorSelection, createGraphEditorDocumentContext, createGraphEditorGraphAdapter, createGraphEditorGraphIndex, createGraphEditorGroup, describeGraphEditorConnectionRejection, detectGraphEditorCycles, duplicateGraphEditorNode, duplicateGraphEditorSelection, editorSelectionToGraphEditorSelection, findGraphEditorNodeInDirection, getGraphEditorGroupBounds, getGraphEditorSelectionFromBounds, getGraphEditorSelectionFromSpatialIndex, graphEditorBoundsContainPoint, graphEditorBoundsIntersect, graphEditorConnectionRejectionFallbackText, graphEditorConnectionRejectionReasonText, graphEditorSelectionToEditorSelection, isGraphEditorDirectedAcyclicGraph, moveGraphEditorGroup, moveGraphEditorNode, normalizeGraphEditorBounds, normalizeGraphEditorDocument, normalizeGraphEditorSelection, pasteGraphEditorClipboardPayload, queryGraphEditorNodesNearBounds, removeGraphEditorEdge, removeGraphEditorNode, removeGraphEditorSelection, replaceGraphEditorSelection, toEditorGraphEdge, toEditorGraphNode, toEditorGraphPort, topologicallySortGraphEditorNodes, ungroupGraphEditorGroup, updateGraphEditorEdge, updateGraphEditorGroup, updateGraphEditorNode, updateGraphEditorSelection, validateGraphEditorConnection, validateGraphEditorDocument, wouldCreateGraphEditorCycle };
+export { GraphEditorBounds, GraphEditorClipboardPayload, type GraphEditorCollapsedGroup, type GraphEditorCollapsedGroupPort, GraphEditorConnectionInput, GraphEditorConnectionInvalidReason, GraphEditorConnectionValidationOptions, GraphEditorConnectionValidity, GraphEditorCreateGroupOptions, type GraphEditorDirectionalQueryOptions, GraphEditorDocument, GraphEditorDocumentContext, GraphEditorDocumentDiagnostic, GraphEditorDocumentNormalizationOptions, GraphEditorDocumentValidationOptions, GraphEditorDuplicateNodeOptions, GraphEditorEdge, type GraphEditorFoundationEdge, type GraphEditorFoundationNode, type GraphEditorFoundationPort, type GraphEditorGraphAdapter, type GraphEditorGraphIndex, GraphEditorGroup, GraphEditorGroupBounds, type GraphEditorGroupCollapseDocument, type GraphEditorGroupCollapseOptions, type GraphEditorGroupCollapseProjection, type GraphEditorIndexedEdge, type GraphEditorIndexedNode, GraphEditorNode, type GraphEditorNodeIdFilter, GraphEditorPasteOptions, GraphEditorPasteResult, GraphEditorPort, GraphEditorSelectableBounds, GraphEditorSelectionItem, GraphEditorSelectionMode, GraphEditorSelectionState, type GraphEditorSpatialDirection, GraphEditorSpatialIndex, type GraphEditorSpatialSelectionOptions, type GraphEditorSubgraph, GraphEditorWireTieChange, addGraphEditorEdge, addGraphEditorNode, changeGraphEditorWireTies, clearGraphEditorSelection, connectGraphEditorNodes, copyGraphEditorSelection, createGraphEditorDocumentContext, createGraphEditorGraphAdapter, createGraphEditorGraphIndex, createGraphEditorGroup, describeGraphEditorCollapsedGroup, describeGraphEditorConnectionRejection, detectGraphEditorCycles, duplicateGraphEditorNode, duplicateGraphEditorSelection, editorSelectionToGraphEditorSelection, findGraphEditorNodeInDirection, foldGraphEditorSelectionIntoCollapsedGroups, getGraphEditorCollapsedGroupHeight, getGraphEditorCollapsedGroupIdsForNodes, getGraphEditorCollapsedGroupMembership, getGraphEditorGroupBounds, getGraphEditorGroupCollapseProjection, getGraphEditorGroupCollapseTargets, getGraphEditorSelectionFromBounds, getGraphEditorSelectionFromSpatialIndex, graphEditorBoundsContainPoint, graphEditorBoundsIntersect, graphEditorCollapsedGroupHeaderHeight, graphEditorCollapsedGroupPaddingBottom, graphEditorCollapsedGroupPortRowHeight, graphEditorCollapsedGroupWidth, graphEditorConnectionRejectionFallbackText, graphEditorConnectionRejectionReasonText, graphEditorGroupFramePadding, graphEditorSelectionToEditorSelection, hasGraphEditorCollapsedGroups, isGraphEditorDirectedAcyclicGraph, isGraphEditorGroupCollapsed, moveGraphEditorGroup, moveGraphEditorNode, normalizeGraphEditorBounds, normalizeGraphEditorDocument, normalizeGraphEditorSelection, pasteGraphEditorClipboardPayload, queryGraphEditorNodesNearBounds, removeGraphEditorEdge, removeGraphEditorNode, removeGraphEditorSelection, replaceGraphEditorSelection, setGraphEditorGroupsCollapsed, toEditorGraphEdge, toEditorGraphNode, toEditorGraphPort, topologicallySortGraphEditorNodes, ungroupGraphEditorGroup, updateGraphEditorEdge, updateGraphEditorGroup, updateGraphEditorNode, updateGraphEditorSelection, validateGraphEditorConnection, validateGraphEditorDocument, wouldCreateGraphEditorCycle };

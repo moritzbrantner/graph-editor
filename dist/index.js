@@ -3,7 +3,7 @@ import {
   createGraphEditorMemoryStorage,
   loadGraphEditorRuntimePersistence,
   saveGraphEditorRuntimePersistence
-} from "./chunk-WPFCCGZD.js";
+} from "./chunk-HEZKLN2B.js";
 import {
   GraphCanvas,
   GraphCanvasDependencyTraceBar,
@@ -100,25 +100,25 @@ import {
   resolveGraphCanvasVirtualization,
   resolveGraphCanvasWheelAction,
   useGraphWorkbenchController
-} from "./chunk-YS23MDDF.js";
+} from "./chunk-ONLD62RI.js";
 import {
   parseGraphEditorDocumentJson,
   readSerializedGraphEditorDocument,
   serializeGraphEditorDocument
-} from "./chunk-KX23X3PD.js";
+} from "./chunk-KFJXH2HJ.js";
 import {
   getGraphEditorHotkeyConflicts,
   graphEditorDefaultHotkeys,
   graphEditorHotkeyDefinitions,
   resolveGraphEditorHotkeys
-} from "./chunk-FUQQE4PN.js";
+} from "./chunk-VC4VVABX.js";
 import {
   createGraphEditorCommands,
   getGraphEditorCommandFromKeyboardEvent,
   getGraphEditorShortcutLabel,
   graphEditorCommandShortcuts,
   isGraphEditorEditableTarget
-} from "./chunk-EXKDOHMS.js";
+} from "./chunk-TWN7624C.js";
 import {
   beginGraphEditorMoveInteraction,
   cancelGraphEditorInteraction,
@@ -126,7 +126,7 @@ import {
   commitGraphEditorInteractionOperation,
   createGraphEditorInteractionSession,
   previewGraphEditorMoveInteraction
-} from "./chunk-7JP3LCLC.js";
+} from "./chunk-I343BE6L.js";
 import {
   applyGraphEditorOperation,
   createGraphEditorRuntime,
@@ -136,7 +136,7 @@ import {
   resetGraphEditorRuntime,
   setGraphEditorRuntimeSelection,
   undoGraphEditorRuntime
-} from "./chunk-BPLPAV2B.js";
+} from "./chunk-YGETISHE.js";
 import {
   createGraphEditorPluginRegistry,
   getGraphEditorPluginDiagnostics,
@@ -151,10 +151,11 @@ import {
   readGraphEditorOperationLog,
   serializeGraphEditorOperation,
   serializeGraphEditorOperationLog
-} from "./chunk-C7RXQB4R.js";
+} from "./chunk-J6EZON2C.js";
 import {
   createGraphEditorAddEdgeOperation,
   createGraphEditorAddNodeOperation,
+  createGraphEditorCollapseGroupsOperation,
   createGraphEditorCreateGroupOperation,
   createGraphEditorDuplicateSelectionOperation,
   createGraphEditorLayoutOperation,
@@ -170,13 +171,13 @@ import {
   createGraphEditorUpdateNodeOperation,
   createGraphEditorUpdateViewportOperation,
   createGraphEditorWireTieOperation
-} from "./chunk-3MKV43NA.js";
+} from "./chunk-CVMZZUQL.js";
 import {
   applyGraphEditorDocumentPatch,
   diffGraphEditorDocuments,
   invertEditorPatch,
   isEditorPatchEmpty
-} from "./chunk-VXDOXZFO.js";
+} from "./chunk-TP6JV74C.js";
 import {
   getGraphEditorNodeBodyHeight,
   getGraphEditorNodeGeometry,
@@ -190,7 +191,7 @@ import {
   graphEditorNodePortRowGap,
   graphEditorNodePortRowHeight,
   layoutGraphEditorDocument
-} from "./chunk-IW7ZKM6H.js";
+} from "./chunk-MUSM5SJX.js";
 import {
   GraphEditorDocumentValidationError,
   addGraphEditorEdge,
@@ -208,6 +209,7 @@ import {
   createGraphEditorNodeSearch,
   createGraphEditorSpatialIndex,
   createGraphEditorWireTieId,
+  describeGraphEditorCollapsedGroup,
   describeGraphEditorConnectionRejection,
   describeGraphEditorDependencyTrace,
   detectGraphEditorCycles,
@@ -215,8 +217,14 @@ import {
   duplicateGraphEditorSelection,
   editorSelectionToGraphEditorSelection,
   findGraphEditorNodeInDirection,
+  foldGraphEditorSelectionIntoCollapsedGroups,
   followGraphEditorWireTiesToNodes,
+  getGraphEditorCollapsedGroupHeight,
+  getGraphEditorCollapsedGroupIdsForNodes,
+  getGraphEditorCollapsedGroupMembership,
   getGraphEditorGroupBounds,
+  getGraphEditorGroupCollapseProjection,
+  getGraphEditorGroupCollapseTargets,
   getGraphEditorSelectionFromBounds,
   getGraphEditorSelectionFromSpatialIndex,
   getGraphEditorWireTieByEdgeId,
@@ -224,14 +232,21 @@ import {
   graphEditorBoundsIntersect,
   graphEditorClipboardFormat,
   graphEditorClipboardVersion,
+  graphEditorCollapsedGroupHeaderHeight,
+  graphEditorCollapsedGroupPaddingBottom,
+  graphEditorCollapsedGroupPortRowHeight,
+  graphEditorCollapsedGroupWidth,
   graphEditorConnectionRejectionFallbackText,
   graphEditorConnectionRejectionReasonText,
   graphEditorDocumentAdapter,
   graphEditorDocumentFormat,
+  graphEditorGroupFramePadding,
   graphEditorNodeSearchDefaultLimit,
   graphEditorSchemaVersion,
   graphEditorSelectionToEditorSelection,
+  hasGraphEditorCollapsedGroups,
   isGraphEditorDirectedAcyclicGraph,
+  isGraphEditorGroupCollapsed,
   moveGraphEditorGroup,
   moveGraphEditorNode,
   normalizeGraphEditorBounds,
@@ -247,6 +262,7 @@ import {
   removeGraphEditorNode,
   removeGraphEditorSelection,
   replaceGraphEditorSelection,
+  setGraphEditorGroupsCollapsed,
   toEditorGraphEdge,
   toEditorGraphNode,
   toEditorGraphPort,
@@ -260,7 +276,7 @@ import {
   validateGraphEditorConnection,
   validateGraphEditorDocument,
   wouldCreateGraphEditorCycle
-} from "./chunk-JKOOWU42.js";
+} from "./chunk-52M7KF7U.js";
 
 // src/spatial.ts
 function nudgeGraphEditorNodes(document, nodeIds, delta) {
@@ -434,6 +450,7 @@ export {
   createGraphCanvasWorkCounters,
   createGraphEditorAddEdgeOperation,
   createGraphEditorAddNodeOperation,
+  createGraphEditorCollapseGroupsOperation,
   createGraphEditorCommands,
   createGraphEditorCreateGroupOperation,
   createGraphEditorDocumentContext,
@@ -465,6 +482,7 @@ export {
   createGraphWorkbenchPaletteCategoryGroups,
   describeGraphCanvasConnectionRejection,
   describeGraphCanvasNodeFinderResult,
+  describeGraphEditorCollapsedGroup,
   describeGraphEditorConnectionRejection,
   describeGraphEditorDependencyTrace,
   describeGraphNodeOverview,
@@ -478,6 +496,7 @@ export {
   filterGraphWorkbenchPaletteTemplates,
   findGraphCanvasEdgeNearPoint,
   findGraphEditorNodeInDirection,
+  foldGraphEditorSelectionIntoCollapsedGroups,
   followGraphEditorWireTiesToNodes,
   getGraphCanvasConnectionTargets,
   getGraphCanvasConnectionValidity,
@@ -498,8 +517,13 @@ export {
   getGraphCanvasWireTieHandleSize,
   getGraphCanvasWireTieRoutes,
   getGraphCanvasWireTieSlotOffset,
+  getGraphEditorCollapsedGroupHeight,
+  getGraphEditorCollapsedGroupIdsForNodes,
+  getGraphEditorCollapsedGroupMembership,
   getGraphEditorCommandFromKeyboardEvent,
   getGraphEditorGroupBounds,
+  getGraphEditorGroupCollapseProjection,
+  getGraphEditorGroupCollapseTargets,
   getGraphEditorHotkeyConflicts,
   getGraphEditorNodeBodyHeight,
   getGraphEditorNodeGeometry,
@@ -542,12 +566,17 @@ export {
   graphEditorBoundsIntersect,
   graphEditorClipboardFormat,
   graphEditorClipboardVersion,
+  graphEditorCollapsedGroupHeaderHeight,
+  graphEditorCollapsedGroupPaddingBottom,
+  graphEditorCollapsedGroupPortRowHeight,
+  graphEditorCollapsedGroupWidth,
   graphEditorCommandShortcuts,
   graphEditorConnectionRejectionFallbackText,
   graphEditorConnectionRejectionReasonText,
   graphEditorDefaultHotkeys,
   graphEditorDocumentAdapter,
   graphEditorDocumentFormat,
+  graphEditorGroupFramePadding,
   graphEditorHotkeyDefinitions,
   graphEditorNodeCompactHeight,
   graphEditorNodeCompactWidth,
@@ -567,6 +596,7 @@ export {
   graphNodeInteractiveSelector,
   graphEditorCommandShortcuts as graphWorkbenchCommandShortcuts,
   graphWorkbenchOverlayMargin,
+  hasGraphEditorCollapsedGroups,
   invertEditorPatch as invertGraphEditorDocumentPatch,
   isGraphCanvasBoundsInView,
   isGraphCanvasChromeTarget,
@@ -574,6 +604,7 @@ export {
   isGraphEditorDirectedAcyclicGraph,
   isEditorPatchEmpty as isGraphEditorDocumentPatchEmpty,
   isGraphEditorEditableTarget,
+  isGraphEditorGroupCollapsed,
   isGraphNodeContentTarget,
   isGraphNodeDragTarget,
   isGraphEditorEditableTarget as isGraphWorkbenchEditableTarget,
@@ -621,6 +652,7 @@ export {
   serializeGraphEditorDocument,
   serializeGraphEditorOperation,
   serializeGraphEditorOperationLog,
+  setGraphEditorGroupsCollapsed,
   setGraphEditorRuntimeSelection,
   snapGraphEditorNodesToGrid,
   toEditorGraphEdge,

@@ -1,9 +1,9 @@
 import {
   applyGraphEditorDocumentPatch
-} from "./chunk-VXDOXZFO.js";
+} from "./chunk-TP6JV74C.js";
 import {
   layoutGraphEditorDocument
-} from "./chunk-IW7ZKM6H.js";
+} from "./chunk-MUSM5SJX.js";
 import {
   addGraphEditorEdge,
   addGraphEditorNode,
@@ -16,12 +16,13 @@ import {
   pasteGraphEditorClipboardPayload,
   removeGraphEditorEdge,
   removeGraphEditorSelection,
+  setGraphEditorGroupsCollapsed,
   ungroupGraphEditorGroup,
   updateGraphEditorEdge,
   updateGraphEditorNode,
   validateGraphEditorConnection,
   validateGraphEditorDocument
-} from "./chunk-JKOOWU42.js";
+} from "./chunk-52M7KF7U.js";
 
 // src/operations/clipboard.ts
 function createGraphEditorDuplicateSelectionOperation(selection, options = {}) {
@@ -220,6 +221,19 @@ function createGraphEditorEdgeId(document, connection) {
 }
 var createUniqueId = createUniqueEditorId;
 
+// src/operations/group-collapse.ts
+function createGraphEditorCollapseGroupsOperation(groupIds, collapsed, options = {}) {
+  const plural = groupIds.length === 1 ? "group" : "groups";
+  return {
+    id: "graph.collapse-groups",
+    label: `${collapsed ? "Collapse" : "Expand"} ${plural}`,
+    apply: (document) => setGraphEditorGroupsCollapsed(document, groupIds, collapsed),
+    metadata: { graphEditor: { collapseGroups: { groupIds: [...groupIds], collapsed } } },
+    selectionBefore: options.selectionBefore,
+    selectionAfter: options.selectionAfter
+  };
+}
+
 // src/operations/node-selection.ts
 function createGraphEditorSelectOperation(selection, selectionBefore) {
   return {
@@ -317,6 +331,7 @@ export {
   createGraphEditorAddEdgeOperation,
   createGraphEditorUpdateEdgeOperation,
   createGraphEditorRemoveEdgeOperation,
+  createGraphEditorCollapseGroupsOperation,
   createGraphEditorSelectOperation,
   createGraphEditorAddNodeOperation,
   createGraphEditorUpdateNodeOperation,

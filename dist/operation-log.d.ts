@@ -2,7 +2,7 @@ import { EditorOperationLogMigrations, SerializedEditorOperation, SerializedEdit
 import { q as GraphEditorNode, w as GraphEditorSelectionState, n as GraphEditorEdge, x as GraphEditorViewport, G as GraphEditorDocument } from './types-sxdIii8k.js';
 import { G as GraphEditorWireTieChange } from './wire-ties-BlIQpHIX.js';
 import { GraphEditorLayoutOptions } from './layout.js';
-import { G as GraphEditorOperation } from './types-BsSyb75i.js';
+import { G as GraphEditorOperation } from './types-DjO_MbZ4.js';
 import { GraphEditorDocumentPatch } from './patches.js';
 import '@moenarch/editor-core/entities';
 import '@moenarch/editor-core/viewport';
@@ -44,6 +44,10 @@ type GraphEditorSerializedOperationPayload<TNodeData = Record<string, unknown>, 
 } | {
     type: "graph.ungroup";
     groupIds: string[];
+} | {
+    type: "graph.collapse-groups";
+    groupIds: string[];
+    collapsed: boolean;
 } | {
     type: "graph.layout";
     options?: GraphEditorLayoutOptions<TNodeData>;

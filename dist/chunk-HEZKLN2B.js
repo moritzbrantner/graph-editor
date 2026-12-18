@@ -1,9 +1,9 @@
 import {
   replaceGraphEditorRuntimeCoreState
-} from "./chunk-BPLPAV2B.js";
+} from "./chunk-YGETISHE.js";
 import {
   normalizeGraphEditorDocument
-} from "./chunk-JKOOWU42.js";
+} from "./chunk-52M7KF7U.js";
 
 // src/persistence.ts
 import {

@@ -1,6 +1,6 @@
 import { EditorEntityId, EditorPoint } from '@moenarch/editor-core/entities';
 import { G as GraphEditorDocument, b as GraphEditorConnectionInput } from './types-sxdIii8k.js';
-import { G as GraphEditorOperation } from './types-BsSyb75i.js';
+import { G as GraphEditorOperation } from './types-DjO_MbZ4.js';
 import { a as GraphEditorRuntimeState } from './types-Dy3qjNTA.js';
 import '@moenarch/editor-core/viewport';
 import '@moenarch/editor-core/operations';

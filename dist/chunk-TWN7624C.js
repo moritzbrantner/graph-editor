@@ -1,6 +1,7 @@
 import {
+  getGraphEditorGroupCollapseTargets,
   getGraphEditorWireTieByEdgeId
-} from "./chunk-JKOOWU42.js";
+} from "./chunk-52M7KF7U.js";
 
 // src/commands.ts
 import {
@@ -30,7 +31,9 @@ var graphEditorCommandShortcuts = {
   "untie-edges": [],
   "find-node": ["Mod+F"],
   "trace-upstream": [],
-  "trace-downstream": []
+  "trace-downstream": [],
+  "collapse-groups": ["Mod+ArrowUp"],
+  "expand-groups": ["Mod+ArrowDown"]
 };
 function createGraphEditorCommands(options) {
   const definitions = createGraphEditorCommandDefinitions(options);
@@ -98,7 +101,13 @@ function createGraphEditorCommandDefinitions(options) {
     }),
     command("find-node", options, hotkeys, { canRun: () => true }),
     command("trace-upstream", options, hotkeys, { canRun: () => nodeSelectionCount > 0 }),
-    command("trace-downstream", options, hotkeys, { canRun: () => nodeSelectionCount > 0 })
+    command("trace-downstream", options, hotkeys, { canRun: () => nodeSelectionCount > 0 }),
+    command("collapse-groups", options, hotkeys, {
+      canRun: () => getGraphEditorGroupCollapseTargets(options.context.document, selection, true).length > 0
+    }),
+    command("expand-groups", options, hotkeys, {
+      canRun: () => getGraphEditorGroupCollapseTargets(options.context.document, selection, false).length > 0
+    })
   ];
 }
 function command(id, options, hotkeys, config) {
@@ -132,7 +141,9 @@ var graphEditorCommandLabels = {
   "untie-edges": "Untie connections",
   "find-node": "Find node",
   "trace-upstream": "Trace upstream",
-  "trace-downstream": "Trace downstream"
+  "trace-downstream": "Trace downstream",
+  "collapse-groups": "Collapse group",
+  "expand-groups": "Expand group"
 };
 
 export {

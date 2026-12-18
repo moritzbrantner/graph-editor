@@ -1,6 +1,7 @@
 import {
   createGraphEditorAddEdgeOperation,
   createGraphEditorAddNodeOperation,
+  createGraphEditorCollapseGroupsOperation,
   createGraphEditorCreateGroupOperation,
   createGraphEditorLayoutOperation,
   createGraphEditorMoveNodesOperation,
@@ -13,10 +14,10 @@ import {
   createGraphEditorUpdateNodeOperation,
   createGraphEditorUpdateViewportOperation,
   createGraphEditorWireTieOperation
-} from "./chunk-3MKV43NA.js";
+} from "./chunk-CVMZZUQL.js";
 import {
   validateGraphEditorDocument
-} from "./chunk-JKOOWU42.js";
+} from "./chunk-52M7KF7U.js";
 
 // src/operation-log.ts
 import {
@@ -36,6 +37,7 @@ var graphEditorOperationTypes = {
   "graph.remove-edge": true,
   "graph.create-group": true,
   "graph.ungroup": true,
+  "graph.collapse-groups": true,
   "graph.layout": true,
   "graph.update-viewport": true,
   "graph.replace-document": true,
@@ -91,6 +93,12 @@ var graphEditorOperationPayloadValidators = {
   },
   "graph.ungroup": (payload, path) => {
     requireStringArray(payload.groupIds, joinPath(path, "groupIds"), "Group ids");
+  },
+  "graph.collapse-groups": (payload, path) => {
+    requireStringArray(payload.groupIds, joinPath(path, "groupIds"), "Group ids");
+    if (typeof payload.collapsed !== "boolean") {
+      throwParseIssue(joinPath(path, "collapsed"), "Group collapse state must be a boolean.");
+    }
   },
   "graph.layout": (payload, path) => {
     assertGraphEditorLayoutOptionsShape(payload.options, joinPath(path, "options"));
@@ -237,6 +245,11 @@ function graphEditorOperationFromSerializedOperation(operation) {
       };
     case "graph.ungroup":
       return { ...createGraphEditorUngroupOperation(payload.groupIds), ...common };
+    case "graph.collapse-groups":
+      return {
+        ...createGraphEditorCollapseGroupsOperation(payload.groupIds, payload.collapsed),
+        ...common
+      };
     case "graph.layout":
       return { ...createGraphEditorLayoutOperation(payload.options), ...common };
     case "graph.update-viewport":
