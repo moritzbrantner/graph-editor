@@ -85,6 +85,7 @@ const modules = [
       "getGraphNodeDragOwnership",
       "GraphWorkbench",
       "GraphWorkbenchContextPad",
+      "GraphWorkbenchAlignMenu",
       "GraphWorkbenchHotkeySettings",
       "InspectorPanel",
       "getGraphCanvasWireTieRoutes",

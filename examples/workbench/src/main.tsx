@@ -31,9 +31,6 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
 import { ConnectionDropFixture } from "./connection-drop-fixture";
-import { EdgeInsertFixture } from "./edge-insert-fixture";
-import { FindAndTraceFixture } from "./find-and-trace-fixture";
-import { OverlayPressFixture } from "./overlay-press-fixture";
 import {
   ProcessMap,
   type ProcessMapStatus,
@@ -48,11 +45,16 @@ import {
   type RelationshipMapNode,
   type RelationshipMapTone,
 } from "./diagram-examples";
+import { EdgeInsertFixture } from "./edge-insert-fixture";
+import { FindAndTraceFixture } from "./find-and-trace-fixture";
+import { useWorkbenchGroupActions } from "./group-actions";
 import {
   createLargeGraphEdges,
   createLargeGraphNodes,
   createLargeGraphWireTies,
 } from "./large-graph-fixtures";
+import { OverlayPressFixture } from "./overlay-press-fixture";
+import { SemanticZoomFixture } from "./semantic-zoom-fixture";
 import { playgroundShellActions, readOnlySettingId } from "./shell-preferences";
 import {
   ShellPreferencesPanel,
@@ -60,9 +62,7 @@ import {
   usePlaygroundShellBindings,
   useStudioColorScheme,
 } from "./shell-preferences-panel";
-import { SemanticZoomFixture } from "./semantic-zoom-fixture";
 import { SurfaceGesturesFixture } from "./surface-gestures-fixture";
-import { WorkbenchViewportFixture } from "./workbench-viewport-fixture";
 import {
   cloneWorkbenchExampleDocument,
   defaultWorkbenchExample,
@@ -71,6 +71,7 @@ import {
   type WorkflowNodeData,
   type WorkflowPortType,
 } from "./workbench-examples";
+import { WorkbenchViewportFixture } from "./workbench-viewport-fixture";
 
 import "./styles.css";
 
@@ -1054,6 +1055,11 @@ function WorkflowExample({
   });
   const selectedExample =
     workbenchExamples.find((example) => example.id === exampleId) ?? defaultWorkbenchExample;
+  const groupActions = useWorkbenchGroupActions<
+    WorkflowNodeData,
+    WorkflowEdgeData,
+    WorkflowPortType
+  >();
   const [runtime, setRuntime] = React.useState(() =>
     createGraphEditorRuntime<WorkflowNodeData, WorkflowEdgeData, WorkflowPortType>({
       initialDocument: normalizeGraphEditorDocument(cloneWorkbenchExampleDocument(selectedExample)),
@@ -1174,6 +1180,7 @@ function WorkflowExample({
         readOnly={readOnly}
         className="h-[calc(100dvh-13rem)] min-h-[34rem]"
         onRuntimeChange={commitWorkbenchRuntime}
+        {...groupActions}
       />
     </section>
   );

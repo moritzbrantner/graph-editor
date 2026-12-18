@@ -67,6 +67,9 @@ export function GraphWorkbench<
     getNodeDropOnEdge,
     onNodeDropOnEdge,
     getEdgeMenuItems,
+    getGroupMenuItems,
+    groupMenuLabel,
+    renderGroupTitle,
     surfaceGestures,
     semanticZoom,
     nodeFinder,
@@ -293,6 +296,9 @@ export function GraphWorkbench<
                 getNodeDropOnEdge={getNodeDropOnEdge}
                 onNodeDropOnEdge={onNodeDropOnEdge}
                 getEdgeMenuItems={getEdgeMenuItems}
+                getGroupMenuItems={getGroupMenuItems}
+                groupMenuLabel={groupMenuLabel}
+                renderGroupTitle={renderGroupTitle}
                 surfaceGestures={surfaceGestures}
                 semanticZoom={semanticZoom}
                 nodeFinder={nodeFinder}

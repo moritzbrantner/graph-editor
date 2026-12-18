@@ -229,6 +229,40 @@ type GraphCanvasEdgeMenuItem = {
   onSelect?: (edge: GraphCanvasEdge, context: GraphCanvasEdgeMenuContext) => void;
 };
 
+/** How a group menu was opened, and where (#221). */
+type GraphCanvasGroupMenuContext = {
+  /**
+   * `pointer` for the menu trigger, a right-click or a long-press; `keyboard` for the trigger
+   * activated by a key, or ContextMenu or Shift+F10 on a focused frame or card.
+   */
+  input: "pointer" | "keyboard";
+  /**
+   * The press point, or for the trigger and the keyboard the menu's anchor: the trigger when it is
+   * in view, else the visible part of the frame's header or the card's. Graph coordinates.
+   */
+  graphPoint: GraphCanvasPoint;
+  /** The same point in client (viewport) pixels, for placing a follow-up host menu. */
+  clientPoint: GraphCanvasPoint;
+};
+
+/** One action in a group's menu (#221). */
+type GraphCanvasGroupMenuItem = {
+  id: string;
+  label: React.ReactNode;
+  disabled?: boolean;
+  destructive?: boolean;
+  onSelect?: (group: GraphCanvasGroup, context: GraphCanvasGroupMenuContext) => void;
+};
+
+/** What `renderGroupTitle` draws a title for (#221). */
+type GraphCanvasGroupTitleContext = {
+  group: GraphCanvasGroup;
+  /** Whether the group is drawn as a collapsed card rather than an expanded frame. */
+  collapsed: boolean;
+  selected: boolean;
+  readOnly: boolean;
+};
+
 /** The roots and direction of a dependency trace (#161). */
 type GraphCanvasDependencyTrace = {
   nodeIds: readonly string[];
@@ -379,6 +413,25 @@ type GraphCanvasProps = Omit<React.ComponentProps<"div">, "onChange"> & {
   getEdgeMenuItems?: (edge: GraphCanvasEdge) => GraphCanvasEdgeMenuItem[];
   /** Heading of the Edge menu (default: the Edge's endpoints, "Source · port → Target · port"). */
   edgeMenuLabel?: React.ReactNode;
+  /**
+   * Context actions for a group (#221). A non-empty list adds a "…" trigger at the right of the
+   * expanded frame's title chip and of the collapsed card's header. A right-click or a touch
+   * long-press anywhere on the frame or card opens the menu at the press point, so it stays
+   * reachable when the trigger is out of view, and ContextMenu or Shift+F10 on a focused frame or
+   * card opens it at the trigger, or at the visible part of the header. Opening selects the group;
+   * closing returns focus to the trigger or the frame. An empty list shows no trigger and opens
+   * nothing. It is called while rendering each frame, so keep it cheap.
+   */
+  getGroupMenuItems?: (group: GraphCanvasGroup) => GraphCanvasGroupMenuItem[];
+  /** Heading of the group menu (default: the group's label). */
+  groupMenuLabel?: React.ReactNode;
+  /**
+   * Replaces a group's title in the frame's title chip or the card's header (#221), for example
+   * with an inline rename field. Return undefined for the default title. The title area is an
+   * overlay: presses there never select or drag the group, and keys there are no canvas
+   * shortcuts. The frame keeps the group's label as its accessible name.
+   */
+  renderGroupTitle?: (context: GraphCanvasGroupTitleContext) => React.ReactNode | undefined;
   onConnectionComplete?: (connection: GraphCanvasConnection) => boolean | void;
   onConnectionDisconnect?: (edge: GraphCanvasEdge, reason: GraphCanvasDisconnectReason) => void;
   onConnectionCreate?: (connection: GraphCanvasConnection) => boolean | void;
@@ -1490,6 +1543,8 @@ function isGraphCanvasInteractiveTarget(target: EventTarget) {
           "[data-slot='workflow-builder-edge-hit']",
           "[data-slot='workflow-builder-edge-handle']",
           "[data-slot='workflow-builder-group']",
+          "[data-slot='workflow-builder-group-toggle']",
+          "[data-slot='workflow-builder-group-menu-trigger']",
           "[data-slot='workflow-node-port']",
           "[data-slot='workflow-node-minimize']",
           "[data-slot='workflow-node-menu-trigger']",
@@ -1683,6 +1738,9 @@ export type {
   GraphCanvasEdgeMenuContext,
   GraphCanvasEdgeMenuItem,
   GraphCanvasGroup,
+  GraphCanvasGroupMenuContext,
+  GraphCanvasGroupMenuItem,
+  GraphCanvasGroupTitleContext,
   GraphCanvasKeyboardDirection,
   GraphCanvasNodeFinderOptions,
   GraphCanvasNodeData,

@@ -30,6 +30,8 @@ import {
   type GraphCanvasEdgeDropInput,
   type GraphCanvasEdgeDropVerdict,
   type GraphCanvasEdgeMenuItem,
+  type GraphCanvasGroupMenuItem,
+  type GraphCanvasGroupTitleContext,
 } from "../graph-canvas/index-core";
 import { type GraphCanvasSemanticZoom } from "../graph-canvas/semantic-zoom";
 import { type GraphCanvasSurfaceGestures } from "../graph-canvas/surface-gestures";
@@ -427,6 +429,25 @@ export type GraphWorkbenchProps<
     edge: GraphCanvasEdge,
     controller: GraphWorkbenchController<TNodeData, TEdgeData, TPortType>,
   ) => GraphCanvasEdgeMenuItem[];
+  /**
+   * `GraphCanvas` `getGroupMenuItems` (#221): context actions of a group, from the "…" trigger on
+   * its frame or card, a right-click, a touch long-press, or ContextMenu/Shift+F10. Commit edits
+   * through `controller.actions`, for example `ungroupSelection` (opening selects the group).
+   */
+  getGroupMenuItems?: (
+    group: GraphEditorGroup,
+    controller: GraphWorkbenchController<TNodeData, TEdgeData, TPortType>,
+  ) => GraphCanvasGroupMenuItem[];
+  /** `GraphCanvas` `groupMenuLabel` (#221): heading of the group menu (default: its label). */
+  groupMenuLabel?: React.ReactNode;
+  /**
+   * `GraphCanvas` `renderGroupTitle` (#221): replaces a group's title, for example with an inline
+   * rename field. Return undefined for the default title.
+   */
+  renderGroupTitle?: (
+    context: Omit<GraphCanvasGroupTitleContext, "group"> & { group: GraphEditorGroup },
+    controller: GraphWorkbenchController<TNodeData, TEdgeData, TPortType>,
+  ) => React.ReactNode | undefined;
   commands?:
     | GraphWorkbenchAction[]
     | ((
