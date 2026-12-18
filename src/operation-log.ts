@@ -7,7 +7,19 @@ import {
   type SerializedEditorOperation,
   type SerializedEditorOperationLog,
 } from "@moenarch/editor-core/operations";
-import { EditorJsonParseError, type EditorParseIssue } from "@moenarch/editor-core/serialization";
+import { isEditorRecord } from "@moenarch/editor-core/json";
+import {
+  EditorJsonParseError,
+  joinEditorParsePath,
+  requireEditorArray,
+  requireEditorBoolean,
+  requireEditorFiniteNumber,
+  requireEditorRecord,
+  requireEditorString,
+  requireEditorStringArray,
+  throwEditorParseIssue,
+  type EditorParseIssue,
+} from "@moenarch/editor-core/serialization";
 
 import {
   validateGraphEditorDocument,
@@ -99,72 +111,105 @@ type GraphEditorOperationPayloadValidator = (
 
 const graphEditorOperationPayloadValidators = {
   "graph.add-node": (payload, path) => {
-    assertGraphEditorNodeShape(payload.node, joinPath(path, "node"));
+    assertGraphEditorNodeShape(payload.node, joinEditorParsePath(path, "node"));
   },
   "graph.update-node": (payload, path) => {
-    requireNonEmptyString(payload.nodeId, joinPath(path, "nodeId"), "Node id");
-    const patch = requireRecord(payload.patch, joinPath(path, "patch"), "Node patch");
-    assertGraphEditorNodePatchShape(patch, joinPath(path, "patch"));
+    requireEditorString(payload.nodeId, joinEditorParsePath(path, "nodeId"), {
+      nonEmpty: "trimmed",
+      message: "Node id must be a non-empty string.",
+    });
+    const patch = requireEditorRecord(payload.patch, joinEditorParsePath(path, "patch"), {
+      message: "Node patch must be an object.",
+    });
+    assertGraphEditorNodePatchShape(patch, joinEditorParsePath(path, "patch"));
   },
   "graph.move-nodes": (payload, path) => {
-    const positions = requireRecord(
+    const positions = requireEditorRecord(
       payload.positionsByNodeId,
-      joinPath(path, "positionsByNodeId"),
-      "Node positions",
+      joinEditorParsePath(path, "positionsByNodeId"),
+      { message: "Node positions must be an object." },
     );
     for (const [nodeId, position] of Object.entries(positions)) {
       if (!nodeId.trim()) {
-        throwParseIssue(joinPath(path, "positionsByNodeId"), "Node position id is required.");
+        throwEditorParseIssue(
+          joinEditorParsePath(path, "positionsByNodeId"),
+          "Node position id is required.",
+        );
       }
-      assertFinitePoint(position, joinPath(joinPath(path, "positionsByNodeId"), nodeId));
+      assertFinitePoint(
+        position,
+        joinEditorParsePath(joinEditorParsePath(path, "positionsByNodeId"), nodeId),
+      );
     }
   },
   "graph.remove-selection": (payload, path) => {
-    assertGraphEditorSelectionShape(payload.selection, joinPath(path, "selection"));
+    assertGraphEditorSelectionShape(payload.selection, joinEditorParsePath(path, "selection"));
   },
   "graph.add-edge": (payload, path) => {
-    assertGraphEditorEdgeShape(payload.edge, joinPath(path, "edge"));
+    assertGraphEditorEdgeShape(payload.edge, joinEditorParsePath(path, "edge"));
   },
   "graph.update-edge": (payload, path) => {
-    requireNonEmptyString(payload.edgeId, joinPath(path, "edgeId"), "Edge id");
-    const patch = requireRecord(payload.patch, joinPath(path, "patch"), "Edge patch");
-    assertGraphEditorEdgePatchShape(patch, joinPath(path, "patch"));
+    requireEditorString(payload.edgeId, joinEditorParsePath(path, "edgeId"), {
+      nonEmpty: "trimmed",
+      message: "Edge id must be a non-empty string.",
+    });
+    const patch = requireEditorRecord(payload.patch, joinEditorParsePath(path, "patch"), {
+      message: "Edge patch must be an object.",
+    });
+    assertGraphEditorEdgePatchShape(patch, joinEditorParsePath(path, "patch"));
   },
   "graph.remove-edge": (payload, path) => {
-    requireNonEmptyString(payload.edgeId, joinPath(path, "edgeId"), "Edge id");
+    requireEditorString(payload.edgeId, joinEditorParsePath(path, "edgeId"), {
+      nonEmpty: "trimmed",
+      message: "Edge id must be a non-empty string.",
+    });
   },
   "graph.create-group": (payload, path) => {
-    requireStringArray(payload.nodeIds, joinPath(path, "nodeIds"), "Group node ids");
+    requireEditorStringArray(payload.nodeIds, joinEditorParsePath(path, "nodeIds"), {
+      nonEmpty: "trimmed",
+      message: "Group node ids must be an array of non-empty strings.",
+    });
     if (payload.id !== undefined) {
-      requireNonEmptyString(payload.id, joinPath(path, "id"), "Group id");
+      requireEditorString(payload.id, joinEditorParsePath(path, "id"), {
+        nonEmpty: "trimmed",
+        message: "Group id must be a non-empty string.",
+      });
     }
-    if (payload.label !== undefined && typeof payload.label !== "string") {
-      throwParseIssue(joinPath(path, "label"), "Group label must be a string.");
+    if (payload.label !== undefined) {
+      requireEditorString(payload.label, joinEditorParsePath(path, "label"), {
+        message: "Group label must be a string.",
+      });
     }
   },
   "graph.ungroup": (payload, path) => {
-    requireStringArray(payload.groupIds, joinPath(path, "groupIds"), "Group ids");
+    requireEditorStringArray(payload.groupIds, joinEditorParsePath(path, "groupIds"), {
+      nonEmpty: "trimmed",
+      message: "Group ids must be an array of non-empty strings.",
+    });
   },
   "graph.collapse-groups": (payload, path) => {
-    requireStringArray(payload.groupIds, joinPath(path, "groupIds"), "Group ids");
-    if (typeof payload.collapsed !== "boolean") {
-      throwParseIssue(joinPath(path, "collapsed"), "Group collapse state must be a boolean.");
-    }
+    requireEditorStringArray(payload.groupIds, joinEditorParsePath(path, "groupIds"), {
+      nonEmpty: "trimmed",
+      message: "Group ids must be an array of non-empty strings.",
+    });
+    requireEditorBoolean(payload.collapsed, joinEditorParsePath(path, "collapsed"), {
+      message: "Group collapse state must be a boolean.",
+    });
   },
   "graph.layout": (payload, path) => {
-    assertGraphEditorLayoutOptionsShape(payload.options, joinPath(path, "options"));
+    assertGraphEditorLayoutOptionsShape(payload.options, joinEditorParsePath(path, "options"));
   },
   "graph.update-viewport": (payload, path) => {
-    assertGraphEditorViewportShape(payload.viewport, joinPath(path, "viewport"));
+    assertGraphEditorViewportShape(payload.viewport, joinEditorParsePath(path, "viewport"));
   },
   "graph.replace-document": (payload, path) => {
-    assertGraphEditorDocumentShape(payload.document, joinPath(path, "document"));
+    assertGraphEditorDocumentShape(payload.document, joinEditorParsePath(path, "document"));
   },
   "graph.patch": (payload, path) => {
-    assertGraphEditorPatchShape(payload.patch, joinPath(path, "patch"));
+    assertGraphEditorPatchShape(payload.patch, joinEditorParsePath(path, "patch"));
   },
   "graph.wire-tie": (payload, path) => {
-    assertGraphEditorWireTieChangeShape(payload.change, joinPath(path, "change"));
+    assertGraphEditorWireTieChangeShape(payload.change, joinEditorParsePath(path, "change"));
   },
   "graph.duplicate-selection": (payload, path) => {
     assertUnsupportedPayloadShape(payload, path);
@@ -217,30 +262,31 @@ export const graphEditorOperationLogAdapter: EditorOperationLogAdapter<GraphEdit
     format: graphEditorOperationLogFormat,
     schemaVersion: graphEditorOperationLogSchemaVersion,
     read(input, path = "") {
-      if (!isRecord(input)) {
-        throw new EditorJsonParseError([{ path, message: "Graph operation must be an object." }]);
+      const operation = requireEditorRecord(input, path, {
+        message: "Graph operation must be an object.",
+      });
+      requireEditorString(operation.id, joinEditorParsePath(path, "id"), {
+        nonEmpty: "trimmed",
+        message: "Operation id is required.",
+      });
+      if (!isGraphEditorOperationType(operation.type)) {
+        throwEditorParseIssue(
+          joinEditorParsePath(path, "type"),
+          "Graph operation type is unsupported.",
+        );
       }
-      if (typeof input.id !== "string" || !input.id.trim()) {
-        throw new EditorJsonParseError([
-          { path: joinPath(path, "id"), message: "Operation id is required." },
-        ]);
+      const payload = operation.payload;
+      if (!isEditorRecord(payload) || payload.type !== operation.type) {
+        throwEditorParseIssue(
+          joinEditorParsePath(path, "payload.type"),
+          "Operation payload type must match operation type.",
+        );
       }
-      if (!isGraphEditorOperationType(input.type)) {
-        throw new EditorJsonParseError([
-          { path: joinPath(path, "type"), message: "Graph operation type is unsupported." },
-        ]);
-      }
-      const payload = input.payload;
-      if (!isRecord(payload) || payload.type !== input.type) {
-        throw new EditorJsonParseError([
-          {
-            path: joinPath(path, "payload.type"),
-            message: "Operation payload type must match operation type.",
-          },
-        ]);
-      }
-      graphEditorOperationPayloadValidators[input.type](payload, joinPath(path, "payload"));
-      return input as unknown as GraphEditorSerializedOperation;
+      graphEditorOperationPayloadValidators[operation.type](
+        payload,
+        joinEditorParsePath(path, "payload"),
+      );
+      return operation as unknown as GraphEditorSerializedOperation;
     },
     validate(operation) {
       const issues: EditorParseIssue[] = [];
@@ -412,99 +458,131 @@ function isGraphEditorOperationType(
 }
 
 function assertGraphEditorNodeShape(value: unknown, path: string) {
-  const node = requireRecord(value, path, "Node");
-  requireNonEmptyString(node.id, joinPath(path, "id"), "Node id");
-  if (typeof node.label !== "string") {
-    throwParseIssue(joinPath(path, "label"), "Node label must be a string.");
-  }
-  requireFiniteNumber(node.x, joinPath(path, "x"), "Node x");
-  requireFiniteNumber(node.y, joinPath(path, "y"), "Node y");
+  const node = requireEditorRecord(value, path, { message: "Node must be an object." });
+  requireEditorString(node.id, joinEditorParsePath(path, "id"), {
+    nonEmpty: "trimmed",
+    message: "Node id must be a non-empty string.",
+  });
+  requireEditorString(node.label, joinEditorParsePath(path, "label"), {
+    message: "Node label must be a string.",
+  });
+  requireEditorFiniteNumber(node.x, joinEditorParsePath(path, "x"), {
+    message: "Node x must be a finite number.",
+  });
+  requireEditorFiniteNumber(node.y, joinEditorParsePath(path, "y"), {
+    message: "Node y must be a finite number.",
+  });
   if (node.inputs !== undefined) {
-    assertGraphEditorPortArrayShape(node.inputs, joinPath(path, "inputs"));
+    assertGraphEditorPortArrayShape(node.inputs, joinEditorParsePath(path, "inputs"));
   }
   if (node.outputs !== undefined) {
-    assertGraphEditorPortArrayShape(node.outputs, joinPath(path, "outputs"));
+    assertGraphEditorPortArrayShape(node.outputs, joinEditorParsePath(path, "outputs"));
   }
 }
 
 function assertGraphEditorNodePatchShape(patch: Record<string, unknown>, path: string) {
-  if (patch.label !== undefined && typeof patch.label !== "string") {
-    throwParseIssue(joinPath(path, "label"), "Node label must be a string.");
+  if (patch.label !== undefined) {
+    requireEditorString(patch.label, joinEditorParsePath(path, "label"), {
+      message: "Node label must be a string.",
+    });
   }
   if (patch.x !== undefined) {
-    requireFiniteNumber(patch.x, joinPath(path, "x"), "Node x");
+    requireEditorFiniteNumber(patch.x, joinEditorParsePath(path, "x"), {
+      message: "Node x must be a finite number.",
+    });
   }
   if (patch.y !== undefined) {
-    requireFiniteNumber(patch.y, joinPath(path, "y"), "Node y");
+    requireEditorFiniteNumber(patch.y, joinEditorParsePath(path, "y"), {
+      message: "Node y must be a finite number.",
+    });
   }
   if (patch.inputs !== undefined) {
-    assertGraphEditorPortArrayShape(patch.inputs, joinPath(path, "inputs"));
+    assertGraphEditorPortArrayShape(patch.inputs, joinEditorParsePath(path, "inputs"));
   }
   if (patch.outputs !== undefined) {
-    assertGraphEditorPortArrayShape(patch.outputs, joinPath(path, "outputs"));
+    assertGraphEditorPortArrayShape(patch.outputs, joinEditorParsePath(path, "outputs"));
   }
 }
 
 function assertGraphEditorPortArrayShape(value: unknown, path: string) {
-  if (!Array.isArray(value)) {
-    throwParseIssue(path, "Node ports must be an array.");
-  }
+  const ports = requireEditorArray(value, path, { message: "Node ports must be an array." });
   const canonicalPortIds = new Set<string>();
-  value.forEach((portValue, index) => {
-    const portPath = `${path}.${index}`;
-    const port = requireRecord(portValue, portPath, "Port");
-    const portIdPath = joinPath(portPath, "id");
-    requireNonEmptyString(port.id, portIdPath, "Port id");
-    const canonicalPortId = String(port.id).trim();
+  ports.forEach((portValue, index) => {
+    const portPath = joinEditorParsePath(path, index);
+    const port = requireEditorRecord(portValue, portPath, { message: "Port must be an object." });
+    const portIdPath = joinEditorParsePath(portPath, "id");
+    const canonicalPortId = requireEditorString(port.id, portIdPath, {
+      nonEmpty: "trimmed",
+      message: "Port id must be a non-empty string.",
+    }).trim();
     if (canonicalPortIds.has(canonicalPortId)) {
-      throwParseIssue(portIdPath, `Duplicate port id: ${canonicalPortId}.`);
+      throwEditorParseIssue(portIdPath, `Duplicate port id: ${canonicalPortId}.`);
     }
     canonicalPortIds.add(canonicalPortId);
-    if (typeof port.label !== "string") {
-      throwParseIssue(joinPath(portPath, "label"), "Port label must be a string.");
-    }
+    requireEditorString(port.label, joinEditorParsePath(portPath, "label"), {
+      message: "Port label must be a string.",
+    });
   });
 }
 
 function assertGraphEditorEdgeShape(value: unknown, path: string) {
-  const edge = requireRecord(value, path, "Edge");
-  requireNonEmptyString(edge.id, joinPath(path, "id"), "Edge id");
+  const edge = requireEditorRecord(value, path, { message: "Edge must be an object." });
+  requireEditorString(edge.id, joinEditorParsePath(path, "id"), {
+    nonEmpty: "trimmed",
+    message: "Edge id must be a non-empty string.",
+  });
   for (const field of ["sourceNodeId", "sourcePortId", "targetNodeId", "targetPortId"] as const) {
-    requireNonEmptyString(edge[field], joinPath(path, field), `Edge ${field}`);
+    requireEditorString(edge[field], joinEditorParsePath(path, field), {
+      nonEmpty: "trimmed",
+      message: `Edge ${field} must be a non-empty string.`,
+    });
   }
 }
 
 function assertGraphEditorEdgePatchShape(patch: Record<string, unknown>, path: string) {
   for (const field of ["sourceNodeId", "sourcePortId", "targetNodeId", "targetPortId"] as const) {
     if (patch[field] !== undefined) {
-      requireNonEmptyString(patch[field], joinPath(path, field), `Edge ${field}`);
+      requireEditorString(patch[field], joinEditorParsePath(path, field), {
+        nonEmpty: "trimmed",
+        message: `Edge ${field} must be a non-empty string.`,
+      });
     }
   }
 }
 
 function assertGraphEditorSelectionShape(value: unknown, path: string) {
-  const selection = requireRecord(value, path, "Selection");
-  requireStringArray(selection.nodeIds, joinPath(path, "nodeIds"), "Selection node ids");
-  requireStringArray(selection.edgeIds, joinPath(path, "edgeIds"), "Selection edge ids");
+  const selection = requireEditorRecord(value, path, { message: "Selection must be an object." });
+  requireEditorStringArray(selection.nodeIds, joinEditorParsePath(path, "nodeIds"), {
+    nonEmpty: "trimmed",
+    message: "Selection node ids must be an array of non-empty strings.",
+  });
+  requireEditorStringArray(selection.edgeIds, joinEditorParsePath(path, "edgeIds"), {
+    nonEmpty: "trimmed",
+    message: "Selection edge ids must be an array of non-empty strings.",
+  });
   if (selection.groupIds !== undefined) {
-    requireStringArray(selection.groupIds, joinPath(path, "groupIds"), "Selection group ids");
+    requireEditorStringArray(selection.groupIds, joinEditorParsePath(path, "groupIds"), {
+      nonEmpty: "trimmed",
+      message: "Selection group ids must be an array of non-empty strings.",
+    });
   }
   if (selection.primary !== undefined) {
-    const primary = requireRecord(
-      selection.primary,
-      joinPath(path, "primary"),
-      "Primary selection",
-    );
+    const primary = requireEditorRecord(selection.primary, joinEditorParsePath(path, "primary"), {
+      message: "Primary selection must be an object.",
+    });
     if (primary.type !== "node" && primary.type !== "edge" && primary.type !== "group") {
-      throwParseIssue(
-        joinPath(joinPath(path, "primary"), "type"),
+      throwEditorParseIssue(
+        joinEditorParsePath(joinEditorParsePath(path, "primary"), "type"),
         "Primary selection type is unsupported.",
       );
     }
-    requireNonEmptyString(
+    requireEditorString(
       primary.id,
-      joinPath(joinPath(path, "primary"), "id"),
-      "Primary selection id",
+      joinEditorParsePath(joinEditorParsePath(path, "primary"), "id"),
+      {
+        nonEmpty: "trimmed",
+        message: "Primary selection id must be a non-empty string.",
+      },
     );
   }
 }
@@ -513,29 +591,38 @@ function assertGraphEditorLayoutOptionsShape(value: unknown, path: string) {
   if (value === undefined) {
     return;
   }
-  const options = requireRecord(value, path, "Layout options");
+  const options = requireEditorRecord(value, path, {
+    message: "Layout options must be an object.",
+  });
   if (options.nodeIds !== undefined) {
-    requireStringArray(options.nodeIds, joinPath(path, "nodeIds"), "Layout node ids");
+    requireEditorStringArray(options.nodeIds, joinEditorParsePath(path, "nodeIds"), {
+      nonEmpty: "trimmed",
+      message: "Layout node ids must be an array of non-empty strings.",
+    });
   }
   if (options.pinnedNodeIds !== undefined) {
-    requireStringArray(
-      options.pinnedNodeIds,
-      joinPath(path, "pinnedNodeIds"),
-      "Layout pinned node ids",
-    );
+    requireEditorStringArray(options.pinnedNodeIds, joinEditorParsePath(path, "pinnedNodeIds"), {
+      nonEmpty: "trimmed",
+      message: "Layout pinned node ids must be an array of non-empty strings.",
+    });
   }
   if (options.groups !== undefined && options.groups !== "cluster" && options.groups !== "ignore") {
-    throwParseIssue(joinPath(path, "groups"), "Layout group mode is unsupported.");
+    throwEditorParseIssue(joinEditorParsePath(path, "groups"), "Layout group mode is unsupported.");
   }
-  if (options.avoidOverlaps !== undefined && typeof options.avoidOverlaps !== "boolean") {
-    throwParseIssue(joinPath(path, "avoidOverlaps"), "Layout avoidOverlaps must be a boolean.");
+  if (options.avoidOverlaps !== undefined) {
+    requireEditorBoolean(options.avoidOverlaps, joinEditorParsePath(path, "avoidOverlaps"), {
+      message: "Layout avoidOverlaps must be a boolean.",
+    });
   }
   if (
     options.direction !== undefined &&
     options.direction !== "right" &&
     options.direction !== "down"
   ) {
-    throwParseIssue(joinPath(path, "direction"), "Layout direction is unsupported.");
+    throwEditorParseIssue(
+      joinEditorParsePath(path, "direction"),
+      "Layout direction is unsupported.",
+    );
   }
   for (const field of [
     "rankSeparation",
@@ -545,25 +632,33 @@ function assertGraphEditorLayoutOptionsShape(value: unknown, path: string) {
     "marginY",
   ] as const) {
     if (options[field] !== undefined) {
-      requireFiniteNumber(options[field], joinPath(path, field), `Layout ${field}`);
+      requireEditorFiniteNumber(options[field], joinEditorParsePath(path, field), {
+        message: `Layout ${field} must be a finite number.`,
+      });
     }
   }
   for (const field of ["nodeWidth", "nodeHeight"] as const) {
     if (options[field] !== undefined) {
-      requirePositiveFiniteNumber(options[field], joinPath(path, field), `Layout ${field}`);
+      requirePositiveFiniteNumber(
+        options[field],
+        joinEditorParsePath(path, field),
+        `Layout ${field}`,
+      );
     }
   }
 }
 
 function assertGraphEditorViewportShape(value: unknown, path: string) {
-  const viewport = requireRecord(value, path, "Viewport");
+  const viewport = requireEditorRecord(value, path, { message: "Viewport must be an object." });
   for (const field of ["x", "y", "zoom"] as const) {
-    requireFiniteNumber(viewport[field], joinPath(path, field), `Viewport ${field}`);
+    requireEditorFiniteNumber(viewport[field], joinEditorParsePath(path, field), {
+      message: `Viewport ${field} must be a finite number.`,
+    });
   }
 }
 
 function assertGraphEditorDocumentShape(value: unknown, path: string) {
-  const document = requireRecord(value, path, "Document");
+  const document = requireEditorRecord(value, path, { message: "Document must be an object." });
   const diagnostics = validateGraphEditorDocument(document, {
     allowCycles: true,
     allowMissingDeclaredPorts: true,
@@ -579,22 +674,31 @@ function assertGraphEditorDocumentShape(value: unknown, path: string) {
   }
   const graphDocument = document as unknown as GraphEditorDocument;
   for (const [index, node] of graphDocument.nodes.entries()) {
-    assertGraphEditorNodeShape(node, `${joinPath(path, "nodes")}.${index}`);
+    assertGraphEditorNodeShape(
+      node,
+      joinEditorParsePath(joinEditorParsePath(path, "nodes"), index),
+    );
   }
   for (const [index, edge] of graphDocument.edges.entries()) {
-    assertGraphEditorEdgeShape(edge, `${joinPath(path, "edges")}.${index}`);
+    assertGraphEditorEdgeShape(
+      edge,
+      joinEditorParsePath(joinEditorParsePath(path, "edges"), index),
+    );
   }
 }
 
 function assertGraphEditorPatchShape(value: unknown, path: string) {
-  if (!Array.isArray(value)) {
-    throwParseIssue(path, "Graph patch must be an array.");
-  }
-  value.forEach((operationValue, index) => {
-    const operationPath = `${path}.${index}`;
-    const operation = requireRecord(operationValue, operationPath, "Patch operation");
+  const operations = requireEditorArray(value, path, { message: "Graph patch must be an array." });
+  operations.forEach((operationValue, index) => {
+    const operationPath = joinEditorParsePath(path, index);
+    const operation = requireEditorRecord(operationValue, operationPath, {
+      message: "Patch operation must be an object.",
+    });
     if (operation.op !== "add" && operation.op !== "remove" && operation.op !== "replace") {
-      throwParseIssue(joinPath(operationPath, "op"), "Patch operation type is unsupported.");
+      throwEditorParseIssue(
+        joinEditorParsePath(operationPath, "op"),
+        "Patch operation type is unsupported.",
+      );
     }
     if (
       !Array.isArray(operation.path) ||
@@ -604,106 +708,115 @@ function assertGraphEditorPatchShape(value: unknown, path: string) {
           (typeof segment === "number" && !Number.isFinite(segment)),
       )
     ) {
-      throwParseIssue(
-        joinPath(operationPath, "path"),
+      throwEditorParseIssue(
+        joinEditorParsePath(operationPath, "path"),
         "Patch path must contain strings or numbers.",
       );
     }
     if ((operation.op === "add" || operation.op === "replace") && !("value" in operation)) {
-      throwParseIssue(joinPath(operationPath, "value"), "Patch operation value is required.");
+      throwEditorParseIssue(
+        joinEditorParsePath(operationPath, "value"),
+        "Patch operation value is required.",
+      );
     }
   });
 }
 
 function assertUnsupportedPayloadShape(payload: Record<string, unknown>, path: string) {
   if (payload.unsupported !== true) {
-    throwParseIssue(joinPath(path, "unsupported"), "Unsupported operation marker must be true.");
+    throwEditorParseIssue(
+      joinEditorParsePath(path, "unsupported"),
+      "Unsupported operation marker must be true.",
+    );
   }
-  if (payload.reason !== undefined && typeof payload.reason !== "string") {
-    throwParseIssue(joinPath(path, "reason"), "Unsupported operation reason must be a string.");
+  if (payload.reason !== undefined) {
+    requireEditorString(payload.reason, joinEditorParsePath(path, "reason"), {
+      message: "Unsupported operation reason must be a string.",
+    });
   }
 }
 
 function assertGraphEditorWireTieChangeShape(value: unknown, path: string) {
-  const change = requireRecord(value, path, "Wire tie change");
+  const change = requireEditorRecord(value, path, {
+    message: "Wire tie change must be an object.",
+  });
   switch (change.type) {
     case "create": {
-      const tie = requireRecord(change.tie, joinPath(path, "tie"), "Wire tie");
-      requireNonEmptyString(tie.id, joinPath(joinPath(path, "tie"), "id"), "Wire tie id");
-      requireStringArray(tie.edgeIds, joinPath(joinPath(path, "tie"), "edgeIds"), "Wire tie edges");
-      requireFiniteNumber(tie.x, joinPath(joinPath(path, "tie"), "x"), "Wire tie x");
-      requireFiniteNumber(tie.y, joinPath(joinPath(path, "tie"), "y"), "Wire tie y");
+      const tiePath = joinEditorParsePath(path, "tie");
+      const tie = requireEditorRecord(change.tie, tiePath, {
+        message: "Wire tie must be an object.",
+      });
+      requireEditorString(tie.id, joinEditorParsePath(tiePath, "id"), {
+        nonEmpty: "trimmed",
+        message: "Wire tie id must be a non-empty string.",
+      });
+      requireEditorStringArray(tie.edgeIds, joinEditorParsePath(tiePath, "edgeIds"), {
+        nonEmpty: "trimmed",
+        message: "Wire tie edges must be an array of non-empty strings.",
+      });
+      requireEditorFiniteNumber(tie.x, joinEditorParsePath(tiePath, "x"), {
+        message: "Wire tie x must be a finite number.",
+      });
+      requireEditorFiniteNumber(tie.y, joinEditorParsePath(tiePath, "y"), {
+        message: "Wire tie y must be a finite number.",
+      });
       return;
     }
     case "extend":
-      requireNonEmptyString(change.tieId, joinPath(path, "tieId"), "Wire tie id");
-      requireStringArray(change.edgeIds, joinPath(path, "edgeIds"), "Wire tie edges");
+      requireEditorString(change.tieId, joinEditorParsePath(path, "tieId"), {
+        nonEmpty: "trimmed",
+        message: "Wire tie id must be a non-empty string.",
+      });
+      requireEditorStringArray(change.edgeIds, joinEditorParsePath(path, "edgeIds"), {
+        nonEmpty: "trimmed",
+        message: "Wire tie edges must be an array of non-empty strings.",
+      });
       return;
     case "move":
-      requireNonEmptyString(change.tieId, joinPath(path, "tieId"), "Wire tie id");
-      requireFiniteNumber(change.x, joinPath(path, "x"), "Wire tie x");
-      requireFiniteNumber(change.y, joinPath(path, "y"), "Wire tie y");
+      requireEditorString(change.tieId, joinEditorParsePath(path, "tieId"), {
+        nonEmpty: "trimmed",
+        message: "Wire tie id must be a non-empty string.",
+      });
+      requireEditorFiniteNumber(change.x, joinEditorParsePath(path, "x"), {
+        message: "Wire tie x must be a finite number.",
+      });
+      requireEditorFiniteNumber(change.y, joinEditorParsePath(path, "y"), {
+        message: "Wire tie y must be a finite number.",
+      });
       return;
     case "remove":
-      requireStringArray(change.tieIds, joinPath(path, "tieIds"), "Wire tie ids");
+      requireEditorStringArray(change.tieIds, joinEditorParsePath(path, "tieIds"), {
+        nonEmpty: "trimmed",
+        message: "Wire tie ids must be an array of non-empty strings.",
+      });
       return;
     case "untie":
-      requireStringArray(change.edgeIds, joinPath(path, "edgeIds"), "Untied edges");
+      requireEditorStringArray(change.edgeIds, joinEditorParsePath(path, "edgeIds"), {
+        nonEmpty: "trimmed",
+        message: "Untied edges must be an array of non-empty strings.",
+      });
       return;
     default:
-      throwParseIssue(joinPath(path, "type"), "Unsupported wire tie change type.");
+      throwEditorParseIssue(joinEditorParsePath(path, "type"), "Unsupported wire tie change type.");
   }
 }
 
 function assertFinitePoint(value: unknown, path: string) {
-  const point = requireRecord(value, path, "Node position");
-  requireFiniteNumber(point.x, joinPath(path, "x"), "Node position x");
-  requireFiniteNumber(point.y, joinPath(path, "y"), "Node position y");
-}
-
-function requireRecord(value: unknown, path: string, label: string): Record<string, unknown> {
-  if (!isRecord(value)) {
-    throwParseIssue(path, `${label} must be an object.`);
-  }
-  return value;
-}
-
-function requireNonEmptyString(value: unknown, path: string, label: string) {
-  if (typeof value !== "string" || !value.trim()) {
-    throwParseIssue(path, `${label} must be a non-empty string.`);
-  }
-}
-
-function requireStringArray(value: unknown, path: string, label: string) {
-  if (!Array.isArray(value) || value.some((item) => typeof item !== "string" || !item.trim())) {
-    throwParseIssue(path, `${label} must be an array of non-empty strings.`);
-  }
-}
-
-function requireFiniteNumber(value: unknown, path: string, label: string) {
-  if (!Number.isFinite(value)) {
-    throwParseIssue(path, `${label} must be a finite number.`);
-  }
+  const point = requireEditorRecord(value, path, { message: "Node position must be an object." });
+  requireEditorFiniteNumber(point.x, joinEditorParsePath(path, "x"), {
+    message: "Node position x must be a finite number.",
+  });
+  requireEditorFiniteNumber(point.y, joinEditorParsePath(path, "y"), {
+    message: "Node position y must be a finite number.",
+  });
 }
 
 function requirePositiveFiniteNumber(value: unknown, path: string, label: string) {
   if (!Number.isFinite(value) || Number(value) <= 0) {
-    throwParseIssue(path, `${label} must be a positive finite number.`);
+    throwEditorParseIssue(path, `${label} must be a positive finite number.`);
   }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function joinGraphDiagnosticPath(root: string, diagnosticPath: string) {
   return diagnosticPath === "$" ? root : `${root}${diagnosticPath.slice(1)}`;
-}
-
-function joinPath(root: string, segment: string) {
-  return root ? `${root}.${segment}` : segment;
-}
-
-function throwParseIssue(path: string, message: string): never {
-  throw new EditorJsonParseError([{ path, message }]);
 }
