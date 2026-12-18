@@ -23,6 +23,7 @@ import {
   updateGraphWorkbenchMeasuredSize,
 } from "../index-core";
 import { GraphWorkbenchCommandButton } from "./GraphWorkbenchCommandButton";
+import { GraphWorkbenchAlignMenu } from "./GraphWorkbenchAlignMenu";
 import { GraphWorkbenchIconButton } from "./GraphWorkbenchIconButton";
 
 export function GraphWorkbenchContextPad<
@@ -81,6 +82,10 @@ export function GraphWorkbenchContextPad<
   if (!node) {
     return null;
   }
+  // The pad offers alignment only while the selection has something to align (#217).
+  const canAlign = controller.commands.some(
+    (command) => command.id === "align-left" && !command.disabled,
+  );
 
   const viewport = controller.document.viewport ?? { x: 0, y: 0, zoom: 1 };
   const nodeSize = getGraphEditorNodeSize(node);
@@ -140,6 +145,7 @@ export function GraphWorkbenchContextPad<
       <GraphWorkbenchCommandButton controller={controller} commandId="collapse-groups">
         <ChevronsDownUpIcon />
       </GraphWorkbenchCommandButton>
+      {canAlign ? <GraphWorkbenchAlignMenu controller={controller} variant="pad" /> : null}
       <GraphWorkbenchCommandButton controller={controller} commandId="delete">
         <Trash2Icon />
       </GraphWorkbenchCommandButton>

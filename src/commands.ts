@@ -20,6 +20,13 @@ import {
   type GraphEditorSelectionState,
   type GraphEditorViewport,
 } from "./core";
+import {
+  getGraphEditorAlignItems,
+  getGraphEditorAlignMinimumItems,
+  graphEditorAlignModeLabels,
+  graphEditorAlignModes,
+  type GraphEditorAlignMode,
+} from "./spatial";
 
 export type GraphEditorCommandId =
   | "undo"
@@ -41,7 +48,8 @@ export type GraphEditorCommandId =
   | "trace-upstream"
   | "trace-downstream"
   | "collapse-groups"
-  | "expand-groups";
+  | "expand-groups"
+  | GraphEditorAlignMode;
 
 export type GraphEditorCommand = EditorResolvedCommandDefinition<GraphEditorCommandId>;
 
@@ -92,6 +100,16 @@ export const graphEditorCommandShortcuts: EditorHotkeyMap<GraphEditorCommandId> 
   "trace-downstream": [],
   "collapse-groups": ["Mod+ArrowUp"],
   "expand-groups": ["Mod+ArrowDown"],
+  // Align and distribute (#217) are unbound by default: Alt+letter shortcuts type characters on
+  // macOS keyboards. Bind them in the hotkey settings or with `hotkeys`.
+  "align-left": [],
+  "align-center-x": [],
+  "align-right": [],
+  "align-top": [],
+  "align-center-y": [],
+  "align-bottom": [],
+  "distribute-horizontal": [],
+  "distribute-vertical": [],
 };
 
 export function createGraphEditorCommands<
@@ -170,6 +188,9 @@ function createGraphEditorCommandDefinitions<
   const canRedo = options.context.canRedo ?? false;
   const canPaste = options.context.canPaste ?? false;
   const hotkeys = resolveEditorHotkeys(graphEditorCommandShortcuts, options.hotkeys);
+  let alignItemCount: number | undefined;
+  const getAlignItemCount = () =>
+    (alignItemCount ??= getGraphEditorAlignItems(options.context.document, selection).length);
 
   return [
     command("undo", options, hotkeys, { canRun: () => canUndo }),
@@ -206,6 +227,12 @@ function createGraphEditorCommandDefinitions<
       canRun: () =>
         getGraphEditorGroupCollapseTargets(options.context.document, selection, false).length > 0,
     }),
+    // Selected nodes and selected groups (each one item) align; 2 items to align, 3 to distribute.
+    ...graphEditorAlignModes.map((mode) =>
+      command(mode, options, hotkeys, {
+        canRun: () => getAlignItemCount() >= getGraphEditorAlignMinimumItems(mode),
+      }),
+    ),
   ];
 }
 
@@ -275,4 +302,5 @@ const graphEditorCommandLabels: Record<GraphEditorCommandId, string> = {
   "trace-downstream": "Trace downstream",
   "collapse-groups": "Collapse group",
   "expand-groups": "Expand group",
+  ...graphEditorAlignModeLabels,
 };

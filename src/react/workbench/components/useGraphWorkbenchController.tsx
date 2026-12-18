@@ -24,7 +24,13 @@ import {
 } from "../../../core";
 import { getGraphEditorNodeSize } from "../../../node-metrics";
 import {
+  alignGraphEditorItems,
+  getGraphEditorAlignItems,
+  type GraphEditorAlignMode,
+} from "../../../spatial";
+import {
   createGraphEditorAddNodeOperation,
+  createGraphEditorAlignOperation,
   createGraphEditorCollapseGroupsOperation,
   createGraphEditorCreateGroupOperation,
   createGraphEditorDuplicateSelectionOperation,
@@ -856,6 +862,34 @@ export function useGraphWorkbenchController<
     );
   }, [commitDocument, dispatch, layoutDocument, layoutOptions, readLatest, readOnly]);
 
+  const alignSelection = React.useCallback(
+    (mode: GraphEditorAlignMode) => {
+      if (readOnly) {
+        return;
+      }
+      const { document, selection } = readLatest();
+      const options = {
+        nodeIds: selection.nodeIds,
+        groupIds: selection.groupIds ?? [],
+        pinnedNodeIds: layoutOptions?.pinnedNodeIds ?? [],
+        // The geometry GraphCanvas draws the workbench with, so aligned edges line up on screen.
+        layoutOptions: graphWorkbenchCanvasLayoutOptions,
+      };
+      // Nothing to move records no empty undo step.
+      if (alignGraphEditorItems(document, mode, options).changedNodeIds.length === 0) {
+        return;
+      }
+      dispatch(
+        createGraphEditorAlignOperation<TNodeData, TEdgeData, TPortType>(mode, {
+          ...options,
+          selectionBefore: selection,
+          selectionAfter: selection,
+        }),
+      );
+    },
+    [dispatch, layoutOptions?.pinnedNodeIds, readLatest, readOnly],
+  );
+
   const undo = React.useCallback(() => {
     const { runtime } = readLatest();
     if (readOnly || !runtime.canUndo) {
@@ -929,6 +963,7 @@ export function useGraphWorkbenchController<
         expandSelection,
         setGroupsCollapsed,
         revealNodes,
+        alignSelection,
         importJson,
         exportJson,
         runCommand,
@@ -951,6 +986,7 @@ export function useGraphWorkbenchController<
       selectedTiedEdgeCount: selection.edgeIds.filter((edgeId) => tiedEdgeIds.has(edgeId)).length,
       collapsibleGroupCount: getGraphEditorGroupCollapseTargets(document, selection, true).length,
       expandableGroupCount: getGraphEditorGroupCollapseTargets(document, selection, false).length,
+      alignItemCount: getGraphEditorAlignItems(document, selection).length,
     });
 
     const baseController = {
@@ -1013,6 +1049,7 @@ export function useGraphWorkbenchController<
     addTemplateNode,
     appendTemplateNode,
     actionError,
+    alignSelection,
     autoLayout,
     clipboardPayload,
     clearActionError,

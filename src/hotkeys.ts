@@ -5,6 +5,7 @@ import {
 } from "@moenarch/editor-core/hotkeys";
 
 import { graphEditorCommandShortcuts, type GraphEditorCommandId } from "./commands";
+import { graphEditorAlignModeLabels, graphEditorAlignModes } from "./spatial";
 
 export type GraphEditorCanvasHotkeyId =
   | "selection.clear"
@@ -69,6 +70,11 @@ export const graphEditorHotkeyDefinitions: readonly GraphEditorHotkeyDefinition[
   { id: "trace-downstream", label: "Trace downstream", group: "Navigation" },
   { id: "collapse-groups", label: "Collapse group", group: "Commands" },
   { id: "expand-groups", label: "Expand group", group: "Commands" },
+  ...graphEditorAlignModes.map((id) => ({
+    id,
+    label: graphEditorAlignModeLabels[id],
+    group: "Commands" as const,
+  })),
   { id: "selection.clear", label: "Clear selection / cancel", group: "Navigation" },
   { id: "navigate.up", label: "Navigate up", group: "Navigation" },
   { id: "navigate.right", label: "Navigate right", group: "Navigation" },

@@ -41,6 +41,7 @@ import * as React from "react";
 import type { GraphWorkbenchCommandId } from "../../workbench-commands";
 import { graphWorkbenchJsonFileAccept } from "../document-helpers";
 import type { GraphWorkbenchController } from "../index-core";
+import { GraphWorkbenchAlignMenu } from "./GraphWorkbenchAlignMenu";
 import { GraphWorkbenchIconButton } from "./GraphWorkbenchIconButton";
 
 /** Pane element ids supplied by `GraphWorkbench`, so pane toggles can name what they control. */
@@ -163,6 +164,14 @@ export function GraphWorkbenchToolbar<
           {commandButton("expand-groups", <ChevronsUpDownIcon />)}
         </EditorToolbarGroup>
         <Separator orientation="vertical" className="h-6" />
+        {controller.readOnly ? null : (
+          <>
+            <EditorToolbarGroup aria-label="Arrange">
+              <GraphWorkbenchAlignMenu controller={controller} variant="toolbar" />
+            </EditorToolbarGroup>
+            <Separator orientation="vertical" className="h-6" />
+          </>
+        )}
         <EditorToolbarGroup aria-label="Wire ties">
           <EditorToolbarButton
             label="Tie tool"

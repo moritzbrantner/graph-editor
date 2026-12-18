@@ -23,6 +23,8 @@ import {
   createGraphEditorAddEdgeOperation,
   createGraphEditorAddNodeOperation,
   createGraphEditorCommands,
+  graphEditorAlignModes,
+  type GraphEditorAlignMode,
   createGraphEditorDuplicateSelectionOperation,
   createGraphEditorGroup,
   createGraphEditorGraphAdapter,
@@ -205,6 +207,9 @@ describe("@moritzbrantner/graph-editor", () => {
       "expand-groups": () => {
         calls.push("expand-groups");
       },
+      ...(Object.fromEntries(
+        graphEditorAlignModes.map((mode) => [mode, () => void calls.push(mode)]),
+      ) as Record<GraphEditorAlignMode, () => void>),
     };
     const commands = createGraphEditorCommands({
       actions,

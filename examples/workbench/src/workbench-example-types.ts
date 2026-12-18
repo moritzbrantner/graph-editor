@@ -14,7 +14,8 @@ export type WorkflowExampleId =
   | "risk-decision-tree"
   | "pinned-group-layout"
   | "wire-tie-bundle"
-  | "collapsible-groups";
+  | "collapsible-groups"
+  | "align-distribute";
 
 export type WorkflowPortType =
   | "event"

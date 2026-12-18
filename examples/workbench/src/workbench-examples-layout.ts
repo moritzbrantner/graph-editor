@@ -86,4 +86,65 @@ export const workbenchLayoutExamples: WorkbenchExampleDefinition[] = [
       ],
     },
   },
+  /**
+   * Align and distribute (#217): nodes of different sizes (full, compact and minimized), a pinned
+   * node every alignment anchors to, and a collapsed group whose card moves as one item. Select
+   * everything and use "Align and distribute" on the toolbar or the context pad.
+   */
+  {
+    id: "align-distribute",
+    label: "Align and distribute",
+    category: "Layout",
+    description:
+      "Align or evenly space nodes of different sizes and a collapsed group; the pinned node never moves.",
+    tags: ["layout", "align", "distribute", "pinned", "groups"],
+    nodeTemplates: workflowNodeTemplates,
+    layoutOptions: { pinnedNodeIds: ["publish"] },
+    document: {
+      ...document(
+        [
+          node("intake", "Intake", "Incoming requests", "trigger", 40, 120, {
+            outputs: payloadOut,
+            data: { owner: "Support" },
+          }),
+          node("classify", "Classify", "Topic and urgency", "transform", 380, 300, {
+            variant: "compact",
+            inputs: payloadIn,
+            outputs: payloadOut,
+            data: { owner: "Support" },
+          }),
+          node("draft", "Draft reply", "Suggested answer", "action", 720, 180, {
+            minimized: true,
+            inputs: payloadIn,
+            outputs: payloadOut,
+            data: { owner: "Support" },
+          }),
+          node("publish", "Publish", "Send the reply", "output", 1500, 60, {
+            eyebrow: "Pinned",
+            tone: "success",
+            inputs: payloadIn,
+            data: { owner: "Support" },
+          }),
+          node("email", "Email", "Notify by email", "output", 420, 560, {
+            inputs: payloadIn,
+            outputs: payloadOut,
+            data: { owner: "Messaging" },
+          }),
+          node("sms", "SMS", "Notify by text", "output", 760, 620, {
+            inputs: payloadIn,
+            data: { owner: "Messaging" },
+          }),
+        ],
+        [
+          edge("intake", "output", "classify", "input"),
+          edge("classify", "output", "draft", "input"),
+          edge("draft", "output", "publish", "input"),
+          edge("classify", "output", "email", "input"),
+          edge("email", "output", "sms", "input"),
+        ],
+      ),
+      groups: [{ id: "notify", label: "Notify", nodeIds: ["email", "sms"], minimized: true }],
+      viewport: { x: 24, y: 48, zoom: 0.6 },
+    },
+  },
 ];
