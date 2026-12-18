@@ -6,6 +6,8 @@ export {
   getGraphCanvasConnectionValidity,
   type GraphCanvasConnection,
   type GraphCanvasConnectionAttemptInput,
+  type GraphCanvasConnectionDrop,
+  type GraphCanvasConnectionEndpoint,
   type GraphCanvasConnectionGesture,
   type GraphCanvasConnectionRejection,
   type GraphCanvasConnectionValidity,

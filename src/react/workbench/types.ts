@@ -17,7 +17,10 @@ import {
 import { type GraphEditorLayoutOptions } from "../../layout";
 import { type GraphEditorOperation } from "../../operations";
 import { type GraphEditorRuntimeState } from "../../runtime";
-import { type GraphCanvasConnectionRejection } from "../graph-canvas/index-core";
+import {
+  type GraphCanvasConnectionDrop,
+  type GraphCanvasConnectionRejection,
+} from "../graph-canvas/index-core";
 import { type InspectorFieldValue, type InspectorPanelSectionData } from "../inspector-panel";
 import {
   type GraphWorkbenchPaletteCategoryGroup,
@@ -287,6 +290,15 @@ export type GraphWorkbenchProps<
     event: React.MouseEvent<HTMLDivElement>,
     controller: GraphWorkbenchController<TNodeData, TEdgeData, TPortType>,
   ) => void;
+  /**
+   * `GraphCanvas` `onConnectionDrop` (#193): a connection or rewire drag released over the empty
+   * canvas or a node body. The controller lets the host create and connect in one edit. Return
+   * `true` to take the drop; otherwise the canvas cancels the drag or detaches the rewired Edge.
+   */
+  onConnectionDrop?: (
+    drop: GraphCanvasConnectionDrop,
+    controller: GraphWorkbenchController<TNodeData, TEdgeData, TPortType>,
+  ) => boolean | void;
   commands?:
     | GraphWorkbenchAction[]
     | ((

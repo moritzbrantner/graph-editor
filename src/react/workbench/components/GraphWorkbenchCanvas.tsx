@@ -1,15 +1,8 @@
 "use client";
 
+import { isEditorEditableTarget, matchesEditorHotkey } from "@moenarch/editor-core/hotkeys";
 import * as React from "react";
 
-import { isEditorEditableTarget, matchesEditorHotkey } from "@moenarch/editor-core/hotkeys";
-
-import {
-  createGraphEditorAddEdgeOperation,
-  createGraphEditorRemoveSelectionOperation,
-  createGraphEditorUpdateEdgeOperation,
-  createGraphEditorWireTieOperation,
-} from "../../../operations";
 import {
   validateGraphEditorConnection,
   type GraphEditorConnectionInput,
@@ -26,8 +19,15 @@ import {
   type GraphEditorHotkeyMap,
 } from "../../../hotkeys";
 import {
+  createGraphEditorAddEdgeOperation,
+  createGraphEditorRemoveSelectionOperation,
+  createGraphEditorUpdateEdgeOperation,
+  createGraphEditorWireTieOperation,
+} from "../../../operations";
+import {
   GraphCanvas,
   type GraphCanvasConnection,
+  type GraphCanvasConnectionDrop,
   type GraphCanvasConnectionRejection,
   type GraphCanvasEdge,
   type GraphCanvasNodeData,
@@ -37,10 +37,10 @@ import {
   nudgeGraphCanvasNodes,
   type GraphCanvasKeyboardDirection,
 } from "../../graph-canvas/index-core";
+import { isGraphCanvasWireTieKeyboardEvent } from "../../graph-canvas/wire-ties";
 import type { GraphWorkbenchCommitOptions, GraphWorkbenchController } from "../index-core";
 import { createGraphWorkbenchConnectionValidationOptions } from "../index-core";
 import { GraphWorkbenchContextPad } from "./GraphWorkbenchContextPad";
-import { isGraphCanvasWireTieKeyboardEvent } from "../../graph-canvas/wire-ties";
 
 export function GraphWorkbenchCanvas<
   TNodeData = Record<string, unknown>,
@@ -60,6 +60,7 @@ export function GraphWorkbenchCanvas<
   renderCanvasOverlay,
   onCanvasContextMenuCapture,
   onCanvasDoubleClickCapture,
+  onConnectionDrop,
 }: {
   controller: GraphWorkbenchController<TNodeData, TEdgeData, TPortType>;
   hotkeys?: GraphEditorHotkeyMap;
@@ -105,6 +106,10 @@ export function GraphWorkbenchCanvas<
     event: React.MouseEvent<HTMLDivElement>,
     controller: GraphWorkbenchController<TNodeData, TEdgeData, TPortType>,
   ) => void;
+  onConnectionDrop?: (
+    drop: GraphCanvasConnectionDrop,
+    controller: GraphWorkbenchController<TNodeData, TEdgeData, TPortType>,
+  ) => boolean | void;
 }) {
   const containerRef = React.useRef<HTMLDivElement | null>(null);
   const canvasNodes = controller.document.nodes as unknown as GraphCanvasNodeData[];
@@ -371,6 +376,7 @@ export function GraphWorkbenchCanvas<
           return true;
         }}
         onConnectionReject={onConnectionReject}
+        onConnectionDrop={onConnectionDrop && ((drop) => onConnectionDrop(drop, controller))}
         getConnectionRejectionMessage={getConnectionRejectionMessage}
         onConnectionDelete={(edge) => {
           controller.dispatch(

@@ -114,6 +114,43 @@ type GraphCanvasConnectionRejection = {
   message: string;
 };
 
+/**
+ * The fixed end of a dropped connection drag: the port a new connection started from, or the end
+ * of a rewired Edge that stayed attached. `direction` is that port's side, so `"output"` asks for
+ * a target input and `"input"` for a source output.
+ */
+type GraphCanvasConnectionEndpoint = {
+  nodeId: string;
+  portId: string;
+  direction: GraphCanvasPortDirection;
+};
+
+/**
+ * A connection drag released away from any port it could connect to (#193), reported so a host
+ * can offer contextual creation (a node search, then create-and-connect) without tracking the
+ * gesture itself.
+ */
+type GraphCanvasConnectionDrop = {
+  /** `create` for a new connection drag, `rewire` for a dragged endpoint of an existing Edge. */
+  operation: "create" | "rewire";
+  /** The port the drag is still attached to. */
+  endpoint: GraphCanvasConnectionEndpoint;
+  /** The rewired Edge, for `operation: "rewire"`. */
+  edge?: GraphCanvasEdge;
+  /** `canvas` for the empty workspace (edges and group frames included), `node` for a node. */
+  target: "canvas" | "node";
+  /** The node under the release point, for `target: "node"`. */
+  nodeId?: string;
+  /** The group frame under the release point, when an empty-canvas drop lies inside one. */
+  groupId?: string;
+  /** Release point in client (viewport) pixels, for placing a host menu. */
+  clientPoint: GraphCanvasPoint;
+  /** Release point in graph coordinates at the current pan and zoom, for placing a new node. */
+  graphPoint: GraphCanvasPoint;
+  /** The releasing pointer's type: `mouse`, `pen` or `touch`. */
+  pointerType: string;
+};
+
 type GraphCanvasProps = Omit<React.ComponentProps<"div">, "onChange"> & {
   nodes: GraphCanvasNodeData[];
   edges: GraphCanvasEdge[];
@@ -166,6 +203,16 @@ type GraphCanvasProps = Omit<React.ComponentProps<"div">, "onChange"> & {
     connection: Pick<GraphCanvasConnection, "sourceNodeId" | "sourcePortId">,
   ) => void;
   onConnectionCancel?: () => void;
+  /**
+   * Called when a connection or rewire drag is released over the empty canvas or a node body,
+   * away from any port it could connect to (#193), before the preview clears. It never runs for
+   * a tap, a release outside the canvas or over the minimap, a release on a matching port
+   * (accepted or refused), Escape, or a cancelled pointer. Return `true` when the host takes the
+   * drop, for example to open a node search: the canvas then does nothing else (a new drag does
+   * not call `onConnectionCancel`, a rewired Edge is not detached). Otherwise the release behaves
+   * as without this callback.
+   */
+  onConnectionDrop?: (drop: GraphCanvasConnectionDrop) => boolean | void;
   onConnectionComplete?: (connection: GraphCanvasConnection) => boolean | void;
   onConnectionDisconnect?: (edge: GraphCanvasEdge, reason: GraphCanvasDisconnectReason) => void;
   onConnectionCreate?: (connection: GraphCanvasConnection) => boolean | void;
@@ -1253,6 +1300,41 @@ function getGraphCanvasPortElementFromPoint(
   return portElement ?? null;
 }
 
+/**
+ * Where a connection drag was released, for `onConnectionDrop`: a node body, or the empty canvas
+ * (edges and group frames included). Null outside `surface`, over the minimap, or over the
+ * surface's own scrollbars, where a release is no drop.
+ */
+function getGraphCanvasConnectionDropTarget(
+  element: Element | null | undefined,
+  surface: HTMLElement | null,
+  clientPoint: GraphCanvasPoint,
+): Pick<GraphCanvasConnectionDrop, "target" | "nodeId" | "groupId"> | null {
+  if (!element || !surface?.contains(element)) {
+    return null;
+  }
+  if (element.closest("[data-slot='workflow-builder-minimap']")) {
+    return null;
+  }
+  if (element === surface && surface.clientWidth > 0 && surface.clientHeight > 0) {
+    const rect = surface.getBoundingClientRect();
+    if (
+      clientPoint.x - rect.left - surface.clientLeft >= surface.clientWidth ||
+      clientPoint.y - rect.top - surface.clientTop >= surface.clientHeight
+    ) {
+      return null;
+    }
+  }
+  const nodeId = element.closest<HTMLElement>("[data-slot='workflow-builder-node']")?.dataset
+    .nodeId;
+  if (nodeId) {
+    return { target: "node", nodeId };
+  }
+  const groupId = element.closest<HTMLElement>("[data-slot='workflow-builder-group']")?.dataset
+    .groupId;
+  return groupId ? { target: "canvas", groupId } : { target: "canvas" };
+}
+
 function clampWorkflowValue(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), max);
 }
@@ -1291,6 +1373,7 @@ export {
   getWorkflowPointDistance,
   getGraphCanvasPointerPoint,
   getGraphCanvasPortElementFromPoint,
+  getGraphCanvasConnectionDropTarget,
   clampWorkflowValue,
   graphNodeSizeFallback,
 };
@@ -1299,6 +1382,8 @@ export type {
   GraphCanvasConnection,
   GraphCanvasConnectionAttemptInput,
   GraphCanvasConnectionDrag,
+  GraphCanvasConnectionDrop,
+  GraphCanvasConnectionEndpoint,
   GraphCanvasConnectionGesture,
   GraphCanvasConnectionRejection,
   GraphCanvasConnectionValidity,
