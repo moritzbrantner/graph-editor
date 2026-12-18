@@ -72,6 +72,7 @@ import {
   graphNodeSizeFallback,
   isGraphCanvasEditableTarget,
   isGraphCanvasInteractiveTarget,
+  isGraphCanvasOverlayTarget,
   measureGraphCanvasPortPoints,
   nudgeGraphCanvasNodes,
   orderedGraphCanvasNodeIds,
@@ -1761,6 +1762,14 @@ export function GraphCanvas({
   /** One owner per press and per pointer: see `acceptsInput` on the interaction controller. */
   const acceptsInput = (event: GraphCanvasInputEvent) =>
     interaction.acceptsInput(event.type, isGraphCanvasPointerEvent(event) ? event : undefined);
+  /**
+   * Gates the canvas's press handlers (surface, node, group frame): a press inside an overlay the
+   * canvas opened, such as a portaled menu whose React events bubble through these handlers, is the
+   * overlay's and never a canvas press (#214). Moves and releases stay ungated, so a gesture still
+   * ends wherever its pointer is released.
+   */
+  const acceptsPress = (event: GraphCanvasInputEvent) =>
+    !isGraphCanvasOverlayTarget(event.target, surfaceRef.current) && acceptsInput(event);
 
   const handlePointerMove = (
     event: React.PointerEvent<HTMLDivElement> | React.MouseEvent<HTMLDivElement>,
@@ -1894,8 +1903,10 @@ export function GraphCanvas({
       event: React.PointerEvent<HTMLDivElement> | React.MouseEvent<HTMLDivElement>,
       node: GraphCanvasNodeData,
     ) => {
-      // One owner per press: the compatibility mouse event of a pointer press is refused (#176).
+      // One owner per press: the compatibility mouse event of a pointer press is refused (#176),
+      // and a press in an overlay the node opened, such as its menu, is the overlay's (#214).
       if (
+        isGraphCanvasOverlayTarget(event.target, surfaceRef.current) ||
         !interaction.acceptsInput(event.type, isGraphCanvasPointerEvent(event) ? event : undefined)
       ) {
         return;
@@ -2036,7 +2047,7 @@ export function GraphCanvas({
     event: React.PointerEvent<HTMLDivElement> | React.MouseEvent<HTMLDivElement>,
   ) => {
     if (
-      !acceptsInput(event) ||
+      !acceptsPress(event) ||
       (event.button !== 0 && event.button !== undefined) ||
       isGraphCanvasInteractiveTarget(event.target) ||
       isGraphCanvasSurfaceChromePress(event)
@@ -2179,7 +2190,7 @@ export function GraphCanvas({
     const surface = event.currentTarget;
     if (
       !(surface instanceof HTMLElement) ||
-      (event.target instanceof Element && event.target.closest("[popover]")) ||
+      isGraphCanvasOverlayTarget(event.target, surface) ||
       isGraphCanvasChromeTarget(event.target)
     ) {
       return;
@@ -2878,7 +2889,12 @@ export function GraphCanvas({
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     // Consumer content inside a node (body, title, port or minimized content) owns its keys, like
     // an editable field: Delete or Shift+Arrow on a body button never deletes or moves the node.
-    if (isGraphCanvasEditableTarget(event.target) || isGraphNodeContentTarget(event.target)) {
+    // An overlay the canvas opened, such as a node menu, owns its keys too (#214).
+    if (
+      isGraphCanvasEditableTarget(event.target) ||
+      isGraphNodeContentTarget(event.target) ||
+      isGraphCanvasOverlayTarget(event.target, event.currentTarget)
+    ) {
       return;
     }
 
@@ -3280,7 +3296,7 @@ export function GraphCanvas({
                 onToggle={toggleGroupCollapsed}
                 onFramePointerDown={(event) => {
                   event.stopPropagation();
-                  if (!acceptsInput(event)) {
+                  if (!acceptsPress(event)) {
                     return;
                   }
                   selectItem(

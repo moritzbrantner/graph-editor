@@ -68,11 +68,10 @@ export function GraphCanvasEdgeMenu({
         sideOffset={4}
         className="min-w-48"
         aria-label={menuLabel}
-        // The menu is portaled but still inside the canvas's React tree: its keys (Escape, arrows,
-        // Delete) and presses are the menu's, never canvas shortcuts or gestures.
+        // The menu is portaled but still inside the canvas's React tree. The canvas never takes its
+        // presses as gestures (an overlay press, #214); its keys (Escape, arrows, Delete) also stay
+        // away from hosts that wrap the canvas.
         onKeyDown={(event) => event.stopPropagation()}
-        onPointerDown={(event) => event.stopPropagation()}
-        onMouseDown={(event) => event.stopPropagation()}
         onContextMenu={(event) => {
           event.preventDefault();
           event.stopPropagation();

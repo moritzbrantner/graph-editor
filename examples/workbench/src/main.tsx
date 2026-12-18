@@ -33,6 +33,7 @@ import { createRoot } from "react-dom/client";
 import { ConnectionDropFixture } from "./connection-drop-fixture";
 import { EdgeInsertFixture } from "./edge-insert-fixture";
 import { FindAndTraceFixture } from "./find-and-trace-fixture";
+import { OverlayPressFixture } from "./overlay-press-fixture";
 import {
   ProcessMap,
   type ProcessMapStatus,
@@ -294,6 +295,10 @@ function App() {
 
   if (fixture === "composed-node-body") {
     return <ComposedNodeBodyFixture />;
+  }
+
+  if (fixture === "overlay-press") {
+    return <OverlayPressFixture />;
   }
 
   if (fixture === "find-and-trace") {
