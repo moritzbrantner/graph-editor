@@ -32,3 +32,9 @@ Each exception is deliberate and narrow; remove it once the repository conforms.
 
 - The GitHub Pages playground is built by `bun run verify:pages` in `validate.yml`'s `pages-artifact` job on every pull request and `main` push. `pages.yml` runs only after `Validate` succeeds on `main`, reuses that exact source-bound artifact through the shared `build-artifact.yml`/`deploy-pages.yml` workflows, and deploys it without rebuilding. Keep the `pages-artifact` inputs identical in both files.
 - Package export and metadata changes update `package.json` `exports`, the tsup entry list in `scripts.build`, and `scripts/smoke-package-exports.ts` together.
+
+## Design for reuse from the start
+
+Build reusable solutions by default, even when the request names only one example. Before implementing, identify the underlying problem and a materially different next use case. Design the first implementation so both use the same entry point, core logic and validation. Reuse existing tools and contracts. Keep case-specific choices in data, configuration or small, replaceable strategies. Adding a related case should not require copying the workflow or rebuilding its foundations.
+
+Exercise the shared path on both cases where feasible, document how to extend it and state any unverified limits. Avoid speculative frameworks. Only deliver a one-off, proof of concept or minimal prototype when the owner explicitly requests that scope.
