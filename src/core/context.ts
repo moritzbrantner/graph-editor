@@ -68,18 +68,20 @@ export function createGraphEditorDocumentContext<
       );
     },
     canReach(sourceNodeId, targetNodeId) {
-      const visited = new Set<string>();
+      const visited = new Set([sourceNodeId]);
       const stack = [sourceNodeId];
       while (stack.length > 0) {
         const nodeId = stack.pop()!;
         if (nodeId === targetNodeId) {
           return true;
         }
-        if (visited.has(nodeId)) {
-          continue;
+        // Mark on discovery so parallel edges cannot inflate the pending stack.
+        for (const next of adjacencyByNodeId.get(nodeId) ?? []) {
+          if (!visited.has(next)) {
+            visited.add(next);
+            stack.push(next);
+          }
         }
-        visited.add(nodeId);
-        stack.push(...(adjacencyByNodeId.get(nodeId) ?? []));
       }
       return false;
     },

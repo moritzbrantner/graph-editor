@@ -120,46 +120,64 @@ export function createGraphEditorGraphIndex<
   } satisfies GraphEditorGraphIndex<TNodeData, TEdgeData, TPortType>;
 }
 
+// Follow outgoing edges for cycle paths, incoming edges for dependency-first order.
+// Resuming a frame at its next edge preserves recursive DFS order on shared dependencies.
+function walkGraph<TNodeData, TEdgeData, TPortType>(
+  document: GraphEditorDocument<TNodeData, TEdgeData, TPortType>,
+  operation:
+    | { kind: "cycles"; paths: string[][] }
+    | { kind: "acyclic" }
+    | { kind: "order"; nodes: GraphEditorNode<TNodeData, TPortType>[] },
+) {
+  type Node = GraphEditorNode<TNodeData, TPortType>;
+  const context = createGraphEditorDocumentContext(document);
+  const reverse = operation.kind === "order";
+  const adjacency = reverse ? context.incomingEdgesByNodeId : context.outgoingEdgesByNodeId;
+  const stack: { node: Node; edges: readonly GraphEditorEdge<TEdgeData>[]; index: number }[] = [];
+  // A nonnegative index identifies the active path suffix. Finished nodes stay marked.
+  const positions = new Map<string, number>();
+  function enter(node: Node) {
+    positions.set(node.id, stack.length);
+    stack.push({ node, edges: adjacency.get(node.id) ?? [], index: 0 });
+  }
+
+  for (const root of document.nodes) {
+    if (positions.has(root.id)) continue;
+    enter(root);
+    while (stack.length > 0) {
+      const frame = stack[stack.length - 1]!;
+      if (frame.index === frame.edges.length) {
+        stack.pop();
+        positions.set(frame.node.id, -1);
+        if (operation.kind === "order") operation.nodes.push(frame.node);
+        continue;
+      }
+      const edge = frame.edges[frame.index++]!;
+      const id = reverse ? edge.sourceNodeId : edge.targetNodeId;
+      const start = positions.get(id);
+      if (start === undefined) {
+        const node = context.nodeById.get(id);
+        if (node) enter(node);
+      } else if (start >= 0) {
+        if (operation.kind === "acyclic") return false;
+        if (operation.kind === "cycles") {
+          const cycle = stack.slice(start).map((step) => step.node.id);
+          cycle.push(id);
+          operation.paths.push(cycle);
+        }
+      }
+    }
+  }
+  return true;
+}
+
 export function detectGraphEditorCycles<
   TNodeData = Record<string, unknown>,
   TEdgeData = Record<string, unknown>,
   TPortType = unknown,
 >(document: GraphEditorDocument<TNodeData, TEdgeData, TPortType>) {
-  const context = createGraphEditorDocumentContext(document);
   const cycles: string[][] = [];
-  const visiting = new Set<string>();
-  const visited = new Set<string>();
-  const path: string[] = [];
-  // Iterative depth-first search: long chains must not exhaust the call stack.
-  const stack: Array<{ nodeId: string; next: readonly string[]; index: number }> = [];
-  const enter = (nodeId: string) => {
-    visiting.add(nodeId);
-    path.push(nodeId);
-    stack.push({ nodeId, next: context.adjacencyByNodeId.get(nodeId) ?? [], index: 0 });
-  };
-  for (const node of document.nodes) {
-    if (visited.has(node.id)) {
-      continue;
-    }
-    enter(node.id);
-    while (stack.length > 0) {
-      const frame = stack[stack.length - 1]!;
-      if (frame.index >= frame.next.length) {
-        stack.pop();
-        path.pop();
-        visiting.delete(frame.nodeId);
-        visited.add(frame.nodeId);
-        continue;
-      }
-      const nextNodeId = frame.next[frame.index]!;
-      frame.index += 1;
-      if (visiting.has(nextNodeId)) {
-        cycles.push([...path.slice(path.indexOf(nextNodeId)), nextNodeId]);
-      } else if (!visited.has(nextNodeId)) {
-        enter(nextNodeId);
-      }
-    }
-  }
+  walkGraph(document, { kind: "cycles", paths: cycles });
   return cycles;
 }
 
@@ -183,7 +201,7 @@ export function isGraphEditorDirectedAcyclicGraph<
   TEdgeData = Record<string, unknown>,
   TPortType = unknown,
 >(document: GraphEditorDocument<TNodeData, TEdgeData, TPortType>) {
-  return detectGraphEditorCycles(document).length === 0;
+  return walkGraph(document, { kind: "acyclic" });
 }
 
 export function topologicallySortGraphEditorNodes<
@@ -191,24 +209,7 @@ export function topologicallySortGraphEditorNodes<
   TEdgeData = Record<string, unknown>,
   TPortType = unknown,
 >(document: GraphEditorDocument<TNodeData, TEdgeData, TPortType>) {
-  const context = createGraphEditorDocumentContext(document);
-  const visited = new Set<string>();
   const sorted: Array<GraphEditorNode<TNodeData, TPortType>> = [];
-  const visit = (node: GraphEditorNode<TNodeData, TPortType>) => {
-    if (visited.has(node.id)) {
-      return;
-    }
-    visited.add(node.id);
-    for (const sourceEdge of context.incomingEdgesByNodeId.get(node.id) ?? []) {
-      const sourceNode = context.nodeById.get(sourceEdge.sourceNodeId);
-      if (sourceNode) {
-        visit(sourceNode);
-      }
-    }
-    sorted.push(node);
-  };
-  for (const node of document.nodes) {
-    visit(node);
-  }
+  walkGraph(document, { kind: "order", nodes: sorted });
   return sorted;
 }

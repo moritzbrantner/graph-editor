@@ -240,6 +240,17 @@ const document = normalizeGraphEditorDocument({
 const diagnostics = validateGraphEditorDocument(document);
 ```
 
+Use `isGraphEditorDirectedAcyclicGraph(document)` for a yes/no check. It stops walking
+at the first cycle after indexing the graph. Use `detectGraphEditorCycles(document)` for
+diagnostics, which include one path per back edge in document traversal order. Parallel
+edges can produce repeated paths. For a DAG, `topologicallySortGraphEditorNodes(document)`
+visits dependencies in incoming edge order and returns the original nodes, dependencies
+first. Sorting alone does not reject cycles.
+
+These operations use explicit stacks. Work is linear in nodes and edges plus the length
+of any paths returned. For repeated reachability queries against the same document, reuse
+`createGraphEditorDocumentContext(document)` and call `context.canReach(fromId, toId)`.
+
 ### Operations
 
 ```ts
