@@ -3,7 +3,7 @@ import {
   createGraphEditorMemoryStorage,
   loadGraphEditorRuntimePersistence,
   saveGraphEditorRuntimePersistence
-} from "./chunk-IATEUGHD.js";
+} from "./chunk-6PS6T6FX.js";
 import {
   GraphCanvas,
   GraphCanvasDependencyTraceBar,
@@ -109,25 +109,25 @@ import {
   resolveGraphCanvasVirtualization,
   resolveGraphCanvasWheelAction,
   useGraphWorkbenchController
-} from "./chunk-MCYW5EIS.js";
+} from "./chunk-M2IFJPDC.js";
 import {
   parseGraphEditorDocumentJson,
   readSerializedGraphEditorDocument,
   serializeGraphEditorDocument
-} from "./chunk-MPVTVO3O.js";
+} from "./chunk-VWSYNU2N.js";
 import {
   getGraphEditorHotkeyConflicts,
   graphEditorDefaultHotkeys,
   graphEditorHotkeyDefinitions,
   resolveGraphEditorHotkeys
-} from "./chunk-LH6LUKM7.js";
+} from "./chunk-NR6DON6T.js";
 import {
   createGraphEditorCommands,
   getGraphEditorCommandFromKeyboardEvent,
   getGraphEditorShortcutLabel,
   graphEditorCommandShortcuts,
   isGraphEditorEditableTarget
-} from "./chunk-5Z6OHIHD.js";
+} from "./chunk-UZJ3GZIH.js";
 import {
   beginGraphEditorMoveInteraction,
   cancelGraphEditorInteraction,
@@ -135,7 +135,7 @@ import {
   commitGraphEditorInteractionOperation,
   createGraphEditorInteractionSession,
   previewGraphEditorMoveInteraction
-} from "./chunk-SMTBOGFT.js";
+} from "./chunk-BYE7M6L4.js";
 import {
   applyGraphEditorOperation,
   createGraphEditorRuntime,
@@ -145,7 +145,7 @@ import {
   resetGraphEditorRuntime,
   setGraphEditorRuntimeSelection,
   undoGraphEditorRuntime
-} from "./chunk-V524277T.js";
+} from "./chunk-F7COZDAA.js";
 import {
   createGraphEditorPluginRegistry,
   getGraphEditorPluginDiagnostics,
@@ -160,7 +160,7 @@ import {
   readGraphEditorOperationLog,
   serializeGraphEditorOperation,
   serializeGraphEditorOperationLog
-} from "./chunk-EZSN3YBZ.js";
+} from "./chunk-NSK5KWTJ.js";
 import {
   createGraphEditorAddEdgeOperation,
   createGraphEditorAddNodeOperation,
@@ -182,13 +182,13 @@ import {
   createGraphEditorUpdateNodeOperation,
   createGraphEditorUpdateViewportOperation,
   createGraphEditorWireTieOperation
-} from "./chunk-M45UYEKB.js";
+} from "./chunk-ARCLFGGT.js";
 import {
   applyGraphEditorDocumentPatch,
   diffGraphEditorDocuments,
   invertEditorPatch,
   isEditorPatchEmpty
-} from "./chunk-BMOANCJ3.js";
+} from "./chunk-HA777UDC.js";
 import {
   alignGraphEditorItems,
   alignGraphEditorNodes,
@@ -199,10 +199,10 @@ import {
   graphEditorAlignModes,
   nudgeGraphEditorNodes,
   snapGraphEditorNodesToGrid
-} from "./chunk-ERP2B35P.js";
+} from "./chunk-H4X7APS4.js";
 import {
   layoutGraphEditorDocument
-} from "./chunk-DIFPEVU5.js";
+} from "./chunk-DA6PFQOZ.js";
 import {
   getGraphEditorNodeBodyHeight,
   getGraphEditorNodeGeometry,
@@ -316,7 +316,7 @@ import {
   validateGraphEditorConnection,
   validateGraphEditorDocument,
   wouldCreateGraphEditorCycle
-} from "./chunk-KK427TZT.js";
+} from "./chunk-LRCI3VCP.js";
 export {
   GraphCanvas,
   GraphCanvasDependencyTraceBar,

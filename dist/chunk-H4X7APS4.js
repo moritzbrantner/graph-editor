@@ -5,7 +5,7 @@ import {
   getGraphEditorGroupBounds,
   getGraphEditorGroupCollapseProjection,
   normalizeGraphEditorDocument
-} from "./chunk-KK427TZT.js";
+} from "./chunk-LRCI3VCP.js";
 
 // src/spatial.ts
 function nudgeGraphEditorNodes(document, nodeIds, delta) {

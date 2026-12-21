@@ -1004,18 +1004,19 @@ function createGraphEditorDocumentContext(document) {
       return incomingEdgesByNodeId.get(nodeId)?.find((edge) => edge.targetNodeId === nodeId && edge.targetPortId === portId) ?? null;
     },
     canReach(sourceNodeId, targetNodeId) {
-      const visited = /* @__PURE__ */ new Set();
+      const visited = /* @__PURE__ */ new Set([sourceNodeId]);
       const stack = [sourceNodeId];
       while (stack.length > 0) {
         const nodeId = stack.pop();
         if (nodeId === targetNodeId) {
           return true;
         }
-        if (visited.has(nodeId)) {
-          continue;
+        for (const next of adjacencyByNodeId.get(nodeId) ?? []) {
+          if (!visited.has(next)) {
+            visited.add(next);
+            stack.push(next);
+          }
         }
-        visited.add(nodeId);
-        stack.push(...adjacencyByNodeId.get(nodeId) ?? []);
       }
       return false;
     }
@@ -1148,41 +1149,48 @@ function createGraphEditorGraphIndex(document) {
     }
   };
 }
-function detectGraphEditorCycles(document) {
+function walkGraph(document, operation) {
   const context = createGraphEditorDocumentContext(document);
-  const cycles = [];
-  const visiting = /* @__PURE__ */ new Set();
-  const visited = /* @__PURE__ */ new Set();
-  const path = [];
+  const reverse = operation.kind === "order";
+  const adjacency = reverse ? context.incomingEdgesByNodeId : context.outgoingEdgesByNodeId;
   const stack = [];
-  const enter = (nodeId) => {
-    visiting.add(nodeId);
-    path.push(nodeId);
-    stack.push({ nodeId, next: context.adjacencyByNodeId.get(nodeId) ?? [], index: 0 });
-  };
-  for (const node of document.nodes) {
-    if (visited.has(node.id)) {
-      continue;
-    }
-    enter(node.id);
+  const positions = /* @__PURE__ */ new Map();
+  function enter(node) {
+    positions.set(node.id, stack.length);
+    stack.push({ node, edges: adjacency.get(node.id) ?? [], index: 0 });
+  }
+  for (const root of document.nodes) {
+    if (positions.has(root.id)) continue;
+    enter(root);
     while (stack.length > 0) {
       const frame = stack[stack.length - 1];
-      if (frame.index >= frame.next.length) {
+      if (frame.index === frame.edges.length) {
         stack.pop();
-        path.pop();
-        visiting.delete(frame.nodeId);
-        visited.add(frame.nodeId);
+        positions.set(frame.node.id, -1);
+        if (operation.kind === "order") operation.nodes.push(frame.node);
         continue;
       }
-      const nextNodeId = frame.next[frame.index];
-      frame.index += 1;
-      if (visiting.has(nextNodeId)) {
-        cycles.push([...path.slice(path.indexOf(nextNodeId)), nextNodeId]);
-      } else if (!visited.has(nextNodeId)) {
-        enter(nextNodeId);
+      const edge = frame.edges[frame.index++];
+      const id = reverse ? edge.sourceNodeId : edge.targetNodeId;
+      const start = positions.get(id);
+      if (start === void 0) {
+        const node = context.nodeById.get(id);
+        if (node) enter(node);
+      } else if (start >= 0) {
+        if (operation.kind === "acyclic") return false;
+        if (operation.kind === "cycles") {
+          const cycle = stack.slice(start).map((step) => step.node.id);
+          cycle.push(id);
+          operation.paths.push(cycle);
+        }
       }
     }
   }
+  return true;
+}
+function detectGraphEditorCycles(document) {
+  const cycles = [];
+  walkGraph(document, { kind: "cycles", paths: cycles });
   return cycles;
 }
 function wouldCreateGraphEditorCycle(document, connection, context = createGraphEditorDocumentContext(document)) {
@@ -1192,28 +1200,11 @@ function wouldCreateGraphEditorCycle(document, connection, context = createGraph
   return context.canReach(connection.targetNodeId, connection.sourceNodeId);
 }
 function isGraphEditorDirectedAcyclicGraph(document) {
-  return detectGraphEditorCycles(document).length === 0;
+  return walkGraph(document, { kind: "acyclic" });
 }
 function topologicallySortGraphEditorNodes(document) {
-  const context = createGraphEditorDocumentContext(document);
-  const visited = /* @__PURE__ */ new Set();
   const sorted = [];
-  const visit = (node) => {
-    if (visited.has(node.id)) {
-      return;
-    }
-    visited.add(node.id);
-    for (const sourceEdge of context.incomingEdgesByNodeId.get(node.id) ?? []) {
-      const sourceNode = context.nodeById.get(sourceEdge.sourceNodeId);
-      if (sourceNode) {
-        visit(sourceNode);
-      }
-    }
-    sorted.push(node);
-  };
-  for (const node of document.nodes) {
-    visit(node);
-  }
+  walkGraph(document, { kind: "order", nodes: sorted });
   return sorted;
 }
 
