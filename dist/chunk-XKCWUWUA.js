@@ -6,7 +6,7 @@ import {
   normalizeGraphEditorDocument,
   normalizeGraphEditorSelection,
   validateGraphEditorDocument
-} from "./chunk-LRCI3VCP.js";
+} from "./chunk-6GQEM2D5.js";
 
 // src/runtime/lifecycle.ts
 import {
@@ -33,13 +33,15 @@ var graphEditorDocumentsEqual = createStableEditorJsonEquals();
 var graphEditorSelectionsEqual = createStableEditorJsonEquals();
 function resolveGraphEditorOperation(state, operation) {
   const before = state.document;
+  const { validationOptions } = getGraphEditorRuntimeStateOptions(state);
   const selectionBefore = operation.selectionBefore ?? state.selection;
   let after;
   try {
-    after = operation.apply(before);
+    after = operation.apply(before, validationOptions);
   } catch {
     return {
       ...operation,
+      apply: (document) => operation.apply(document, validationOptions),
       selectionBefore,
       selectionAfter: operation.selectionAfter ?? state.selection
     };
@@ -50,7 +52,7 @@ function resolveGraphEditorOperation(state, operation) {
   const runtimeSelection = state.runtime.selection;
   return {
     ...operation,
-    apply: (document) => document === before ? after : operation.apply(document),
+    apply: (document) => document === before ? after : operation.apply(document, validationOptions),
     selectionBefore,
     selectionAfter: runtimeSelection && graphEditorSelectionsEqual(resolvedSelectionAfter, runtimeSelection) ? runtimeSelection : resolvedSelectionAfter
   };

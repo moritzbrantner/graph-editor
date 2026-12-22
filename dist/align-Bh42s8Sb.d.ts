@@ -1,4 +1,4 @@
-import { p as GraphEditorEdge, y as GraphEditorSelectionState, c as GraphEditorConnectionInput, e as GraphEditorConnectionValidationOptions, h as GraphEditorDocument, f as GraphEditorConnectionValidity, s as GraphEditorNode, t as GraphEditorNodeTemplate } from './types-BUH3ynID.js';
+import { p as GraphEditorEdge, y as GraphEditorSelectionState, c as GraphEditorConnectionInput, e as GraphEditorConnectionValidationOptions, h as GraphEditorDocument, f as GraphEditorConnectionValidity, s as GraphEditorNode, t as GraphEditorNodeTemplate, n as GraphEditorDocumentValidationOptions } from './types-BUH3ynID.js';
 import { b as GraphEditorNodeLayoutOptions } from './node-metrics-CKAC_WBK.js';
 import { a as GraphEditorAlignMode, b as GraphEditorAlignOptions } from './spatial-Cotv9V_1.js';
 import { EditorOperation } from '@moenarch/editor-core/operations';
@@ -7,8 +7,13 @@ import { GraphEditorLayoutResult } from './layout.js';
 import { GraphEditorDocumentPatch } from './patches.js';
 
 type GraphEditorOperationId = "graph.select" | "graph.add-node" | "graph.update-node" | "graph.move-nodes" | "graph.remove-selection" | "graph.add-edge" | "graph.update-edge" | "graph.remove-edge" | "graph.duplicate-selection" | "graph.paste" | "graph.create-group" | "graph.ungroup" | "graph.collapse-groups" | "graph.layout" | "graph.align" | "graph.update-viewport" | "graph.replace-document" | "graph.patch" | "graph.wire-tie" | "graph.annotation";
-type GraphEditorOperation<TNodeData = Record<string, unknown>, TEdgeData = Record<string, unknown>, TPortType = unknown> = EditorOperation<GraphEditorDocument<TNodeData, TEdgeData, TPortType>, GraphEditorSelectionState> & {
+type GraphEditorOperation<TNodeData = Record<string, unknown>, TEdgeData = Record<string, unknown>, TPortType = unknown> = Omit<EditorOperation<GraphEditorDocument<TNodeData, TEdgeData, TPortType>, GraphEditorSelectionState>, "apply"> & {
     id: GraphEditorOperationId;
+    /**
+     * Returns the next document. The runtime passes its `validationOptions`, so an operation accepts
+     * the cycles, self edges or undeclared ports the host permits; without them every rule applies.
+     */
+    apply: (document: GraphEditorDocument<TNodeData, TEdgeData, TPortType>, validationOptions?: GraphEditorDocumentValidationOptions) => GraphEditorDocument<TNodeData, TEdgeData, TPortType>;
     getSelectionAfter?: (before: GraphEditorDocument<TNodeData, TEdgeData, TPortType>, after: GraphEditorDocument<TNodeData, TEdgeData, TPortType>) => GraphEditorSelectionState | null | undefined;
     metadata?: Record<string, unknown> & {
         graphEditor?: {

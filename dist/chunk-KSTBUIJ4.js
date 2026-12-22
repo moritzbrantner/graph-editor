@@ -5,7 +5,7 @@ import {
   getGraphEditorGroupBounds,
   getGraphEditorGroupCollapseProjection,
   normalizeGraphEditorDocument
-} from "./chunk-LRCI3VCP.js";
+} from "./chunk-6GQEM2D5.js";
 
 // src/spatial.ts
 function nudgeGraphEditorNodes(document, nodeIds, delta) {
@@ -256,7 +256,11 @@ function updateSelectedNodes(document, nodeIds, position) {
     return { document, changedNodeIds };
   }
   return {
-    document: normalizeGraphEditorDocument({ ...document, nodes }, { allowCycles: true }),
+    // Only positions change, so which edges the document may hold is not decided here.
+    document: normalizeGraphEditorDocument(
+      { ...document, nodes },
+      { allowCycles: true, allowMissingDeclaredPorts: true, allowSelfEdges: true }
+    ),
     changedNodeIds
   };
 }

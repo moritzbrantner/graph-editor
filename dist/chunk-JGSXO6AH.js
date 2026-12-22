@@ -1,6 +1,6 @@
 import {
   graphEditorDocumentAdapter
-} from "./chunk-LRCI3VCP.js";
+} from "./chunk-6GQEM2D5.js";
 
 // src/serialization.ts
 import {

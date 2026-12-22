@@ -1,6 +1,6 @@
 import {
   normalizeGraphEditorDocument
-} from "./chunk-LRCI3VCP.js";
+} from "./chunk-6GQEM2D5.js";
 
 // src/patches.ts
 import {
@@ -16,7 +16,7 @@ function applyGraphEditorDocumentPatch(document, patch, options = {}) {
   const nextDocument = applyEditorPatch(document, patch, {
     strict: options.strict ?? true
   });
-  return options.normalize === false ? nextDocument : normalizeGraphEditorDocument(nextDocument, { mode: "repair" });
+  return options.normalize === false ? nextDocument : normalizeGraphEditorDocument(nextDocument, { ...options, mode: "repair" });
 }
 
 export {

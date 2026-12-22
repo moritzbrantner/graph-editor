@@ -2,7 +2,7 @@ import { EditorOperationLogMigrations, SerializedEditorOperation, SerializedEdit
 import { s as GraphEditorNode, y as GraphEditorSelectionState, p as GraphEditorEdge, z as GraphEditorViewport, h as GraphEditorDocument } from './types-BUH3ynID.js';
 import { b as GraphEditorWireTieChange, G as GraphEditorAnnotationChange } from './wire-ties-CpKugI5J.js';
 import { GraphEditorLayoutOptions } from './layout.js';
-import { G as GraphEditorAlignOperationPayload, b as GraphEditorOperation } from './align-DFJR1xiI.js';
+import { G as GraphEditorAlignOperationPayload, b as GraphEditorOperation } from './align-Bh42s8Sb.js';
 import { GraphEditorDocumentPatch } from './patches.js';
 import '@moenarch/editor-core/entities';
 import '@moenarch/editor-core/viewport';

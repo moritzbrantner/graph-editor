@@ -4,7 +4,7 @@ import {
 import {
   detectGraphEditorCycles,
   normalizeGraphEditorDocument
-} from "./chunk-LRCI3VCP.js";
+} from "./chunk-6GQEM2D5.js";
 
 // src/layout.ts
 import { graphlib, layout } from "@dagrejs/dagre";
@@ -168,7 +168,7 @@ function layoutGraphEditorDocument(document, options = {}) {
   return {
     document: normalizeGraphEditorDocument(
       { ...document, nodes: nextNodes },
-      { allowCycles: true }
+      { allowCycles: true, allowMissingDeclaredPorts: true, allowSelfEdges: true }
     ),
     changedNodeIds,
     cycles,

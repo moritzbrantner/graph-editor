@@ -1,13 +1,13 @@
 import {
   applyGraphEditorDocumentPatch
-} from "./chunk-HA777UDC.js";
+} from "./chunk-RUNNTW45.js";
 import {
   alignGraphEditorItems,
   graphEditorAlignModeLabels
-} from "./chunk-H4X7APS4.js";
+} from "./chunk-KSTBUIJ4.js";
 import {
   layoutGraphEditorDocument
-} from "./chunk-DA6PFQOZ.js";
+} from "./chunk-MTWIMZN4.js";
 import {
   addGraphEditorEdge,
   addGraphEditorNode,
@@ -27,7 +27,7 @@ import {
   updateGraphEditorNode,
   validateGraphEditorConnection,
   validateGraphEditorDocument
-} from "./chunk-LRCI3VCP.js";
+} from "./chunk-6GQEM2D5.js";
 
 // src/operations/align.ts
 function createGraphEditorAlignOperation(mode, options = {}) {
@@ -84,7 +84,7 @@ function createGraphEditorAnnotationOperation(change, options = {}) {
   return {
     id: "graph.annotation",
     label: getGraphEditorAnnotationOperationLabel(change),
-    apply: (document) => changeGraphEditorAnnotations(document, change),
+    apply: (document, validationOptions) => changeGraphEditorAnnotations(document, change, validationOptions),
     metadata: { graphEditor: { annotationChange: change } },
     selectionBefore: options.selectionBefore,
     selectionAfter: options.selectionAfter
@@ -97,8 +97,11 @@ function createGraphEditorDuplicateSelectionOperation(selection, options = {}) {
   return {
     id: "graph.duplicate-selection",
     label: "Duplicate selection",
-    apply: (document) => {
-      result = duplicateGraphEditorSelection(document, selection, options);
+    apply: (document, validationOptions) => {
+      result = duplicateGraphEditorSelection(document, selection, {
+        validationOptions,
+        ...options
+      });
       return result.document;
     },
     selectionBefore: options.selectionBefore ?? selection,
@@ -110,8 +113,11 @@ function createGraphEditorPasteOperation(payload, options = {}) {
   return {
     id: "graph.paste",
     label: "Paste",
-    apply: (document) => {
-      result = pasteGraphEditorClipboardPayload(document, payload, options);
+    apply: (document, validationOptions) => {
+      result = pasteGraphEditorClipboardPayload(document, payload, {
+        validationOptions,
+        ...options
+      });
       return result.document;
     },
     selectionBefore: options.selectionBefore,
@@ -135,7 +141,7 @@ function createGraphEditorCreateGroupOperation(nodeIds, options = {}) {
   return {
     id: "graph.create-group",
     label: "Group selection",
-    apply: (document) => createGraphEditorGroup(document, { ...options, nodeIds }),
+    apply: (document, validationOptions) => createGraphEditorGroup(document, { ...options, nodeIds }, validationOptions),
     selectionBefore: options.selectionBefore,
     getSelectionAfter: (before, after) => {
       if (options.selectionAfter) {
@@ -156,8 +162,8 @@ function createGraphEditorUngroupOperation(groupIds, options = {}) {
   return {
     id: "graph.ungroup",
     label: "Ungroup selection",
-    apply: (document) => groupIds.reduce(
-      (currentDocument, groupId) => ungroupGraphEditorGroup(currentDocument, groupId),
+    apply: (document, validationOptions) => groupIds.reduce(
+      (currentDocument, groupId) => ungroupGraphEditorGroup(currentDocument, groupId, validationOptions),
       document
     ),
     selectionBefore: options.selectionBefore,
@@ -199,7 +205,8 @@ function createGraphEditorPatchOperation(patch, options = {}) {
   return {
     id: "graph.patch",
     label: options.label ?? "Apply patch",
-    apply: (document) => applyGraphEditorDocumentPatch(document, patch, {
+    apply: (document, validationOptions) => applyGraphEditorDocumentPatch(document, patch, {
+      ...validationOptions,
       strict: options.strict ?? true
     }),
     metadata: {
@@ -212,11 +219,10 @@ function createGraphEditorPatchOperation(patch, options = {}) {
   };
 }
 function createGraphEditorReplaceDocumentOperation(document, options = {}) {
-  const normalizedDocument = normalizeGraphEditorDocument(document, { mode: "repair" });
   return {
     id: "graph.replace-document",
     label: options.label ?? "Replace document",
-    apply: () => normalizedDocument,
+    apply: (_document, validationOptions) => normalizeGraphEditorDocument(document, { ...validationOptions, mode: "repair" }),
     selectionBefore: options.selectionBefore,
     selectionAfter: options.selectionAfter
   };
@@ -228,16 +234,16 @@ function createGraphEditorAddEdgeOperation(options) {
   return {
     id: "graph.add-edge",
     label: "Add edge",
-    apply: (document) => {
+    apply: (document, validationOptions) => {
       const edge = "edge" in options ? options.edge : createGraphEditorEdgeFromConnection(document, options.connection, options);
       if (!edge || document.edges.some((candidate) => candidate.id === edge.id)) {
         return document;
       }
       const nextDocument = { ...document, edges: [...document.edges, edge] };
-      if (validateGraphEditorDocument(nextDocument).length > 0) {
+      if (validateGraphEditorDocument(nextDocument, validationOptions).length > 0) {
         return nextDocument;
       }
-      return addGraphEditorEdge(document, edge);
+      return addGraphEditorEdge(document, edge, validationOptions);
     },
     selectionBefore: options.selectionBefore,
     selectionAfter: options.selectionAfter
@@ -247,7 +253,7 @@ function createGraphEditorUpdateEdgeOperation(edgeId, patch, options = {}) {
   return {
     id: "graph.update-edge",
     label: "Update edge",
-    apply: (document) => updateGraphEditorEdge(document, edgeId, patch),
+    apply: (document, validationOptions) => updateGraphEditorEdge(document, edgeId, patch, validationOptions),
     selectionBefore: options.selectionBefore,
     selectionAfter: options.selectionAfter
   };
@@ -256,7 +262,7 @@ function createGraphEditorRemoveEdgeOperation(edgeId, options = {}) {
   return {
     id: "graph.remove-edge",
     label: "Remove edge",
-    apply: (document) => removeGraphEditorEdge(document, edgeId),
+    apply: (document, validationOptions) => removeGraphEditorEdge(document, edgeId, validationOptions),
     selectionBefore: options.selectionBefore,
     selectionAfter: { nodeIds: [], edgeIds: [] }
   };
@@ -318,7 +324,7 @@ function createGraphEditorAddNodeOperation(options) {
   return {
     id: "graph.add-node",
     label: "Add node",
-    apply: (document) => document.nodes.some((candidate) => candidate.id === node.id) ? document : addGraphEditorNode(document, node),
+    apply: (document, validationOptions) => document.nodes.some((candidate) => candidate.id === node.id) ? document : addGraphEditorNode(document, node, validationOptions),
     selectionBefore: options.selectionBefore,
     selectionAfter
   };
@@ -327,7 +333,7 @@ function createGraphEditorUpdateNodeOperation(nodeId, patch, options = {}) {
   return {
     id: "graph.update-node",
     label: "Update node",
-    apply: (document) => updateGraphEditorNode(document, nodeId, patch),
+    apply: (document, validationOptions) => updateGraphEditorNode(document, nodeId, patch, validationOptions),
     selectionBefore: options.selectionBefore,
     selectionAfter: options.selectionAfter
   };
@@ -337,7 +343,7 @@ function createGraphEditorMoveNodesOperation(positionsByNodeId, options = {}) {
   return {
     id: "graph.move-nodes",
     label: "Move nodes",
-    apply: (document) => normalizeGraphEditorDocument(
+    apply: (document, validationOptions) => normalizeGraphEditorDocument(
       // Wire ties and attached notes (#218) follow the moved nodes, as they do for a drag.
       followGraphEditorAttachmentsToNodes(
         {
@@ -348,7 +354,8 @@ function createGraphEditorMoveNodesOperation(positionsByNodeId, options = {}) {
           })
         },
         document.nodes
-      )
+      ),
+      validationOptions
     ),
     mergeKey: options.merge === false ? void 0 : `graph.move-nodes:${nodeIds.join(",")}`,
     selectionBefore: options.selectionBefore,
@@ -359,7 +366,7 @@ function createGraphEditorRemoveSelectionOperation(selection, options = {}) {
   return {
     id: "graph.remove-selection",
     label: "Delete selection",
-    apply: (document) => removeGraphEditorSelection(document, selection),
+    apply: (document, validationOptions) => removeGraphEditorSelection(document, selection, validationOptions),
     selectionBefore: options.selectionBefore ?? selection,
     selectionAfter: { nodeIds: [], edgeIds: [] }
   };
@@ -377,7 +384,7 @@ function createGraphEditorWireTieOperation(change, options = {}) {
   return {
     id: "graph.wire-tie",
     label: graphEditorWireTieOperationLabels[change.type],
-    apply: (document) => changeGraphEditorWireTies(document, change),
+    apply: (document, validationOptions) => changeGraphEditorWireTies(document, change, validationOptions),
     metadata: { graphEditor: { wireTieChange: change } },
     selectionBefore: options.selectionBefore,
     selectionAfter: options.selectionAfter

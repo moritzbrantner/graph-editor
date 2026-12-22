@@ -1,4 +1,4 @@
-import { s as GraphEditorNode, p as GraphEditorEdge, q as GraphEditorGroup, h as GraphEditorDocument } from './types-BUH3ynID.js';
+import { s as GraphEditorNode, p as GraphEditorEdge, q as GraphEditorGroup, n as GraphEditorDocumentValidationOptions, h as GraphEditorDocument } from './types-BUH3ynID.js';
 import { g as graphEditorClipboardFormat, a as graphEditorClipboardVersion } from './constants-_NXtRtPP.js';
 
 type GraphEditorClipboardPayload<TNodeData = Record<string, unknown>, TEdgeData = Record<string, unknown>, TPortType = unknown> = {
@@ -15,6 +15,8 @@ type GraphEditorPasteOptions = {
     offsetY?: number;
     createNodeId?: (baseId: string, existingIds: ReadonlySet<string>) => string;
     createEdgeId?: (baseId: string, existingIds: ReadonlySet<string>) => string;
+    /** Validation the pasted document must pass. Defaults to every rule. */
+    validationOptions?: GraphEditorDocumentValidationOptions;
 };
 type GraphEditorPasteResult<TNodeData = Record<string, unknown>, TEdgeData = Record<string, unknown>, TPortType = unknown> = {
     document: GraphEditorDocument<TNodeData, TEdgeData, TPortType>;

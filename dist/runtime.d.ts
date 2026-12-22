@@ -1,7 +1,7 @@
 import { ApplyEditorOperationOptions } from '@moenarch/editor-core/operations';
 import { EditorRuntimeState } from '@moenarch/editor-core/runtime';
 import { h as GraphEditorDocument, y as GraphEditorSelectionState } from './types-BUH3ynID.js';
-import { b as GraphEditorOperation } from './align-DFJR1xiI.js';
+import { b as GraphEditorOperation } from './align-Bh42s8Sb.js';
 import { a as GraphEditorRuntimeState, G as GraphEditorRuntimeOptions } from './types-BscPzpG2.js';
 import '@moenarch/editor-core/entities';
 import '@moenarch/editor-core/viewport';

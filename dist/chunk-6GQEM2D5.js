@@ -785,21 +785,27 @@ function getGraphEditorPrimarySelectionItem(document, selection) {
 }
 
 // src/core/mutations.ts
-function addGraphEditorNode(document, node) {
+function addGraphEditorNode(document, node, validationOptions = {}) {
   if (document.nodes.some((candidate) => candidate.id === node.id)) {
     throw new Error(`Duplicate graph node id: ${node.id}`);
   }
-  return normalizeGraphEditorDocument({ ...document, nodes: [...document.nodes, node] });
+  return normalizeGraphEditorDocument(
+    { ...document, nodes: [...document.nodes, node] },
+    validationOptions
+  );
 }
-function updateGraphEditorNode(document, nodeId, patch) {
-  return normalizeGraphEditorDocument({
-    ...document,
-    nodes: document.nodes.map(
-      (node) => node.id === nodeId ? { ...node, ...patch, id: node.id } : node
-    )
-  });
+function updateGraphEditorNode(document, nodeId, patch, validationOptions = {}) {
+  return normalizeGraphEditorDocument(
+    {
+      ...document,
+      nodes: document.nodes.map(
+        (node) => node.id === nodeId ? { ...node, ...patch, id: node.id } : node
+      )
+    },
+    validationOptions
+  );
 }
-function removeGraphEditorNode(document, nodeId) {
+function removeGraphEditorNode(document, nodeId, validationOptions = {}) {
   const edges = document.edges.filter(
     (edge) => edge.sourceNodeId !== nodeId && edge.targetNodeId !== nodeId
   );
@@ -813,7 +819,8 @@ function removeGraphEditorNode(document, nodeId) {
         const nodeIds = group.nodeIds.filter((id) => id !== nodeId);
         return nodeIds.length > 0 ? [{ ...group, nodeIds }] : [];
       })
-    })
+    }),
+    validationOptions
   );
 }
 function withDetachedAnnotations(document) {
@@ -823,35 +830,44 @@ function withDetachedAnnotations(document) {
   );
   return annotations === document.annotations ? document : { ...document, annotations };
 }
-function moveGraphEditorNode(document, nodeId, position) {
-  return updateGraphEditorNode(document, nodeId, position);
+function moveGraphEditorNode(document, nodeId, position, validationOptions = {}) {
+  return updateGraphEditorNode(document, nodeId, position, validationOptions);
 }
-function addGraphEditorEdge(document, edge) {
+function addGraphEditorEdge(document, edge, validationOptions = {}) {
   if (document.edges.some((candidate) => candidate.id === edge.id)) {
     throw new Error(`Duplicate graph edge id: ${edge.id}`);
   }
-  return normalizeGraphEditorDocument({ ...document, edges: [...document.edges, edge] });
+  return normalizeGraphEditorDocument(
+    { ...document, edges: [...document.edges, edge] },
+    validationOptions
+  );
 }
-function updateGraphEditorEdge(document, edgeId, patch) {
-  return normalizeGraphEditorDocument({
-    ...document,
-    edges: document.edges.map(
-      (edge) => edge.id === edgeId ? { ...edge, ...patch, id: edge.id } : edge
-    )
-  });
+function updateGraphEditorEdge(document, edgeId, patch, validationOptions = {}) {
+  return normalizeGraphEditorDocument(
+    {
+      ...document,
+      edges: document.edges.map(
+        (edge) => edge.id === edgeId ? { ...edge, ...patch, id: edge.id } : edge
+      )
+    },
+    validationOptions
+  );
 }
-function removeGraphEditorEdge(document, edgeId) {
+function removeGraphEditorEdge(document, edgeId, validationOptions = {}) {
   const edges = document.edges.filter((edge) => edge.id !== edgeId);
-  return normalizeGraphEditorDocument({
-    ...document,
-    edges,
-    wireTies: pruneGraphEditorWireTies(document.wireTies, edges)
-  });
+  return normalizeGraphEditorDocument(
+    {
+      ...document,
+      edges,
+      wireTies: pruneGraphEditorWireTies(document.wireTies, edges)
+    },
+    validationOptions
+  );
 }
 function pruneGraphEditorWireTies(wireTies, edges) {
   return wireTies === void 0 ? void 0 : normalizeGraphEditorWireTies(wireTies, new Set(edges.map((edge) => edge.id)));
 }
-function changeGraphEditorWireTies(document, change) {
+function changeGraphEditorWireTies(document, change, validationOptions = {}) {
   const wireTies = applyGraphEditorWireTieChange(
     document.wireTies,
     change,
@@ -860,9 +876,9 @@ function changeGraphEditorWireTies(document, change) {
   if (wireTies === document.wireTies || wireTies.length === 0 && !document.wireTies?.length) {
     return document;
   }
-  return normalizeGraphEditorDocument({ ...document, wireTies });
+  return normalizeGraphEditorDocument({ ...document, wireTies }, validationOptions);
 }
-function changeGraphEditorAnnotations(document, change) {
+function changeGraphEditorAnnotations(document, change, validationOptions = {}) {
   const annotations = applyGraphEditorAnnotationChange(
     document.annotations,
     change,
@@ -871,24 +887,28 @@ function changeGraphEditorAnnotations(document, change) {
   if (annotations === document.annotations || annotations.length === 0 && !document.annotations?.length) {
     return document;
   }
-  return normalizeGraphEditorDocument({ ...document, annotations });
+  return normalizeGraphEditorDocument({ ...document, annotations }, validationOptions);
 }
-function duplicateGraphEditorNode(document, nodeId, options = {}) {
+function duplicateGraphEditorNode(document, nodeId, options = {}, validationOptions = {}) {
   const node = document.nodes.find((candidate) => candidate.id === nodeId);
   if (!node) {
     return document;
   }
   const existingIds = new Set(document.nodes.map((candidate) => candidate.id));
   const id = options.createId?.(nodeId, existingIds) ?? createUniqueId(`${nodeId}-copy`, existingIds);
-  return addGraphEditorNode(document, {
-    ...cloneGraphEditorNode(node),
-    id,
-    label: `${node.label} Copy`,
-    x: node.x + (options.offsetX ?? 48),
-    y: node.y + (options.offsetY ?? 48)
-  });
+  return addGraphEditorNode(
+    document,
+    {
+      ...cloneGraphEditorNode(node),
+      id,
+      label: `${node.label} Copy`,
+      x: node.x + (options.offsetX ?? 48),
+      y: node.y + (options.offsetY ?? 48)
+    },
+    validationOptions
+  );
 }
-function createGraphEditorGroup(document, options) {
+function createGraphEditorGroup(document, options, validationOptions = {}) {
   const existingIds = new Set((document.groups ?? []).map((group2) => group2.id));
   const nodeIds = orderedUnique(
     document.nodes.map((node) => node.id),
@@ -902,22 +922,28 @@ function createGraphEditorGroup(document, options) {
     label: options.label ?? "Group",
     nodeIds
   };
-  return normalizeGraphEditorDocument({
-    ...document,
-    groups: [...document.groups ?? [], group]
-  });
+  return normalizeGraphEditorDocument(
+    {
+      ...document,
+      groups: [...document.groups ?? [], group]
+    },
+    validationOptions
+  );
 }
-function updateGraphEditorGroup(document, groupId, patch) {
+function updateGraphEditorGroup(document, groupId, patch, validationOptions = {}) {
   const groups = [];
   for (const group of document.groups ?? []) {
     groups.push(group.id === groupId ? { ...group, ...patch, id: group.id } : group);
   }
-  return normalizeGraphEditorDocument({
-    ...document,
-    groups
-  });
+  return normalizeGraphEditorDocument(
+    {
+      ...document,
+      groups
+    },
+    validationOptions
+  );
 }
-function moveGraphEditorGroup(document, groupId, delta) {
+function moveGraphEditorGroup(document, groupId, delta, validationOptions = {}) {
   const group = document.groups?.find((candidate) => candidate.id === groupId);
   if (!group) {
     return document;
@@ -927,18 +953,20 @@ function moveGraphEditorGroup(document, groupId, delta) {
     (node) => nodeIds.has(node.id) ? { ...node, x: node.x + delta.x, y: node.y + delta.y } : node
   );
   return normalizeGraphEditorDocument(
-    followGraphEditorAttachmentsToNodes({ ...document, nodes }, document.nodes)
+    followGraphEditorAttachmentsToNodes({ ...document, nodes }, document.nodes),
+    validationOptions
   );
 }
-function ungroupGraphEditorGroup(document, groupId) {
+function ungroupGraphEditorGroup(document, groupId, validationOptions = {}) {
   return normalizeGraphEditorDocument(
     withDetachedAnnotations({
       ...document,
       groups: (document.groups ?? []).filter((group) => group.id !== groupId)
-    })
+    }),
+    validationOptions
   );
 }
-function removeGraphEditorSelection(document, selection) {
+function removeGraphEditorSelection(document, selection, validationOptions = {}) {
   const normalized = normalizeGraphEditorSelection(document, selection);
   const nodeIds = new Set(normalized.nodeIds);
   const edgeIds = new Set(normalized.edgeIds);
@@ -956,7 +984,8 @@ function removeGraphEditorSelection(document, selection) {
         const selectedNodeIds = group.nodeIds.filter((id) => !nodeIds.has(id));
         return selectedNodeIds.length > 0 ? [{ ...group, nodeIds: selectedNodeIds }] : [];
       })
-    })
+    }),
+    validationOptions
   );
 }
 
@@ -2079,12 +2108,15 @@ function pasteGraphEditorClipboardPayload(document, payload, options = {}) {
     return [{ ...cloneGraphEditorGroup(group), id, nodeIds }];
   });
   return {
-    document: normalizeGraphEditorDocument({
-      ...document,
-      nodes: [...document.nodes, ...nodes],
-      edges: [...document.edges, ...edges],
-      groups: [...document.groups ?? [], ...groups]
-    }),
+    document: normalizeGraphEditorDocument(
+      {
+        ...document,
+        nodes: [...document.nodes, ...nodes],
+        edges: [...document.edges, ...edges],
+        groups: [...document.groups ?? [], ...groups]
+      },
+      options.validationOptions
+    ),
     nodeIds: nodes.map((node) => node.id),
     edgeIds: edges.map((edge) => edge.id),
     ...groups.length > 0 ? { groupIds: groups.map((group) => group.id) } : {}
