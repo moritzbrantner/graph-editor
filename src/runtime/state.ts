@@ -39,13 +39,15 @@ export function resolveGraphEditorOperation<
   GraphEditorSelectionState
 > {
   const before = state.document;
+  const { validationOptions } = getGraphEditorRuntimeStateOptions(state);
   const selectionBefore = operation.selectionBefore ?? state.selection;
   let after: GraphEditorDocument<TNodeData, TEdgeData, TPortType>;
   try {
-    after = operation.apply(before);
+    after = operation.apply(before, validationOptions);
   } catch {
     return {
       ...operation,
+      apply: (document) => operation.apply(document, validationOptions),
       selectionBefore,
       selectionAfter: operation.selectionAfter ?? state.selection,
     };
@@ -66,7 +68,8 @@ export function resolveGraphEditorOperation<
 
   return {
     ...operation,
-    apply: (document) => (document === before ? after : operation.apply(document)),
+    apply: (document) =>
+      document === before ? after : operation.apply(document, validationOptions),
     selectionBefore,
     selectionAfter:
       runtimeSelection && graphEditorSelectionsEqual(resolvedSelectionAfter, runtimeSelection)

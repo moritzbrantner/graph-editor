@@ -6,6 +6,7 @@ import type {
   GraphEditorConnectionValidationOptions,
   GraphEditorConnectionValidity,
   GraphEditorDocument,
+  GraphEditorDocumentValidationOptions,
   GraphEditorEdge,
   GraphEditorNode,
   GraphEditorNodeTemplate,
@@ -42,11 +43,19 @@ export type GraphEditorOperation<
   TNodeData = Record<string, unknown>,
   TEdgeData = Record<string, unknown>,
   TPortType = unknown,
-> = EditorOperation<
-  GraphEditorDocument<TNodeData, TEdgeData, TPortType>,
-  GraphEditorSelectionState
+> = Omit<
+  EditorOperation<GraphEditorDocument<TNodeData, TEdgeData, TPortType>, GraphEditorSelectionState>,
+  "apply"
 > & {
   id: GraphEditorOperationId;
+  /**
+   * Returns the next document. The runtime passes its `validationOptions`, so an operation accepts
+   * the cycles, self edges or undeclared ports the host permits; without them every rule applies.
+   */
+  apply: (
+    document: GraphEditorDocument<TNodeData, TEdgeData, TPortType>,
+    validationOptions?: GraphEditorDocumentValidationOptions,
+  ) => GraphEditorDocument<TNodeData, TEdgeData, TPortType>;
   getSelectionAfter?: (
     before: GraphEditorDocument<TNodeData, TEdgeData, TPortType>,
     after: GraphEditorDocument<TNodeData, TEdgeData, TPortType>,

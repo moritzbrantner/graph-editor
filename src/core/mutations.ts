@@ -10,6 +10,7 @@ import { normalizeGraphEditorSelection } from "./selection";
 import type {
   GraphEditorCreateGroupOptions,
   GraphEditorDocument,
+  GraphEditorDocumentValidationOptions,
   GraphEditorDuplicateNodeOptions,
   GraphEditorEdge,
   GraphEditorGroup,
@@ -31,11 +32,15 @@ export function addGraphEditorNode<
 >(
   document: GraphEditorDocument<TNodeData, TEdgeData, TPortType>,
   node: GraphEditorNode<TNodeData, TPortType>,
+  validationOptions: GraphEditorDocumentValidationOptions = {},
 ) {
   if (document.nodes.some((candidate) => candidate.id === node.id)) {
     throw new Error(`Duplicate graph node id: ${node.id}`);
   }
-  return normalizeGraphEditorDocument({ ...document, nodes: [...document.nodes, node] });
+  return normalizeGraphEditorDocument(
+    { ...document, nodes: [...document.nodes, node] },
+    validationOptions,
+  );
 }
 
 export function updateGraphEditorNode<
@@ -46,20 +51,28 @@ export function updateGraphEditorNode<
   document: GraphEditorDocument<TNodeData, TEdgeData, TPortType>,
   nodeId: string,
   patch: Partial<GraphEditorNode<TNodeData, TPortType>>,
+  validationOptions: GraphEditorDocumentValidationOptions = {},
 ) {
-  return normalizeGraphEditorDocument({
-    ...document,
-    nodes: document.nodes.map((node) =>
-      node.id === nodeId ? { ...node, ...patch, id: node.id } : node,
-    ),
-  });
+  return normalizeGraphEditorDocument(
+    {
+      ...document,
+      nodes: document.nodes.map((node) =>
+        node.id === nodeId ? { ...node, ...patch, id: node.id } : node,
+      ),
+    },
+    validationOptions,
+  );
 }
 
 export function removeGraphEditorNode<
   TNodeData = Record<string, unknown>,
   TEdgeData = Record<string, unknown>,
   TPortType = unknown,
->(document: GraphEditorDocument<TNodeData, TEdgeData, TPortType>, nodeId: string) {
+>(
+  document: GraphEditorDocument<TNodeData, TEdgeData, TPortType>,
+  nodeId: string,
+  validationOptions: GraphEditorDocumentValidationOptions = {},
+) {
   const edges = document.edges.filter(
     (edge) => edge.sourceNodeId !== nodeId && edge.targetNodeId !== nodeId,
   );
@@ -74,6 +87,7 @@ export function removeGraphEditorNode<
         return nodeIds.length > 0 ? [{ ...group, nodeIds }] : [];
       }),
     }),
+    validationOptions,
   );
 }
 
@@ -99,8 +113,9 @@ export function moveGraphEditorNode<
   document: GraphEditorDocument<TNodeData, TEdgeData, TPortType>,
   nodeId: string,
   position: { x: number; y: number },
+  validationOptions: GraphEditorDocumentValidationOptions = {},
 ) {
-  return updateGraphEditorNode(document, nodeId, position);
+  return updateGraphEditorNode(document, nodeId, position, validationOptions);
 }
 
 export function addGraphEditorEdge<
@@ -110,11 +125,15 @@ export function addGraphEditorEdge<
 >(
   document: GraphEditorDocument<TNodeData, TEdgeData, TPortType>,
   edge: GraphEditorEdge<TEdgeData>,
+  validationOptions: GraphEditorDocumentValidationOptions = {},
 ) {
   if (document.edges.some((candidate) => candidate.id === edge.id)) {
     throw new Error(`Duplicate graph edge id: ${edge.id}`);
   }
-  return normalizeGraphEditorDocument({ ...document, edges: [...document.edges, edge] });
+  return normalizeGraphEditorDocument(
+    { ...document, edges: [...document.edges, edge] },
+    validationOptions,
+  );
 }
 
 export function updateGraphEditorEdge<
@@ -125,26 +144,37 @@ export function updateGraphEditorEdge<
   document: GraphEditorDocument<TNodeData, TEdgeData, TPortType>,
   edgeId: string,
   patch: Partial<GraphEditorEdge<TEdgeData>>,
+  validationOptions: GraphEditorDocumentValidationOptions = {},
 ) {
-  return normalizeGraphEditorDocument({
-    ...document,
-    edges: document.edges.map((edge) =>
-      edge.id === edgeId ? { ...edge, ...patch, id: edge.id } : edge,
-    ),
-  });
+  return normalizeGraphEditorDocument(
+    {
+      ...document,
+      edges: document.edges.map((edge) =>
+        edge.id === edgeId ? { ...edge, ...patch, id: edge.id } : edge,
+      ),
+    },
+    validationOptions,
+  );
 }
 
 export function removeGraphEditorEdge<
   TNodeData = Record<string, unknown>,
   TEdgeData = Record<string, unknown>,
   TPortType = unknown,
->(document: GraphEditorDocument<TNodeData, TEdgeData, TPortType>, edgeId: string) {
+>(
+  document: GraphEditorDocument<TNodeData, TEdgeData, TPortType>,
+  edgeId: string,
+  validationOptions: GraphEditorDocumentValidationOptions = {},
+) {
   const edges = document.edges.filter((edge) => edge.id !== edgeId);
-  return normalizeGraphEditorDocument({
-    ...document,
-    edges,
-    wireTies: pruneGraphEditorWireTies(document.wireTies, edges),
-  });
+  return normalizeGraphEditorDocument(
+    {
+      ...document,
+      edges,
+      wireTies: pruneGraphEditorWireTies(document.wireTies, edges),
+    },
+    validationOptions,
+  );
 }
 
 /** Drops tie members whose Edge is gone, so removing Edges never leaves a dangling reference. */
@@ -165,6 +195,7 @@ export function changeGraphEditorWireTies<
 >(
   document: GraphEditorDocument<TNodeData, TEdgeData, TPortType>,
   change: GraphEditorWireTieChange,
+  validationOptions: GraphEditorDocumentValidationOptions = {},
 ) {
   const wireTies = applyGraphEditorWireTieChange(
     document.wireTies,
@@ -174,7 +205,7 @@ export function changeGraphEditorWireTies<
   if (wireTies === document.wireTies || (wireTies.length === 0 && !document.wireTies?.length)) {
     return document;
   }
-  return normalizeGraphEditorDocument({ ...document, wireTies });
+  return normalizeGraphEditorDocument({ ...document, wireTies }, validationOptions);
 }
 
 /** Applies one note change (create, edit, move, resize, attach, remove) to a document (#218). */
@@ -185,6 +216,7 @@ export function changeGraphEditorAnnotations<
 >(
   document: GraphEditorDocument<TNodeData, TEdgeData, TPortType>,
   change: GraphEditorAnnotationChange,
+  validationOptions: GraphEditorDocumentValidationOptions = {},
 ) {
   const annotations = applyGraphEditorAnnotationChange(
     document.annotations,
@@ -197,7 +229,7 @@ export function changeGraphEditorAnnotations<
   ) {
     return document;
   }
-  return normalizeGraphEditorDocument({ ...document, annotations });
+  return normalizeGraphEditorDocument({ ...document, annotations }, validationOptions);
 }
 
 export function duplicateGraphEditorNode<
@@ -208,6 +240,7 @@ export function duplicateGraphEditorNode<
   document: GraphEditorDocument<TNodeData, TEdgeData, TPortType>,
   nodeId: string,
   options: GraphEditorDuplicateNodeOptions = {},
+  validationOptions: GraphEditorDocumentValidationOptions = {},
 ) {
   const node = document.nodes.find((candidate) => candidate.id === nodeId);
   if (!node) {
@@ -216,13 +249,17 @@ export function duplicateGraphEditorNode<
   const existingIds = new Set(document.nodes.map((candidate) => candidate.id));
   const id =
     options.createId?.(nodeId, existingIds) ?? createUniqueId(`${nodeId}-copy`, existingIds);
-  return addGraphEditorNode(document, {
-    ...cloneGraphEditorNode(node),
-    id,
-    label: `${node.label} Copy`,
-    x: node.x + (options.offsetX ?? 48),
-    y: node.y + (options.offsetY ?? 48),
-  });
+  return addGraphEditorNode(
+    document,
+    {
+      ...cloneGraphEditorNode(node),
+      id,
+      label: `${node.label} Copy`,
+      x: node.x + (options.offsetX ?? 48),
+      y: node.y + (options.offsetY ?? 48),
+    },
+    validationOptions,
+  );
 }
 
 export function createGraphEditorGroup<
@@ -232,6 +269,7 @@ export function createGraphEditorGroup<
 >(
   document: GraphEditorDocument<TNodeData, TEdgeData, TPortType>,
   options: GraphEditorCreateGroupOptions,
+  validationOptions: GraphEditorDocumentValidationOptions = {},
 ) {
   const existingIds = new Set((document.groups ?? []).map((group) => group.id));
   const nodeIds = orderedUnique(
@@ -249,10 +287,13 @@ export function createGraphEditorGroup<
     label: options.label ?? "Group",
     nodeIds,
   };
-  return normalizeGraphEditorDocument({
-    ...document,
-    groups: [...(document.groups ?? []), group],
-  });
+  return normalizeGraphEditorDocument(
+    {
+      ...document,
+      groups: [...(document.groups ?? []), group],
+    },
+    validationOptions,
+  );
 }
 
 export function updateGraphEditorGroup<
@@ -263,16 +304,20 @@ export function updateGraphEditorGroup<
   document: GraphEditorDocument<TNodeData, TEdgeData, TPortType>,
   groupId: string,
   patch: Partial<GraphEditorGroup>,
+  validationOptions: GraphEditorDocumentValidationOptions = {},
 ) {
   const groups: GraphEditorGroup[] = [];
   for (const group of document.groups ?? []) {
     groups.push(group.id === groupId ? { ...group, ...patch, id: group.id } : group);
   }
 
-  return normalizeGraphEditorDocument({
-    ...document,
-    groups,
-  });
+  return normalizeGraphEditorDocument(
+    {
+      ...document,
+      groups,
+    },
+    validationOptions,
+  );
 }
 
 export function moveGraphEditorGroup<
@@ -283,6 +328,7 @@ export function moveGraphEditorGroup<
   document: GraphEditorDocument<TNodeData, TEdgeData, TPortType>,
   groupId: string,
   delta: { x: number; y: number },
+  validationOptions: GraphEditorDocumentValidationOptions = {},
 ) {
   const group = document.groups?.find((candidate) => candidate.id === groupId);
   if (!group) {
@@ -296,6 +342,7 @@ export function moveGraphEditorGroup<
   // attached to the group or to its members (#218).
   return normalizeGraphEditorDocument(
     followGraphEditorAttachmentsToNodes({ ...document, nodes }, document.nodes),
+    validationOptions,
   );
 }
 
@@ -303,12 +350,17 @@ export function ungroupGraphEditorGroup<
   TNodeData = Record<string, unknown>,
   TEdgeData = Record<string, unknown>,
   TPortType = unknown,
->(document: GraphEditorDocument<TNodeData, TEdgeData, TPortType>, groupId: string) {
+>(
+  document: GraphEditorDocument<TNodeData, TEdgeData, TPortType>,
+  groupId: string,
+  validationOptions: GraphEditorDocumentValidationOptions = {},
+) {
   return normalizeGraphEditorDocument(
     withDetachedAnnotations({
       ...document,
       groups: (document.groups ?? []).filter((group) => group.id !== groupId),
     }),
+    validationOptions,
   );
 }
 
@@ -319,6 +371,7 @@ export function removeGraphEditorSelection<
 >(
   document: GraphEditorDocument<TNodeData, TEdgeData, TPortType>,
   selection: GraphEditorSelectionState,
+  validationOptions: GraphEditorDocumentValidationOptions = {},
 ) {
   const normalized = normalizeGraphEditorSelection(document, selection);
   const nodeIds = new Set(normalized.nodeIds);
@@ -341,5 +394,6 @@ export function removeGraphEditorSelection<
           return selectedNodeIds.length > 0 ? [{ ...group, nodeIds: selectedNodeIds }] : [];
         }),
     }),
+    validationOptions,
   );
 }

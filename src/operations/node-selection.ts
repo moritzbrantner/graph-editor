@@ -52,10 +52,10 @@ export function createGraphEditorAddNodeOperation<
   return {
     id: "graph.add-node",
     label: "Add node",
-    apply: (document) =>
+    apply: (document, validationOptions) =>
       document.nodes.some((candidate) => candidate.id === node.id)
         ? document
-        : addGraphEditorNode(document, node),
+        : addGraphEditorNode(document, node, validationOptions),
     selectionBefore: options.selectionBefore,
     selectionAfter,
   };
@@ -76,7 +76,8 @@ export function createGraphEditorUpdateNodeOperation<
   return {
     id: "graph.update-node",
     label: "Update node",
-    apply: (document) => updateGraphEditorNode(document, nodeId, patch),
+    apply: (document, validationOptions) =>
+      updateGraphEditorNode(document, nodeId, patch, validationOptions),
     selectionBefore: options.selectionBefore,
     selectionAfter: options.selectionAfter,
   };
@@ -98,7 +99,7 @@ export function createGraphEditorMoveNodesOperation<
   return {
     id: "graph.move-nodes",
     label: "Move nodes",
-    apply: (document) =>
+    apply: (document, validationOptions) =>
       normalizeGraphEditorDocument(
         // Wire ties and attached notes (#218) follow the moved nodes, as they do for a drag.
         followGraphEditorAttachmentsToNodes(
@@ -111,6 +112,7 @@ export function createGraphEditorMoveNodesOperation<
           },
           document.nodes,
         ),
+        validationOptions,
       ),
     mergeKey: options.merge === false ? undefined : `graph.move-nodes:${nodeIds.join(",")}`,
     selectionBefore: options.selectionBefore,
@@ -129,7 +131,8 @@ export function createGraphEditorRemoveSelectionOperation<
   return {
     id: "graph.remove-selection",
     label: "Delete selection",
-    apply: (document) => removeGraphEditorSelection(document, selection),
+    apply: (document, validationOptions) =>
+      removeGraphEditorSelection(document, selection, validationOptions),
     selectionBefore: options.selectionBefore ?? selection,
     selectionAfter: { nodeIds: [], edgeIds: [] },
   };

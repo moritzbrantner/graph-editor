@@ -31,7 +31,8 @@ export function createGraphEditorWireTieOperation<
   return {
     id: "graph.wire-tie",
     label: graphEditorWireTieOperationLabels[change.type],
-    apply: (document) => changeGraphEditorWireTies(document, change),
+    apply: (document, validationOptions) =>
+      changeGraphEditorWireTies(document, change, validationOptions),
     metadata: { graphEditor: { wireTieChange: change } },
     selectionBefore: options.selectionBefore,
     selectionAfter: options.selectionAfter,

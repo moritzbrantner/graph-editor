@@ -1,5 +1,6 @@
 import type {
   GraphEditorDocument,
+  GraphEditorDocumentValidationOptions,
   GraphEditorEdge,
   GraphEditorGroup,
   GraphEditorNode,
@@ -25,6 +26,8 @@ export type GraphEditorPasteOptions = {
   offsetY?: number;
   createNodeId?: (baseId: string, existingIds: ReadonlySet<string>) => string;
   createEdgeId?: (baseId: string, existingIds: ReadonlySet<string>) => string;
+  /** Validation the pasted document must pass. Defaults to every rule. */
+  validationOptions?: GraphEditorDocumentValidationOptions;
 };
 
 export type GraphEditorPasteResult<
