@@ -8,13 +8,18 @@ import {
   type EditorPatch,
 } from "@moenarch/editor-core/patches";
 
-import { normalizeGraphEditorDocument, type GraphEditorDocument } from "./core";
+import {
+  normalizeGraphEditorDocument,
+  type GraphEditorDocument,
+  type GraphEditorDocumentValidationOptions,
+} from "./core";
 
 export type GraphEditorDocumentPatch = EditorPatch;
 export type DiffGraphEditorDocumentsOptions = DiffEditorJsonOptions;
-export type ApplyGraphEditorDocumentPatchOptions = ApplyEditorPatchOptions & {
-  normalize?: boolean;
-};
+export type ApplyGraphEditorDocumentPatchOptions = ApplyEditorPatchOptions &
+  GraphEditorDocumentValidationOptions & {
+    normalize?: boolean;
+  };
 
 export function diffGraphEditorDocuments<
   TNodeData = Record<string, unknown>,
@@ -43,7 +48,7 @@ export function applyGraphEditorDocumentPatch<
 
   return options.normalize === false
     ? nextDocument
-    : normalizeGraphEditorDocument(nextDocument, { mode: "repair" });
+    : normalizeGraphEditorDocument(nextDocument, { ...options, mode: "repair" });
 }
 
 export {

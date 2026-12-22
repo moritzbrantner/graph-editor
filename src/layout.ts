@@ -315,7 +315,7 @@ export function layoutGraphEditorDocument<
   return {
     document: normalizeGraphEditorDocument(
       { ...document, nodes: nextNodes },
-      { allowCycles: true },
+      { allowCycles: true, allowMissingDeclaredPorts: true, allowSelfEdges: true },
     ),
     changedNodeIds,
     cycles,

@@ -41,7 +41,8 @@ export function createGraphEditorAnnotationOperation<
   return {
     id: "graph.annotation",
     label: getGraphEditorAnnotationOperationLabel(change),
-    apply: (document) => changeGraphEditorAnnotations(document, change),
+    apply: (document, validationOptions) =>
+      changeGraphEditorAnnotations(document, change, validationOptions),
     metadata: { graphEditor: { annotationChange: change } },
     selectionBefore: options.selectionBefore,
     selectionAfter: options.selectionAfter,

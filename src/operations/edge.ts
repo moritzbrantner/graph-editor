@@ -24,7 +24,7 @@ export function createGraphEditorAddEdgeOperation<
   return {
     id: "graph.add-edge",
     label: "Add edge",
-    apply: (document) => {
+    apply: (document, validationOptions) => {
       const edge =
         "edge" in options
           ? options.edge
@@ -33,10 +33,10 @@ export function createGraphEditorAddEdgeOperation<
         return document;
       }
       const nextDocument = { ...document, edges: [...document.edges, edge] };
-      if (validateGraphEditorDocument(nextDocument).length > 0) {
+      if (validateGraphEditorDocument(nextDocument, validationOptions).length > 0) {
         return nextDocument;
       }
-      return addGraphEditorEdge(document, edge);
+      return addGraphEditorEdge(document, edge, validationOptions);
     },
     selectionBefore: options.selectionBefore,
     selectionAfter: options.selectionAfter,
@@ -58,7 +58,8 @@ export function createGraphEditorUpdateEdgeOperation<
   return {
     id: "graph.update-edge",
     label: "Update edge",
-    apply: (document) => updateGraphEditorEdge(document, edgeId, patch),
+    apply: (document, validationOptions) =>
+      updateGraphEditorEdge(document, edgeId, patch, validationOptions),
     selectionBefore: options.selectionBefore,
     selectionAfter: options.selectionAfter,
   };
@@ -75,7 +76,8 @@ export function createGraphEditorRemoveEdgeOperation<
   return {
     id: "graph.remove-edge",
     label: "Remove edge",
-    apply: (document) => removeGraphEditorEdge(document, edgeId),
+    apply: (document, validationOptions) =>
+      removeGraphEditorEdge(document, edgeId, validationOptions),
     selectionBefore: options.selectionBefore,
     selectionAfter: { nodeIds: [], edgeIds: [] },
   };

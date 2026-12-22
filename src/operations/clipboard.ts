@@ -26,8 +26,11 @@ export function createGraphEditorDuplicateSelectionOperation<
   return {
     id: "graph.duplicate-selection",
     label: "Duplicate selection",
-    apply: (document) => {
-      result = duplicateGraphEditorSelection(document, selection, options);
+    apply: (document, validationOptions) => {
+      result = duplicateGraphEditorSelection(document, selection, {
+        validationOptions,
+        ...options,
+      });
       return result.document;
     },
     selectionBefore: options.selectionBefore ?? selection,
@@ -51,8 +54,11 @@ export function createGraphEditorPasteOperation<
   return {
     id: "graph.paste",
     label: "Paste",
-    apply: (document) => {
-      result = pasteGraphEditorClipboardPayload(document, payload, options);
+    apply: (document, validationOptions) => {
+      result = pasteGraphEditorClipboardPayload(document, payload, {
+        validationOptions,
+        ...options,
+      });
       return result.document;
     },
     selectionBefore: options.selectionBefore,

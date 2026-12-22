@@ -452,7 +452,11 @@ function updateSelectedNodes<TNodeData, TEdgeData, TPortType>(
   }
 
   return {
-    document: normalizeGraphEditorDocument({ ...document, nodes }, { allowCycles: true }),
+    // Only positions change, so which edges the document may hold is not decided here.
+    document: normalizeGraphEditorDocument(
+      { ...document, nodes },
+      { allowCycles: true, allowMissingDeclaredPorts: true, allowSelfEdges: true },
+    ),
     changedNodeIds,
   };
 }

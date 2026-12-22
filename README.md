@@ -1316,6 +1316,8 @@ graph unit. Keyboard movement is disabled in `readOnly` mode.
 - Nodes without declared port arrays remain valid for loose graph models.
 - Self edges and cycles are invalid by default; use `allowSelfEdges` or `allowCycles` when the
   host graph model intentionally permits them.
+  A runtime passes its `validationOptions` to every operation; direct calls to the document
+  mutation helpers take them as an optional last argument.
 - Groups may only contain existing node IDs, and each node may appear at most once in a group.
 - Wire ties must have unique non-empty ids, finite `x`/`y`, and at least one member; members must
   be existing edge IDs, and an edge may belong to at most one tie. Normalization drops members

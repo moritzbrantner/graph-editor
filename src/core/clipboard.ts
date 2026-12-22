@@ -102,12 +102,15 @@ export function pasteGraphEditorClipboardPayload<
     return [{ ...cloneGraphEditorGroup(group), id, nodeIds }];
   });
   return {
-    document: normalizeGraphEditorDocument({
-      ...document,
-      nodes: [...document.nodes, ...nodes],
-      edges: [...document.edges, ...edges],
-      groups: [...(document.groups ?? []), ...groups],
-    }),
+    document: normalizeGraphEditorDocument(
+      {
+        ...document,
+        nodes: [...document.nodes, ...nodes],
+        edges: [...document.edges, ...edges],
+        groups: [...(document.groups ?? []), ...groups],
+      },
+      options.validationOptions,
+    ),
     nodeIds: nodes.map((node) => node.id),
     edgeIds: edges.map((edge) => edge.id),
     ...(groups.length > 0 ? { groupIds: groups.map((group) => group.id) } : {}),
@@ -121,7 +124,7 @@ export function duplicateGraphEditorSelection<
 >(
   document: GraphEditorDocument<TNodeData, TEdgeData, TPortType>,
   selection: GraphEditorSelectionState,
-  options: { offsetX?: number; offsetY?: number } = {},
+  options: Pick<GraphEditorPasteOptions, "offsetX" | "offsetY" | "validationOptions"> = {},
 ) {
   return pasteGraphEditorClipboardPayload(
     document,

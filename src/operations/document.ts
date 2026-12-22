@@ -31,7 +31,8 @@ export function createGraphEditorCreateGroupOperation<
   return {
     id: "graph.create-group",
     label: "Group selection",
-    apply: (document) => createGraphEditorGroup(document, { ...options, nodeIds }),
+    apply: (document, validationOptions) =>
+      createGraphEditorGroup(document, { ...options, nodeIds }, validationOptions),
     selectionBefore: options.selectionBefore,
     getSelectionAfter: (before, after) => {
       if (options.selectionAfter) {
@@ -65,9 +66,10 @@ export function createGraphEditorUngroupOperation<
   return {
     id: "graph.ungroup",
     label: "Ungroup selection",
-    apply: (document) =>
+    apply: (document, validationOptions) =>
       groupIds.reduce(
-        (currentDocument, groupId) => ungroupGraphEditorGroup(currentDocument, groupId),
+        (currentDocument, groupId) =>
+          ungroupGraphEditorGroup(currentDocument, groupId, validationOptions),
         document,
       ),
     selectionBefore: options.selectionBefore,
@@ -146,8 +148,9 @@ export function createGraphEditorPatchOperation<
   return {
     id: "graph.patch",
     label: options.label ?? "Apply patch",
-    apply: (document) =>
+    apply: (document, validationOptions) =>
       applyGraphEditorDocumentPatch(document, patch, {
+        ...validationOptions,
         strict: options.strict ?? true,
       }),
     metadata: {
@@ -172,12 +175,11 @@ export function createGraphEditorReplaceDocumentOperation<
     selectionAfter?: GraphEditorSelectionState;
   } = {},
 ): GraphEditorOperation<TNodeData, TEdgeData, TPortType> {
-  const normalizedDocument = normalizeGraphEditorDocument(document, { mode: "repair" });
-
   return {
     id: "graph.replace-document",
     label: options.label ?? "Replace document",
-    apply: () => normalizedDocument,
+    apply: (_document, validationOptions) =>
+      normalizeGraphEditorDocument(document, { ...validationOptions, mode: "repair" }),
     selectionBefore: options.selectionBefore,
     selectionAfter: options.selectionAfter,
   };
