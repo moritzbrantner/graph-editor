@@ -15,9 +15,8 @@ Use `README.md`'s graph vocabulary for persistent entities versus transient conn
 
 ## Conventions
 
-- `conventions.json` selects the applicable `moritzbrantner/coding-agent-conventions` modules; `.conventions/` and `conventions.lock.json` are the installed managed snapshot of them (read `.conventions/index.md`). Agents read the snapshot instead of fetching the live convention repository at task time.
-- Per the shared `REPO-018`, the snapshot is a cache of the current authority, not a frozen policy revision. Refresh it with `coding-tooling conventions update` (preview with `coding-tooling conventions diff`) and commit the result; repair the repository or add a narrow exception below when current policy exposes an incompatibility.
-- Never edit `.conventions/` by hand. `bun run check:conventions` (part of `verify` and CI) fails when the selection, the lock, or any managed file disagree.
+- `conventions.json` selects the applicable modules; read the current rules in `coding-agent-conventions` (`coding-tooling conventions resolve` lists them; no copy is kept here).
+- Repair the repository or add a narrow exception below when current policy exposes an incompatibility.
 
 ## Repository-local convention exceptions
 
