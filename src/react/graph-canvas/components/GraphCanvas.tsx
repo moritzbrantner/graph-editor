@@ -33,7 +33,10 @@ import {
 import { useGraphCanvasNodeFinder } from "../hooks/useGraphCanvasNodeFinder";
 import { useGraphCanvasNodeScene } from "../hooks/useGraphCanvasNodeScene";
 import { useGraphCanvasRuntime } from "../hooks/useGraphCanvasRuntime";
-import { useGraphCanvasSelection } from "../hooks/useGraphCanvasSelection";
+import {
+  useGraphCanvasControlledSelection,
+  useGraphCanvasSelection,
+} from "../hooks/useGraphCanvasSelection";
 import { useGraphCanvasViewportCommands } from "../hooks/useGraphCanvasViewportCommands";
 import { useGraphCanvasWireTies } from "../hooks/useGraphCanvasWireTies";
 import { useIsomorphicLayoutEffect } from "../hooks/useIsomorphicLayoutEffect";
@@ -41,7 +44,7 @@ import {
   getGraphCanvasConnectionDragStructure,
   graphCanvasConnectionDragStructuresEqual,
 } from "../interaction-controller";
-import { getGraphCanvasPrimarySelection, useGraphCanvasControlledSelection } from "../selection";
+import { getGraphCanvasPrimarySelection } from "../selection";
 import type { GraphCanvasProps } from "../types";
 import { planGraphCanvasWireTieFromStroke } from "../wire-ties";
 import { GraphCanvasAnnotationLayer } from "./GraphCanvasAnnotations";
