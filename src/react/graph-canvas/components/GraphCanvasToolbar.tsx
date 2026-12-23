@@ -32,7 +32,7 @@ import {
   useToolbarOverflow,
   type ToolbarOverflowItem,
 } from "../../toolbar-overflow";
-import { type GraphCanvasToolbarProps } from "../index-core";
+import type { GraphCanvasToolbarProps } from "../types";
 import { type GraphCanvasDetailLevel } from "../semantic-zoom";
 
 /** How the toolbar names each semantic zoom level (#160). */

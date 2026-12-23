@@ -16,7 +16,7 @@ import type {
   GraphCanvasGroup,
   GraphCanvasGroupMenuContext,
   GraphCanvasGroupMenuItem,
-} from "../index-core";
+} from "../types";
 
 /**
  * The canvas's context menu that is open, or was last open (kept mounted so it can animate

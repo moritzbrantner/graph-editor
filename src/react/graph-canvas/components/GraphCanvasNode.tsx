@@ -4,7 +4,7 @@ import { cn } from "@moritzbrantner/ui";
 import * as React from "react";
 
 import { GraphNode, getGraphNodeBodyHeight, getGraphNodeSize } from "../../nodes";
-import { type GraphCanvasNodeProps, type GraphCanvasPort } from "../index-core";
+import type { GraphCanvasNodeProps, GraphCanvasPort } from "../types";
 
 export const GraphCanvasNode = React.memo(function GraphCanvasNode({
   node,

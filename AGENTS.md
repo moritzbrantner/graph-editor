@@ -9,6 +9,14 @@ This repository contains reusable graph document utilities and React primitives 
 - Keep the graph workspace dominant. Property panels and command surfaces are contextual complements to direct canvas work, not replacements for selecting and manipulating graph objects.
 - Fix generic interaction defects in the owning graph primitive and protect browser-dependent hit geometry, selection bounds, pointer capture, and viewport behavior with focused browser evidence.
 
+## Architecture
+
+- `src/core` owns documents, `src/operations` semantic edits, `src/runtime` history and selection. None of them imports React; `src/react` builds on them.
+- `src/react/graph-canvas`: `interaction-controller.ts` is the one owner of fast interaction state (viewport, selection, drags, pins). Components subscribe to its domains, so a pointer move does not rerender `GraphCanvas`. `hooks/` holds one hook per concern and `GraphCanvas.tsx` wires them to the markup. Rules without React state stay in the plain modules beside them.
+- `useGraphCanvasNodeScene` and `useGraphCanvasEdgeScene` are the only sources of drawn geometry. Hit tests, previews, menus and fitting read it from there; a second computation drifts from what is on screen.
+- `src/react/workbench`: `runtime-state.ts` is the only place that commits a change. Actions start from `readLatest()` instead of rendered values, so that several in one event compose.
+- The canvas counts its document scans and render plans (`work-counters.ts`), and the baselines in `src/index-tests/__baselines__` fail when a change adds one. Fix the extra scan, not the baseline.
+
 ## Domain vocabulary
 
 Use `README.md`'s graph vocabulary for persistent entities versus transient connections, selections and viewport state. Read only the relevant architecture/tests for the affected behavior.

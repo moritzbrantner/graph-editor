@@ -4,7 +4,8 @@ import {
   type GraphEditorDocument,
   type GraphEditorSpatialIndex,
 } from "../../core";
-import type { GraphCanvasEdge, GraphCanvasNodeData } from "./index-core";
+import type { GraphCanvasEdge, GraphCanvasNodeData } from "./types";
+import { getGraphCanvasEdgeCurveHandle } from "./edge-curve";
 import type { GraphCanvasWorkCounters } from "./work-counters";
 
 /** Node count above which automatic virtualization starts culling off-screen nodes. */
@@ -263,7 +264,7 @@ export function getGraphCanvasEdgeCurveBounds(
   source: { x: number; y: number },
   target: { x: number; y: number },
 ): GraphEditorBounds {
-  const handle = Math.max(48, Math.abs(target.x - source.x) / 2);
+  const handle = getGraphCanvasEdgeCurveHandle(source, target);
   const minX = Math.min(source.x, target.x - handle) - graphCanvasEdgeCurveMargin;
   const maxX = Math.max(source.x + handle, target.x) + graphCanvasEdgeCurveMargin;
   const minY = Math.min(source.y, target.y) - graphCanvasEdgeCurveMargin;

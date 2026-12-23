@@ -1,49 +1,18 @@
 "use client";
 
-import * as React from "react";
-
 import { cn } from "@moritzbrantner/ui";
 
-import { normalizeGraphEditorBounds } from "../../../core";
-import {
-  getWorkflowConnectionDragLine,
-  type GraphCanvasConnectionDrag,
-  type GraphCanvasNodeData,
-  type GraphCanvasPortPointMap,
-} from "../index-core";
-import type {
-  GraphCanvasInteractionController,
-  GraphCanvasInteractionDomain,
-} from "../interaction-controller";
+import * as React from "react";
 
-/**
- * Subscribes to `domains` of an interaction controller and rerenders only when `select` returns a
- * value that `isEqual` rejects. Reading through a selector keeps unrelated fast updates, such as a
- * marquee pointer move, from rerendering a component that only needs, say, the zoom.
- */
-export function useGraphCanvasInteractionSelector<T>(
-  controller: GraphCanvasInteractionController,
-  domains: GraphCanvasInteractionDomain | readonly GraphCanvasInteractionDomain[],
-  select: (controller: GraphCanvasInteractionController) => T,
-  isEqual: (left: T, right: T) => boolean = Object.is,
-): T {
-  const domainKey = typeof domains === "string" ? domains : domains.join(",");
-  const subscribe = React.useCallback(
-    (listener: () => void) =>
-      controller.subscribe(domainKey.split(",") as GraphCanvasInteractionDomain[], listener),
-    [controller, domainKey],
-  );
-  const [cache] = React.useState(() => ({ current: null as { value: T } | null }));
-  const getSnapshot = () => {
-    const next = select(controller);
-    if (cache.current && isEqual(cache.current.value, next)) {
-      return cache.current.value;
-    }
-    cache.current = { value: next };
-    return next;
-  };
-  return React.useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
-}
+import { normalizeGraphEditorBounds } from "../../../core";
+import { useGraphCanvasInteractionSelector } from "../hooks/useGraphCanvasInteractionSelector";
+import type { GraphCanvasInteractionController } from "../interaction-controller";
+import { getWorkflowConnectionDragLine } from "../port-geometry";
+import type {
+  GraphCanvasConnectionDrag,
+  GraphCanvasNodeData,
+  GraphCanvasPortPointMap,
+} from "../types";
 
 const selectViewport = (controller: GraphCanvasInteractionController) => controller.getViewport();
 

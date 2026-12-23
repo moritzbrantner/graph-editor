@@ -24,9 +24,11 @@ import {
 import {
   getGraphCanvasSnappedNodePosition,
   getGraphCanvasSnapQueryBounds,
+} from "../react/graph-canvas/node-drag";
+import {
   getWorkflowBounds,
   getWorkflowEdgeEndpointPoint,
-} from "../react/graph-canvas/index-core";
+} from "../react/graph-canvas/port-geometry";
 
 afterEach(() => cleanup());
 

@@ -1,0 +1,764 @@
+// The canvas's public props and data types, and the gesture state its controller keeps.
+
+import type * as React from "react";
+
+import type {
+  GraphEditorConnectionInput,
+  GraphEditorConnectionValidity,
+  GraphEditorDependencyDirection,
+  GraphEditorNodeSearchText,
+  GraphEditorWireTie,
+  GraphEditorWireTieChange,
+  GraphEditorAnnotation,
+  GraphEditorAnnotationChange,
+  GraphEditorSelectionState,
+  GraphEditorDependencyTraceRole,
+  GraphEditorBounds,
+  GraphEditorSelectionMode,
+} from "../../core";
+import type {
+  GraphNodePort as WorkflowCanvasNodePort,
+  GraphNodeData as WorkflowCanvasNodeData,
+  GraphNodeMenuItem,
+  GraphNodePortConnectionTarget,
+  GraphNodeConnectionTargets,
+  GraphNodeLayoutOptions,
+} from "../nodes";
+import type { GraphCanvasVirtualization } from "./render-plan";
+import type { GraphCanvasSemanticZoom, GraphCanvasDetailLevel } from "./semantic-zoom";
+import type { GraphCanvasSurfaceGestures } from "./surface-gestures";
+import type { GraphCanvasViewportControl } from "./viewport";
+import type { GraphCanvasWorkCounters } from "./work-counters";
+
+export type GraphCanvasPort<TypeScriptType = unknown> = WorkflowCanvasNodePort<TypeScriptType>;
+
+export type GraphCanvasNodeData<
+  Inputs extends readonly GraphCanvasPort[] = GraphCanvasPort[],
+  Outputs extends readonly GraphCanvasPort[] = GraphCanvasPort[],
+> = WorkflowCanvasNodeData<Inputs, Outputs> & {
+  x: number;
+  y: number;
+};
+
+export type GraphCanvasEdge = {
+  id: string;
+  sourceNodeId: string;
+  sourcePortId: string;
+  targetNodeId: string;
+  targetPortId: string;
+  color?: string;
+  status?: "idle" | "running" | "success" | "error" | "warning" | string;
+  metadata?: Record<string, unknown>;
+};
+
+export type GraphCanvasGroup = {
+  id: string;
+  label: string;
+  nodeIds: string[];
+  minimized?: boolean;
+};
+
+export type GraphCanvasSelection =
+  | { type: "node"; id: string; node: GraphCanvasNodeData }
+  | { type: "edge"; id: string; edge: GraphCanvasEdge }
+  | { type: "group"; id: string }
+  | null;
+
+export type GraphCanvasConnectionValidityInput = GraphEditorConnectionInput & {
+  nodes: GraphCanvasNodeData[];
+  edges: GraphCanvasEdge[];
+  ignoreEdgeId?: string;
+};
+
+export type GraphCanvasConnectionValidity = GraphEditorConnectionValidity;
+
+export type GraphCanvasViewport = {
+  x: number;
+  y: number;
+  zoom: number;
+};
+
+export type GraphCanvasConnection = GraphEditorConnectionInput;
+
+export type GraphCanvasDisconnectReason =
+  | "edge-delete"
+  | "edge-double-click"
+  | "endpoint-detach"
+  | "node-delete"
+  | "rewire";
+
+/** How the refused connection was attempted: a pointer drop or a port activation (keyboard/click). */
+export type GraphCanvasConnectionAttemptInput = "pointer" | "keyboard";
+
+/**
+ * A connection attempt that the authoritative checker (`isConnectionValid`) refused. The canvas
+ * never re-validates: `validity` is exactly what the checker returned, including any host
+ * `message`.
+ */
+export type GraphCanvasConnectionRejection = {
+  /** `create` for a new connection, `rewire` when an existing edge endpoint was moved. */
+  operation: "create" | "rewire";
+  input: GraphCanvasConnectionAttemptInput;
+  connection: GraphCanvasConnection;
+  /** The rewired edge, for `operation: "rewire"`. */
+  edgeId?: string;
+  validity: GraphCanvasConnectionValidity;
+  /** The sentence the canvas shows and announces. */
+  message: string;
+};
+
+/**
+ * The fixed end of a dropped connection drag: the port a new connection started from, or the end
+ * of a rewired Edge that stayed attached. `direction` is that port's side, so `"output"` asks for
+ * a target input and `"input"` for a source output.
+ */
+export type GraphCanvasConnectionEndpoint = {
+  nodeId: string;
+  portId: string;
+  direction: GraphCanvasPortDirection;
+};
+
+/**
+ * A connection drag released away from any port it could connect to (#193), reported so a host
+ * can offer contextual creation (a node search, then create-and-connect) without tracking the
+ * gesture itself.
+ */
+export type GraphCanvasConnectionDrop = {
+  /** `create` for a new connection drag, `rewire` for a dragged endpoint of an existing Edge. */
+  operation: "create" | "rewire";
+  /** The port the drag is still attached to. */
+  endpoint: GraphCanvasConnectionEndpoint;
+  /** The rewired Edge, for `operation: "rewire"`. */
+  edge?: GraphCanvasEdge;
+  /** `canvas` for the empty workspace (edges and group frames included), `node` for a node. */
+  target: "canvas" | "node";
+  /** The node under the release point, for `target: "node"`. */
+  nodeId?: string;
+  /** The group frame under the release point, when an empty-canvas drop lies inside one. */
+  groupId?: string;
+  /** Release point in client (viewport) pixels, for placing a host menu. */
+  clientPoint: GraphCanvasPoint;
+  /** Release point in graph coordinates at the current pan and zoom, for placing a new node. */
+  graphPoint: GraphCanvasPoint;
+  /** The releasing pointer's type: `mouse`, `pen` or `touch`. */
+  pointerType: string;
+};
+
+/**
+ * What is dragged onto an Edge (#200): one node of the canvas, or an external HTML drag-and-drop
+ * payload such as a palette template. During `dragover` browsers expose only
+ * `dataTransfer.types`; the data itself is readable once dropped.
+ */
+export type GraphCanvasEdgeDropItem =
+  | { type: "node"; nodeId: string }
+  | { type: "external"; dataTransfer: DataTransfer | null };
+
+/** A dragged node or payload over an Edge, offered to `getNodeDropOnEdge` (#200). */
+export type GraphCanvasEdgeDropInput = {
+  /** The Edge whose path is under the pointer. */
+  edge: GraphCanvasEdge;
+  item: GraphCanvasEdgeDropItem;
+  /** Pointer in graph coordinates at the current pan and zoom. */
+  graphPoint: GraphCanvasPoint;
+  /** Pointer in client (viewport) pixels, for placing a host menu. */
+  clientPoint: GraphCanvasPoint;
+  /** The dragging pointer's type: `mouse`, `pen` or `touch` (`mouse` for HTML drag and drop). */
+  pointerType: string;
+};
+
+/**
+ * The host's verdict on inserting the dragged item into an Edge. The canvas never interprets
+ * types or ports: it shows the verdict and reports a drop on a `valid` one.
+ */
+export type GraphCanvasEdgeDropVerdict = {
+  /** Whether a drop here inserts the item. An invalid verdict previews as refused. */
+  valid: boolean;
+  /** Short sentence shown beside the preview and announced, such as the refusal reason. */
+  label?: string;
+  /**
+   * The dragged node's input that would receive the Edge's source and its output that would feed
+   * the Edge's target; the preview's ghost wires end on them. Omit it when the host will ask the
+   * user at the drop (several port pairs) or when the item is not a node yet.
+   */
+  preview?: { inputPortId: string; outputPortId: string };
+};
+
+/** A node or payload released over an Edge whose verdict was valid (#200). */
+export type GraphCanvasEdgeDrop = GraphCanvasEdgeDropInput & {
+  verdict: GraphCanvasEdgeDropVerdict;
+  /**
+   * For a dragged node: every node with the dragged positions at release. A host that takes the
+   * drop commits these positions with the split, because the canvas then does not call
+   * `onNodesChangeEnd`.
+   */
+  nodes?: GraphCanvasNodeData[];
+};
+
+/** How an Edge menu was opened, and where (#200). */
+export type GraphCanvasEdgeMenuContext = {
+  /** `pointer` for a right-click or long-press, `keyboard` for ContextMenu or Shift+F10. */
+  input: "pointer" | "keyboard";
+  /** The press point, or the middle of the Edge for the keyboard, in graph coordinates. */
+  graphPoint: GraphCanvasPoint;
+  /** The same point in client (viewport) pixels, for placing a follow-up host menu. */
+  clientPoint: GraphCanvasPoint;
+};
+
+/** One action in an Edge's context menu. */
+export type GraphCanvasEdgeMenuItem = {
+  id: string;
+  label: React.ReactNode;
+  disabled?: boolean;
+  destructive?: boolean;
+  onSelect?: (edge: GraphCanvasEdge, context: GraphCanvasEdgeMenuContext) => void;
+};
+
+/** How a group menu was opened, and where (#221). */
+export type GraphCanvasGroupMenuContext = {
+  /**
+   * `pointer` for the menu trigger, a right-click or a long-press; `keyboard` for the trigger
+   * activated by a key, or ContextMenu or Shift+F10 on a focused frame or card.
+   */
+  input: "pointer" | "keyboard";
+  /**
+   * The press point, or for the trigger and the keyboard the menu's anchor: the trigger when it is
+   * in view, else the visible part of the frame's header or the card's. Graph coordinates.
+   */
+  graphPoint: GraphCanvasPoint;
+  /** The same point in client (viewport) pixels, for placing a follow-up host menu. */
+  clientPoint: GraphCanvasPoint;
+};
+
+/** One action in a group's menu (#221). */
+export type GraphCanvasGroupMenuItem = {
+  id: string;
+  label: React.ReactNode;
+  disabled?: boolean;
+  destructive?: boolean;
+  onSelect?: (group: GraphCanvasGroup, context: GraphCanvasGroupMenuContext) => void;
+};
+
+/** What `renderGroupTitle` draws a title for (#221). */
+export type GraphCanvasGroupTitleContext = {
+  group: GraphCanvasGroup;
+  /** Whether the group is drawn as a collapsed card rather than an expanded frame. */
+  collapsed: boolean;
+  selected: boolean;
+  readOnly: boolean;
+};
+
+/** The roots and direction of a dependency trace (#161). */
+export type GraphCanvasDependencyTrace = {
+  nodeIds: readonly string[];
+  direction: GraphEditorDependencyDirection;
+};
+
+export type GraphCanvasNodeFinderOptions = {
+  /** `false` turns the finder off. Default true. */
+  enabled?: boolean;
+  /**
+   * Host text for a node's search entry: a title, a disambiguating detail line, and more
+   * searchable keywords. A host that collapses nodes into one visible node can list the hidden
+   * nodes' labels as that node's keywords, so finding a nested node reveals its container.
+   */
+  getNodeSearchText?: (node: GraphCanvasNodeData) => GraphEditorNodeSearchText | undefined;
+  /** Results listed at most (default 50); the status says how many more match. */
+  limit?: number;
+  /**
+   * The zoom a found node is shown at, unless the canvas is already closer or the node needs a
+   * smaller zoom to fit (default 1). Always within `minZoom` and `maxZoom`.
+   */
+  focusZoom?: number;
+};
+
+export type GraphCanvasProps = Omit<React.ComponentProps<"div">, "onChange"> & {
+  nodes: GraphCanvasNodeData[];
+  edges: GraphCanvasEdge[];
+  /**
+   * Groups draw as frames around their members. A group with `minimized: true` is collapsed
+   * (#162): its members and internal Edges are not drawn, and one card shows its title, member
+   * count and a row per boundary port; crossing Edges stay individual and attach to those rows.
+   */
+  groups?: GraphCanvasGroup[];
+  /**
+   * Called when the user collapses (`true`) or expands a group with its frame toggle. Without
+   * it, or when read-only, the toggle is not shown and the persisted state only renders.
+   */
+  onGroupCollapsedChange?: (groupId: string, collapsed: boolean) => void;
+  /**
+   * Wire ties (#83): visual bundles that route their member Edges through a movable point in
+   * graph coordinates. They are layout metadata only; members stay independent Edges. Members
+   * that are hidden or not in `edges` are ignored.
+   */
+  wireTies?: GraphEditorWireTie[];
+  /**
+   * Receives the next ties and the one change behind them when the user creates, moves, extends,
+   * removes or unties. Without it ties render read-only and no tie gesture starts.
+   */
+  onWireTiesChange?: (wireTies: GraphEditorWireTie[], change: GraphEditorWireTieChange) => void;
+  /**
+   * Tie tool (controlled): while true, a drag on the empty surface draws a tie stroke across
+   * Edges instead of panning, including on touch. Alt+drag draws a stroke without the tool.
+   */
+  wireTieMode?: boolean;
+  /** Called with false when a stroke completes or is cancelled, so a host toggle resets. */
+  onWireTieModeChange?: (enabled: boolean) => void;
+  /**
+   * Canvas notes (#218): plain-text boxes in graph coordinates, optionally attached to a node or
+   * group. They are presentation metadata only. A note attached to a hidden node is not drawn;
+   * below the `labels` detail level a note shrinks to an icon.
+   */
+  annotations?: GraphEditorAnnotation[];
+  /**
+   * Receives the next notes and the one change behind them when the user adds, edits, moves,
+   * resizes, attaches, detaches or deletes a note; each completed gesture is one change. Without
+   * it notes render read-only.
+   */
+  onAnnotationsChange?: (
+    annotations: GraphEditorAnnotation[],
+    change: GraphEditorAnnotationChange,
+  ) => void;
+  /** Default true. When false the canvas draws no notes and offers no note controls. */
+  enableAnnotations?: boolean;
+  /**
+   * The note whose text editor is open (controlled), or null. Without it the canvas keeps this
+   * state itself; a host that creates a note sets it to open the new note's editor.
+   */
+  editingAnnotationId?: string | null;
+  /** Called when a note's editor opens (its id) or closes (null). */
+  onEditingAnnotationIdChange?: (annotationId: string | null) => void;
+  onNodesChange?: (nodes: GraphCanvasNodeData[]) => void;
+  onNodesChangeEnd?: (nodes: GraphCanvasNodeData[]) => void;
+  onEdgesChange?: (edges: GraphCanvasEdge[]) => void;
+  selectedNodeId?: string | null;
+  selectedEdgeId?: string | null;
+  selectedGroupId?: string | null;
+  selectedNodeIds?: readonly string[] | null;
+  selectedEdgeIds?: readonly string[] | null;
+  selectedGroupIds?: readonly string[] | null;
+  hiddenNodeIds?: readonly string[];
+  hiddenEdgeIds?: readonly string[];
+  getNodeDragGroupIds?: (nodeId: string) => readonly string[];
+  onNodePointerSelect?: (nodeId: string) => GraphCanvasSelection | undefined;
+  onSelectionChange?: (selection: GraphCanvasSelection) => void;
+  onSelectionStateChange?: (selection: GraphEditorSelectionState) => void;
+  selectionMode?: "single" | "multi";
+  readOnly?: boolean;
+  defaultZoom?: number;
+  zoom?: number;
+  onZoomChange?: (zoom: number) => void;
+  viewport?: GraphCanvasViewport;
+  defaultViewport?: GraphCanvasViewport;
+  onViewportChange?: (viewport: GraphCanvasViewport) => void;
+  /**
+   * Receives the canvas's zoom and Fit view commands (#206), so host chrome (such as
+   * `GraphWorkbench`'s toolbar with `showToolbar={false}`) zooms around the middle of the visible
+   * surface and fits the visible graph exactly as the canvas's own toolbar does.
+   */
+  viewportControlRef?: React.Ref<GraphCanvasViewportControl | null>;
+  isConnectionValid?: (
+    connection: GraphCanvasConnectionValidityInput,
+  ) => GraphCanvasConnectionValidity;
+  onConnectionStart?: (
+    connection: Pick<GraphCanvasConnection, "sourceNodeId" | "sourcePortId">,
+  ) => void;
+  onConnectionCancel?: () => void;
+  /**
+   * Called when a connection or rewire drag is released over the empty canvas or a node body,
+   * away from any port it could connect to (#193), before the preview clears. It never runs for
+   * a tap, a release outside the canvas or over the minimap, a release on a matching port
+   * (accepted or refused), Escape, or a cancelled pointer. Return `true` when the host takes the
+   * drop, for example to open a node search: the canvas then does nothing else (a new drag does
+   * not call `onConnectionCancel`, a rewired Edge is not detached). Otherwise the release behaves
+   * as without this callback.
+   */
+  onConnectionDrop?: (drop: GraphCanvasConnectionDrop) => boolean | void;
+  /**
+   * Judges a single dragged node, or an external drag-and-drop payload, over an Edge (#200). The
+   * canvas hit-tests Edges under the pointer (the dragged node's own Edges excluded) and calls this
+   * when the hovered Edge changes. Return a verdict to preview it (highlighted Edge, ghost wires
+   * and the label), or null to ignore the Edge. Without it, a dragged node over an Edge previews
+   * as valid when `onNodeDropOnEdge` is set; external payloads always need it.
+   */
+  getNodeDropOnEdge?: (input: GraphCanvasEdgeDropInput) => GraphCanvasEdgeDropVerdict | null;
+  /**
+   * Called when the item is released over an Edge with a valid verdict. Return `true` to take the
+   * drop, for example to split the Edge in one operation or to open a choice at `clientPoint`. A
+   * taken node drop skips `onNodesChangeEnd` (`drop.nodes` has the final positions); a taken
+   * payload drop stops the `drop` event. Otherwise, and after Escape, a cancelled pointer or an
+   * invalid verdict, the release is an ordinary node move or payload drop and the Edge is
+   * untouched.
+   */
+  onNodeDropOnEdge?: (drop: GraphCanvasEdgeDrop) => boolean | void;
+  /**
+   * Context actions for an Edge (#200), opened by a right-click or a touch long-press on its hit
+   * path, or by ContextMenu or Shift+F10 on a focused Edge. An empty list opens nothing.
+   */
+  getEdgeMenuItems?: (edge: GraphCanvasEdge) => GraphCanvasEdgeMenuItem[];
+  /** Heading of the Edge menu (default: the Edge's endpoints, "Source · port → Target · port"). */
+  edgeMenuLabel?: React.ReactNode;
+  /**
+   * Context actions for a group (#221). A non-empty list adds a "…" trigger at the right of the
+   * expanded frame's title chip and of the collapsed card's header. A right-click or a touch
+   * long-press anywhere on the frame or card opens the menu at the press point, so it stays
+   * reachable when the trigger is out of view, and ContextMenu or Shift+F10 on a focused frame or
+   * card opens it at the trigger, or at the visible part of the header. Opening selects the group;
+   * closing returns focus to the trigger or the frame. An empty list shows no trigger and opens
+   * nothing. It is called while rendering each frame, so keep it cheap.
+   */
+  getGroupMenuItems?: (group: GraphCanvasGroup) => GraphCanvasGroupMenuItem[];
+  /** Heading of the group menu (default: the group's label). */
+  groupMenuLabel?: React.ReactNode;
+  /**
+   * Replaces a group's title in the frame's title chip or the card's header (#221), for example
+   * with an inline rename field. Return undefined for the default title. The title area is an
+   * overlay: presses there never select or drag the group, and keys there are no canvas
+   * shortcuts. The frame keeps the group's label as its accessible name.
+   */
+  renderGroupTitle?: (context: GraphCanvasGroupTitleContext) => React.ReactNode | undefined;
+  onConnectionComplete?: (connection: GraphCanvasConnection) => boolean | void;
+  onConnectionDisconnect?: (edge: GraphCanvasEdge, reason: GraphCanvasDisconnectReason) => void;
+  onConnectionCreate?: (connection: GraphCanvasConnection) => boolean | void;
+  onConnectionRewire?: (edge: GraphCanvasEdge, connection: GraphCanvasConnection) => boolean | void;
+  onConnectionDelete?: (edge: GraphCanvasEdge, reason: GraphCanvasDisconnectReason) => void;
+  /**
+   * Called when `isConnectionValid` refuses a pointer or keyboard connection attempt. The canvas
+   * also shows the rejection in its polite status region (`workflow-builder-connection-status`).
+   */
+  onConnectionReject?: (rejection: GraphCanvasConnectionRejection) => void;
+  /**
+   * Replaces the shown and announced rejection sentence, for localization or domain wording.
+   * Defaults to `describeGraphCanvasConnectionRejection`.
+   */
+  getConnectionRejectionMessage?: (
+    rejection: Omit<GraphCanvasConnectionRejection, "message">,
+  ) => string;
+  /**
+   * Renders the built-in rejection status region (default true). Pass false only when the host
+   * already announces `onConnectionReject` in its own live region, to avoid double announcements.
+   */
+  showConnectionRejectionStatus?: boolean;
+  minZoom?: number;
+  maxZoom?: number;
+  surfaceHeight?: number | string;
+  canvasSize?: { width: number; height: number };
+  showMiniMap?: boolean;
+  /**
+   * Draws the theme's dot grid (`--editor-canvas-grid`) on the canvas background, following pan
+   * and zoom (default true). The background itself is always `--editor-canvas`.
+   */
+  showGrid?: boolean;
+  showToolbar?: boolean;
+  showPortColumnHeaders?: boolean;
+  /**
+   * Shows the category/kind chip in node headers (default true). When false, a node shows a chip
+   * only for an explicit `eyebrow`, keeping descriptive metadata off the node face.
+   */
+  showNodeCategory?: boolean;
+  /** Per-node width override for every geometry consumer; `undefined` keeps the default. */
+  getNodeWidth?: (node: GraphCanvasNodeData) => number | undefined;
+  /**
+   * @deprecated Since #48 a minimized node is always one line with its port anchors on the left
+   * and right edges (the former `inline` layout). Accepted and ignored.
+   */
+  minimizedNodeLayout?: "stacked" | "inline";
+  enableMarqueeSelection?: boolean;
+  /** Turns off panning: empty-canvas drag pans and wheel pans alike. */
+  enablePan?: boolean;
+  enableWheelZoom?: boolean;
+  /**
+   * Which modifier-and-wheel or modifier-and-drag input starts which empty-canvas gesture (#191):
+   * plain serializable data, for example derived from shared input bindings with
+   * `getGraphCanvasSurfaceGesturesFromBindings`. Omitted fields keep
+   * `graphCanvasDefaultSurfaceGestures`. Touch and keyboard input are unaffected.
+   */
+  surfaceGestures?: GraphCanvasSurfaceGestures;
+  toolbarLabel?: React.ReactNode;
+  measurePorts?: "auto" | "dom" | "deterministic";
+  /**
+   * Viewport node culling. Automatic by default: only when the node count exceeds `threshold`
+   * (default 500) are off-screen nodes left out of the DOM, keeping `overscan` screen pixels
+   * (default 400) around the visible area. Focused, dragged, connection and keyboard-target
+   * nodes always render. `false` always renders every node.
+   */
+  virtualization?: GraphCanvasVirtualization;
+  /**
+   * Semantic zoom (#160): how much of each node is drawn at the current zoom. On by default:
+   * below `labelsZoom` (0.6) nodes show their overview (shell, tone, selection, status and a
+   * legible label), from it labels and ports, and from `fullZoom` (0.75) inline settings too.
+   * `hysteresis` (0.03) keeps the level from flipping on a threshold. Levels never change
+   * geometry, so nothing moves when the level changes. The focused node is always drawn in full
+   * and the nodes of a connection gesture at least with ports. `false` always draws full detail.
+   */
+  semanticZoom?: GraphCanvasSemanticZoom;
+  /**
+   * Per-node detail strategy: the level to draw `node` at when the canvas is at `level`, for
+   * example `full` for a preview node that stays useful at a small zoom. Return `undefined` for
+   * the canvas level. Focus and connection gestures can still raise it.
+   */
+  getNodeDetailLevel?: (
+    node: GraphCanvasNodeData,
+    level: GraphCanvasDetailLevel,
+  ) => GraphCanvasDetailLevel | undefined;
+  /** Called after the canvas detail level changes, with the new level. */
+  onDetailLevelChange?: (level: GraphCanvasDetailLevel) => void;
+  /**
+   * Node finder (#161): searches the existing nodes by label, id, category, group and host text,
+   * and brings the chosen node into view, selected and focused. On by default (Ctrl/Cmd+F on the
+   * canvas, or the toolbar's Find button); `false` turns it off. Hidden nodes are never results.
+   */
+  nodeFinder?: boolean | GraphCanvasNodeFinderOptions;
+  /** Controlled open state of the node finder. */
+  nodeFinderOpen?: boolean;
+  /** Called when the finder asks to open (Ctrl/Cmd+F, toolbar) or close (Escape, a choice). */
+  onNodeFinderOpenChange?: (open: boolean) => void;
+  /**
+   * Dependency trace (#161), controlled: the root nodes and direction whose dependency paths are
+   * highlighted while unrelated nodes and connections are dimmed. `null` shows no trace. Roots that
+   * are not in `nodes` are ignored. Tracing never edits the document.
+   */
+  dependencyTrace?: GraphCanvasDependencyTrace | null;
+  /** Uncontrolled initial dependency trace. */
+  defaultDependencyTrace?: GraphCanvasDependencyTrace | null;
+  /**
+   * Called when the trace changes from the canvas: a direction toggle or the toolbar's trace
+   * buttons, or `null` when it is cleared (the clear button or Escape).
+   */
+  onDependencyTraceChange?: (trace: GraphCanvasDependencyTrace | null) => void;
+  /**
+   * Diagnostics: a counter object (`createGraphCanvasWorkCounters()`) that the canvas increments
+   * with deterministic work counts (plans, candidates, index maintenance, DOM port measurements,
+   * whole-document passes) while it renders and handles interactions. Never affects behavior.
+   */
+  workCounters?: GraphCanvasWorkCounters;
+  /**
+   * Domain content rendered inside expanded nodes between the header and the ports. GraphCanvas
+   * keeps owning selection, dragging, connections and geometry; the body never starts a drag.
+   */
+  renderNodeBody?: (context: GraphCanvasNodeBodyContext) => React.ReactNode;
+  /** Height of `renderNodeBody` content per node; required for deterministic geometry. */
+  getNodeBodyHeight?: (node: GraphCanvasNodeData) => number;
+  /**
+   * Compact domain content shown inline in a minimized node's header, next to its label. It fits
+   * the fixed minimized geometry and, like the body, never starts a node drag.
+   */
+  renderMinimizedNodeContent?: (context: GraphCanvasNodeBodyContext) => React.ReactNode;
+  /** Per-node action menu items (the node's single action surface). */
+  getNodeMenuItems?: (node: GraphCanvasNodeData) => GraphNodeMenuItem[];
+  /** Label of the node action menu (default "Actions"). */
+  nodeMenuLabel?: React.ReactNode;
+  /**
+   * Extra secondary controls in each node's one action surface, before its minimize control and
+   * menu. They show while the node is hovered, focused or selected, and stay in the tab order.
+   */
+  renderNodeActions?: (context: GraphCanvasNodeBodyContext) => React.ReactNode;
+  /**
+   * Replaces a node's header title, for example with an inline rename field while renaming.
+   * Return undefined for the default title. The title area never starts drags.
+   */
+  renderNodeTitle?: (context: GraphCanvasNodeBodyContext) => React.ReactNode | undefined;
+  /**
+   * Compact single-line content on an expanded node's port row, such as an inline name editor
+   * (at most `graphEditorNodePortRowHeight` tall). It covers the row's label and metadata but not
+   * the anchor at the outer edge. The row keeps its fixed height and the content never starts
+   * drags.
+   */
+  renderPortContent?: (
+    context: GraphCanvasNodeBodyContext & {
+      port: GraphCanvasPort;
+      direction: "input" | "output";
+      /** The port's state in the connection gesture in progress, if it takes part (#49). */
+      connectionTarget?: GraphNodePortConnectionTarget;
+    },
+  ) => React.ReactNode;
+};
+
+export type GraphCanvasNodeBodyContext = {
+  node: GraphCanvasNodeData;
+  selected: boolean;
+  readOnly: boolean;
+  /** Body height reserved by the geometry model. */
+  height: number;
+};
+
+export type GraphCanvasNodeProps = Omit<React.ComponentProps<"div">, "onSelect"> & {
+  node: GraphCanvasNodeData;
+  selected?: boolean;
+  hidden?: boolean;
+  /** Stacking order among rendered nodes; each node is its own stacking context. */
+  layer?: number;
+  readOnly?: boolean;
+  pendingConnection?: PendingConnection | null;
+  inputsConnectable?: boolean;
+  showPortColumnHeaders?: boolean;
+  showNodeCategory?: boolean;
+  getNodeWidth?: GraphCanvasProps["getNodeWidth"];
+  minimizedNodeLayout?: GraphCanvasProps["minimizedNodeLayout"];
+  renderNodeBody?: GraphCanvasProps["renderNodeBody"];
+  getNodeBodyHeight?: GraphCanvasProps["getNodeBodyHeight"];
+  renderMinimizedNodeContent?: GraphCanvasProps["renderMinimizedNodeContent"];
+  renderPortContent?: GraphCanvasProps["renderPortContent"];
+  getNodeMenuItems?: GraphCanvasProps["getNodeMenuItems"];
+  nodeMenuLabel?: GraphCanvasProps["nodeMenuLabel"];
+  renderNodeTitle?: GraphCanvasProps["renderNodeTitle"];
+  renderNodeActions?: GraphCanvasProps["renderNodeActions"];
+  /** Connection-gesture states of the node's ports (see `getGraphCanvasConnectionTargets`). */
+  connectionTargets?: GraphNodeConnectionTargets;
+  /** How much of the node to draw (default `full`, #160). */
+  detailLevel?: GraphCanvasDetailLevel;
+  /**
+   * The node's part in the active dependency trace (#161): a trace root, on an upstream or
+   * downstream path, or `dimmed` when it is on none. Omitted when no trace is active.
+   */
+  dependencyTrace?: GraphEditorDependencyTraceRole | "dimmed";
+  onNodeSelect?: (node: GraphCanvasNodeData) => void;
+  onNodeMinimizedChange?: (nodeId: string, minimized: boolean) => void;
+  onStartConnection?: (nodeId: string, portId: string) => void;
+  onCompleteConnection?: (nodeId: string, portId: string) => void;
+  onInputPointerUp?: (
+    event: React.PointerEvent<HTMLButtonElement>,
+    nodeId: string,
+    portId: string,
+  ) => void;
+  onOutputPointerDown?: (
+    event: React.PointerEvent<HTMLButtonElement>,
+    nodeId: string,
+    portId: string,
+  ) => void;
+  onOutputPointerUp?: (
+    event: React.PointerEvent<HTMLButtonElement>,
+    nodeId: string,
+    portId: string,
+  ) => void;
+  onNodePointerDown?: (
+    event: React.PointerEvent<HTMLDivElement> | React.MouseEvent<HTMLDivElement>,
+    node: GraphCanvasNodeData,
+  ) => void;
+};
+
+export type GraphCanvasToolbarProps = React.ComponentProps<"div"> & {
+  zoom: number;
+  minZoom?: number;
+  maxZoom?: number;
+  /** The canvas's semantic zoom level, shown next to the zoom (#160). */
+  detailLevel?: GraphCanvasDetailLevel;
+  readOnly?: boolean;
+  selectedLabel?: string;
+  toolbarLabel?: React.ReactNode;
+  onZoomChange?: (zoom: number) => void;
+  onFitView?: () => void;
+  onDeleteSelection?: () => void;
+  /** Opens the node finder (#161). Without it the toolbar shows no Find button. */
+  onFindNode?: () => void;
+  /** The active dependency trace direction, shown as a pressed trace button. */
+  dependencyTraceDirection?: GraphEditorDependencyDirection | null;
+  /**
+   * Traces the selected nodes upstream or downstream, or clears the trace with `null` (#161).
+   * Without it the toolbar shows no trace buttons.
+   */
+  onTraceDependencies?: (direction: GraphEditorDependencyDirection | null) => void;
+  /** Whether nodes are selected to trace from; the trace buttons are disabled otherwise. */
+  canTraceDependencies?: boolean;
+  /**
+   * Adds a note (#218): attached beside the selected node or group, else in the middle of the
+   * view, with its editor open. Without it the toolbar shows no Add note button.
+   */
+  onAddAnnotation?: () => void;
+};
+
+export type GraphCanvasMiniMapProps = React.ComponentProps<"div"> & {
+  nodes: GraphCanvasNodeData[];
+  edges?: GraphCanvasEdge[];
+  selectedNodeId?: string | null;
+  showPortColumnHeaders?: boolean;
+  getNodeWidth?: GraphCanvasProps["getNodeWidth"];
+  /** @deprecated Ignored; minimized nodes are always one line (#48). */
+  minimizedNodeLayout?: GraphCanvasProps["minimizedNodeLayout"];
+  /**
+   * The canvas's complete node layout options (body heights included). When given, they replace
+   * `showPortColumnHeaders` and `getNodeWidth`, so the minimap bounds use the canvas's geometry.
+   */
+  layoutOptions?: GraphNodeLayoutOptions;
+  /** Collapsed group cards (#162), drawn as bars and included in the bounds. */
+  collapsedGroups?: ReadonlyArray<{ groupId: string; bounds: GraphEditorBounds }>;
+  selectedGroupIds?: readonly string[];
+};
+
+export type PendingConnection = {
+  sourceNodeId: string;
+  sourcePortId: string;
+};
+
+export type GraphCanvasConnectionDrag =
+  | {
+      type: "new";
+      sourceNodeId: string;
+      sourcePortId: string;
+      startPoint: GraphCanvasPoint;
+      pointerPoint: GraphCanvasPoint;
+      started: boolean;
+      targetNodeId?: string;
+      targetPortId?: string;
+      targetValid?: boolean;
+      targetValidity?: GraphCanvasConnectionValidity;
+    }
+  | {
+      type: "rewire-source";
+      edge: GraphCanvasEdge;
+      startPoint: GraphCanvasPoint;
+      pointerPoint: GraphCanvasPoint;
+      targetNodeId?: string;
+      targetPortId?: string;
+      targetValid?: boolean;
+      targetValidity?: GraphCanvasConnectionValidity;
+    }
+  | {
+      type: "rewire-target";
+      edge: GraphCanvasEdge;
+      startPoint: GraphCanvasPoint;
+      pointerPoint: GraphCanvasPoint;
+      targetNodeId?: string;
+      targetPortId?: string;
+      targetValid?: boolean;
+      targetValidity?: GraphCanvasConnectionValidity;
+    };
+
+export type GraphCanvasPortDirection = "input" | "output";
+
+export type GraphCanvasPoint = {
+  x: number;
+  y: number;
+};
+
+export type GraphCanvasKeyboardDirection = "up" | "right" | "down" | "left";
+
+export type GraphCanvasPortPointMap = Record<string, GraphCanvasPoint>;
+
+export type DragState = {
+  nodeId: string;
+  nodeIds: string[];
+  startX: number;
+  startY: number;
+  originalX: number;
+  originalY: number;
+  originalPositions: Record<string, GraphCanvasPoint>;
+  /**
+   * Selection a release without movement commits. A press on a node that is already part of a
+   * multi-selection keeps the selection so all of it can be dragged; a plain click on that node
+   * still narrows the selection to it.
+   */
+  clickSelection?: GraphEditorSelectionState;
+} | null;
+
+export type MarqueeState = {
+  startPoint: GraphCanvasPoint;
+  pointerPoint: GraphCanvasPoint;
+  selectionBefore: GraphEditorSelectionState;
+  mode: GraphEditorSelectionMode;
+} | null;
+
+export type PanState = {
+  startX: number;
+  startY: number;
+  viewport: GraphCanvasViewport;
+} | null;

@@ -7,13 +7,13 @@ import {
   type GraphEditorBounds,
   type GraphEditorGroupCollapseProjection,
 } from "../../core";
-import {
-  getGraphCanvasPortPointKey,
-  type GraphCanvasEdge,
-  type GraphCanvasGroup,
-  type GraphCanvasNodeData,
-  type GraphCanvasPortPointMap,
-} from "./index-core";
+import { getGraphCanvasPortPointKey } from "./port-geometry";
+import type {
+  GraphCanvasEdge,
+  GraphCanvasGroup,
+  GraphCanvasNodeData,
+  GraphCanvasPortPointMap,
+} from "./types";
 import type { GraphCanvasWorkCounters } from "./work-counters";
 
 /**

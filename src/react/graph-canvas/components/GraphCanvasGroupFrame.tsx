@@ -11,7 +11,7 @@ import {
   type GraphEditorBounds,
   type GraphEditorCollapsedGroup,
 } from "../../../core";
-import { graphCanvasOverlayAttribute } from "../index-core";
+import { graphCanvasOverlayAttribute } from "../input-targets";
 import type { GraphCanvasDetailLevel } from "../semantic-zoom";
 
 /** Header control sizes and the inset from the frame's or card's edge, in graph pixels. */

@@ -4,7 +4,8 @@ import * as React from "react";
 
 import { cn } from "@moritzbrantner/ui";
 
-import { getWorkflowBounds, type GraphCanvasMiniMapProps } from "../index-core";
+import { getWorkflowBounds } from "../port-geometry";
+import type { GraphCanvasMiniMapProps } from "../types";
 
 export function GraphCanvasMiniMap({
   nodes,
