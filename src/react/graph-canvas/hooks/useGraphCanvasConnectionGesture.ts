@@ -6,7 +6,11 @@ import {
   getGraphConnectionDragHoverTarget,
   moveGraphConnectionDragHover,
 } from "../../connection-drag-hover";
-import { getGraphCanvasConnectionDropOrigin, getGraphCanvasDragConnection } from "../connections";
+import {
+  getGraphCanvasCandidateDirection,
+  getGraphCanvasConnectionDropOrigin,
+  getGraphCanvasGestureConnection,
+} from "../connections";
 import { captureGraphCanvasGesturePointer } from "../gesture-capture";
 import {
   getGraphCanvasConnectionDropTarget,
@@ -90,7 +94,7 @@ export function useGraphCanvasConnectionGesture({
     event: React.PointerEvent<HTMLElement> | React.MouseEvent<HTMLElement>,
     drag: GraphCanvasConnectionDrag,
   ) => {
-    const direction = drag.type === "rewire-source" ? "output" : "input";
+    const direction = getGraphCanvasCandidateDirection(drag);
     const portElement = getGraphCanvasPortElementFromPoint(event.clientX, event.clientY, direction);
     const nodeElement = portElement?.closest<HTMLElement>("[data-slot='workflow-builder-node']");
     const nodeId = nodeElement?.dataset.nodeId;
@@ -102,7 +106,7 @@ export function useGraphCanvasConnectionGesture({
     }
 
     const validity = getConnectionValidity(
-      getGraphCanvasDragConnection(drag, nodeId, portId),
+      getGraphCanvasGestureConnection(drag, nodeId, portId),
       drag.type === "new" ? undefined : drag.edge.id,
     );
 
@@ -177,58 +181,27 @@ export function useGraphCanvasConnectionGesture({
         return false;
       }
 
-      if (connectionDrag.type === "new" && direction === "input") {
-        const completed = addConnection(
-          {
-            sourceNodeId: connectionDrag.sourceNodeId,
-            sourcePortId: connectionDrag.sourcePortId,
-            targetNodeId: nodeId,
-            targetPortId: portId,
-          },
-          "pointer",
-        );
-        interaction.clearConnection();
-        // Only the click the browser dispatches at the end of this same pointer gesture is
-        // swallowed: it fires in the current task, so the flag is gone before any later keyboard
-        // activation or click on a port (#174).
-        suppressNextPortClickRef.current = true;
-        window.setTimeout(() => {
-          suppressNextPortClickRef.current = false;
-        }, 0);
-        return completed;
+      if (direction !== getGraphCanvasCandidateDirection(connectionDrag)) {
+        return false;
       }
 
-      if (connectionDrag.type === "rewire-target" && direction === "input") {
-        const completed = rewireConnection(
-          connectionDrag.edge,
-          {
-            sourceNodeId: connectionDrag.edge.sourceNodeId,
-            sourcePortId: connectionDrag.edge.sourcePortId,
-            targetNodeId: nodeId,
-            targetPortId: portId,
-          },
-          "pointer",
-        );
+      const connection = getGraphCanvasGestureConnection(connectionDrag, nodeId, portId);
+      if (connectionDrag.type !== "new") {
+        const completed = rewireConnection(connectionDrag.edge, connection, "pointer");
         interaction.clearConnection();
         return completed;
       }
 
-      if (connectionDrag.type === "rewire-source" && direction === "output") {
-        const completed = rewireConnection(
-          connectionDrag.edge,
-          {
-            sourceNodeId: nodeId,
-            sourcePortId: portId,
-            targetNodeId: connectionDrag.edge.targetNodeId,
-            targetPortId: connectionDrag.edge.targetPortId,
-          },
-          "pointer",
-        );
-        interaction.clearConnection();
-        return completed;
-      }
-
-      return false;
+      const completed = addConnection(connection, "pointer");
+      interaction.clearConnection();
+      // Only the click the browser dispatches at the end of this same pointer gesture is
+      // swallowed: it fires in the current task, so the flag is gone before any later keyboard
+      // activation or click on a port (#174).
+      suppressNextPortClickRef.current = true;
+      window.setTimeout(() => {
+        suppressNextPortClickRef.current = false;
+      }, 0);
+      return completed;
     },
     [addConnection, interaction, readOnly, rewireConnection],
   );
@@ -260,7 +233,7 @@ export function useGraphCanvasConnectionGesture({
       return;
     }
 
-    const direction = connectionDrag.type === "rewire-source" ? "output" : "input";
+    const direction = getGraphCanvasCandidateDirection(connectionDrag);
     const portElement = getGraphCanvasPortElementFromPoint(event.clientX, event.clientY, direction);
     const nodeElement = portElement?.closest<HTMLElement>("[data-slot='workflow-builder-node']");
     const nodeId = nodeElement?.dataset.nodeId;

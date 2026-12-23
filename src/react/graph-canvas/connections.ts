@@ -37,11 +37,7 @@ export function getGraphCanvasConnectionValidity({
     },
     {
       ...(ignoreEdgeId === undefined ? {} : { ignoreEdgeId }),
-      arePortsCompatible(sourcePort, targetPort) {
-        const sourceType = getGraphCanvasPortTypeSource(sourcePort);
-        const targetType = getGraphCanvasPortTypeSource(targetPort);
-        return !sourceType || !targetType || sourceType === targetType;
-      },
+      arePortsCompatible: haveCompatibleGraphCanvasPortTypes,
     },
   );
 }
@@ -94,6 +90,52 @@ export type GraphCanvasConnectionGesture =
   | { type: "rewire-source" | "rewire-target"; edge: GraphCanvasEdge };
 
 /**
+ * The end of a connection gesture that stays attached: a new connection's source output, or the
+ * end of a rewired Edge that is not being dragged (its source for a dragged target, its target
+ * for a dragged source).
+ */
+function getGraphCanvasConnectionOrigin(
+  gesture: GraphCanvasConnectionGesture,
+): GraphCanvasConnectionDrop["endpoint"] {
+  if (gesture.type === "new") {
+    return { nodeId: gesture.sourceNodeId, portId: gesture.sourcePortId, direction: "output" };
+  }
+  const { edge } = gesture;
+  return gesture.type === "rewire-target"
+    ? { nodeId: edge.sourceNodeId, portId: edge.sourcePortId, direction: "output" }
+    : { nodeId: edge.targetNodeId, portId: edge.targetPortId, direction: "input" };
+}
+
+/** The side a gesture's other end attaches to: outputs for a source rewire, else inputs. */
+export function getGraphCanvasCandidateDirection(
+  gesture: Pick<GraphCanvasConnectionGesture, "type">,
+): GraphCanvasPortDirection {
+  return gesture.type === "rewire-source" ? "output" : "input";
+}
+
+/** The connection a gesture would make if dropped on `nodeId`/`portId`. */
+export function getGraphCanvasGestureConnection(
+  gesture: GraphCanvasConnectionGesture,
+  nodeId: string,
+  portId: string,
+): GraphCanvasConnection {
+  const origin = getGraphCanvasConnectionOrigin(gesture);
+  return origin.direction === "output"
+    ? {
+        sourceNodeId: origin.nodeId,
+        sourcePortId: origin.portId,
+        targetNodeId: nodeId,
+        targetPortId: portId,
+      }
+    : {
+        sourceNodeId: nodeId,
+        sourcePortId: portId,
+        targetNodeId: origin.nodeId,
+        targetPortId: origin.portId,
+      };
+}
+
+/**
  * Classifies every candidate port of a connection gesture with the authoritative checker
  * (`isConnectionValid`) (#49). Inputs are the candidates of a new connection or a target rewire,
  * outputs those of a source rewire; the fixed end of the gesture is the `origin`. Nothing is
@@ -123,37 +165,9 @@ export function getGraphCanvasConnectionTargets({
   ) => string;
 }): ReadonlyMap<string, GraphNodeConnectionTargets> {
   const targets = new Map<string, GraphNodeConnectionTargets>();
-  const candidateDirection: GraphCanvasPortDirection =
-    gesture.type === "rewire-source" ? "output" : "input";
+  const candidateDirection = getGraphCanvasCandidateDirection(gesture);
   const ignoreEdgeId = gesture.type === "new" ? undefined : gesture.edge.id;
-  const origin =
-    gesture.type === "new"
-      ? { nodeId: gesture.sourceNodeId, portId: gesture.sourcePortId, direction: "output" as const }
-      : gesture.type === "rewire-target"
-        ? {
-            nodeId: gesture.edge.sourceNodeId,
-            portId: gesture.edge.sourcePortId,
-            direction: "output" as const,
-          }
-        : {
-            nodeId: gesture.edge.targetNodeId,
-            portId: gesture.edge.targetPortId,
-            direction: "input" as const,
-          };
-  const getConnection = (nodeId: string, portId: string): GraphCanvasConnection =>
-    candidateDirection === "input"
-      ? {
-          sourceNodeId: origin.nodeId,
-          sourcePortId: origin.portId,
-          targetNodeId: nodeId,
-          targetPortId: portId,
-        }
-      : {
-          sourceNodeId: nodeId,
-          sourcePortId: portId,
-          targetNodeId: origin.nodeId,
-          targetPortId: origin.portId,
-        };
+  const origin = getGraphCanvasConnectionOrigin(gesture);
   const nodeById = new Map(nodes.map((node) => [node.id, node]));
   const describe =
     describeRejection ??
@@ -164,7 +178,7 @@ export function getGraphCanvasConnectionTargets({
     const ports = (candidateDirection === "input" ? node.inputs : node.outputs) ?? [];
     const portTargets: Record<string, GraphNodePortConnectionTarget> = {};
     for (const port of ports) {
-      const connection = getConnection(node.id, port.id);
+      const connection = getGraphCanvasGestureConnection(gesture, node.id, port.id);
       const validity = isConnectionValid({ nodes, edges, ...connection, ignoreEdgeId });
       portTargets[port.id] = validity.valid
         ? { state: "compatible" }
@@ -185,6 +199,16 @@ export function getGraphCanvasConnectionTargets({
   return targets;
 }
 
+/** The default compatibility rule: ports connect unless both name a type and the types differ. */
+export function haveCompatibleGraphCanvasPortTypes(
+  sourcePort: { type?: unknown },
+  targetPort: { type?: unknown },
+) {
+  const sourceType = getGraphCanvasPortTypeSource(sourcePort);
+  const targetType = getGraphCanvasPortTypeSource(targetPort);
+  return !sourceType || !targetType || sourceType === targetType;
+}
+
 export function getGraphCanvasPortTypeSource(port: { type?: unknown }) {
   if (!port.type) {
     return undefined;
@@ -201,57 +225,12 @@ export function getGraphCanvasPortTypeSource(port: { type?: unknown }) {
   return typeof source === "string" ? source.trim() : undefined;
 }
 
-/**
- * The attached end of a dropped drag: a new connection's source output, or the end of a rewired
- * Edge that is not being dragged (its source for a dragged target, its target for a dragged
- * source).
- */
+/** What a dropped drag reports about itself: its operation and the end that stays attached. */
 export function getGraphCanvasConnectionDropOrigin(
   drag: GraphCanvasConnectionDrag,
 ): Pick<GraphCanvasConnectionDrop, "operation" | "endpoint" | "edge"> {
-  if (drag.type === "new") {
-    return {
-      operation: "create",
-      endpoint: { nodeId: drag.sourceNodeId, portId: drag.sourcePortId, direction: "output" },
-    };
-  }
-  const { edge } = drag;
-  return {
-    operation: "rewire",
-    endpoint:
-      drag.type === "rewire-target"
-        ? { nodeId: edge.sourceNodeId, portId: edge.sourcePortId, direction: "output" }
-        : { nodeId: edge.targetNodeId, portId: edge.targetPortId, direction: "input" },
-    edge,
-  };
-}
-
-/** The connection a drag would make if dropped on `nodeId`/`portId`. */
-export function getGraphCanvasDragConnection(
-  drag: GraphCanvasConnectionDrag,
-  nodeId: string,
-  portId: string,
-): GraphCanvasConnection {
-  if (drag.type === "new") {
-    return {
-      sourceNodeId: drag.sourceNodeId,
-      sourcePortId: drag.sourcePortId,
-      targetNodeId: nodeId,
-      targetPortId: portId,
-    };
-  }
-  if (drag.type === "rewire-target") {
-    return {
-      sourceNodeId: drag.edge.sourceNodeId,
-      sourcePortId: drag.edge.sourcePortId,
-      targetNodeId: nodeId,
-      targetPortId: portId,
-    };
-  }
-  return {
-    sourceNodeId: nodeId,
-    sourcePortId: portId,
-    targetNodeId: drag.edge.targetNodeId,
-    targetPortId: drag.edge.targetPortId,
-  };
+  const endpoint = getGraphCanvasConnectionOrigin(drag);
+  return drag.type === "new"
+    ? { operation: "create", endpoint }
+    : { operation: "rewire", endpoint, edge: drag.edge };
 }

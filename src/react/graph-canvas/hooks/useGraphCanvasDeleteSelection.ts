@@ -37,6 +37,19 @@ export function useGraphCanvasDeleteSelection({
   selectedEdge: GraphCanvasEdge | undefined;
   removeEdge: GraphCanvasConnections["removeEdge"];
 }) {
+  /** Removes nodes with their Edges, and Edges of their own, then clears the selection. */
+  const removeItems = (nodeIds: ReadonlySet<string>, edgeIds: ReadonlySet<string>) => {
+    onNodesChange?.(nodes.filter((node) => !nodeIds.has(node.id)));
+    onEdgesChange?.(
+      edges.filter(
+        (edge) =>
+          !edgeIds.has(edge.id) &&
+          !nodeIds.has(edge.sourceNodeId) &&
+          !nodeIds.has(edge.targetNodeId),
+      ),
+    );
+    commitSelectionState(clearGraphEditorSelection());
+  };
   const deleteSelection = () => {
     if (readOnly) {
       return;
@@ -56,16 +69,7 @@ export function useGraphCanvasDeleteSelection({
       if (nodeIds.size === 0 && edgeIds.size === 0) {
         return;
       }
-      onNodesChange?.(nodes.filter((node) => !nodeIds.has(node.id)));
-      onEdgesChange?.(
-        edges.filter(
-          (edge) =>
-            !edgeIds.has(edge.id) &&
-            !nodeIds.has(edge.sourceNodeId) &&
-            !nodeIds.has(edge.targetNodeId),
-        ),
-      );
-      commitSelectionState(clearGraphEditorSelection());
+      removeItems(nodeIds, edgeIds);
       return;
     }
 
@@ -90,18 +94,7 @@ export function useGraphCanvasDeleteSelection({
     }
 
     if (currentSelectedNodeIds.length > 0 || currentSelectedEdgeIds.length > 0) {
-      const nodeIds = new Set(currentSelectedNodeIds);
-      const edgeIds = new Set(currentSelectedEdgeIds);
-      onNodesChange?.(nodes.filter((node) => !nodeIds.has(node.id)));
-      onEdgesChange?.(
-        edges.filter(
-          (edge) =>
-            !edgeIds.has(edge.id) &&
-            !nodeIds.has(edge.sourceNodeId) &&
-            !nodeIds.has(edge.targetNodeId),
-        ),
-      );
-      commitSelectionState(clearGraphEditorSelection());
+      removeItems(new Set(currentSelectedNodeIds), new Set(currentSelectedEdgeIds));
     }
   };
   return deleteSelection;

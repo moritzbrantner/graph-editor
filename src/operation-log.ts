@@ -91,28 +91,6 @@ export type GraphEditorSerializedOperationPayload<
   | { type: "graph.duplicate-selection"; unsupported: true; reason?: string }
   | { type: "graph.paste"; unsupported: true; reason?: string };
 
-const graphEditorOperationTypes = {
-  "graph.add-node": true,
-  "graph.update-node": true,
-  "graph.move-nodes": true,
-  "graph.remove-selection": true,
-  "graph.add-edge": true,
-  "graph.update-edge": true,
-  "graph.remove-edge": true,
-  "graph.create-group": true,
-  "graph.ungroup": true,
-  "graph.collapse-groups": true,
-  "graph.layout": true,
-  "graph.align": true,
-  "graph.update-viewport": true,
-  "graph.replace-document": true,
-  "graph.patch": true,
-  "graph.wire-tie": true,
-  "graph.annotation": true,
-  "graph.duplicate-selection": true,
-  "graph.paste": true,
-} satisfies Record<GraphEditorSerializedOperationPayload["type"], true>;
-
 type GraphEditorOperationPayloadValidator = (
   payload: Record<string, unknown>,
   path: string,
@@ -481,7 +459,7 @@ export function graphEditorOperationFromSerializedOperation<
 function isGraphEditorOperationType(
   value: unknown,
 ): value is GraphEditorSerializedOperationPayload["type"] {
-  return typeof value === "string" && Object.hasOwn(graphEditorOperationTypes, value);
+  return typeof value === "string" && Object.hasOwn(graphEditorOperationPayloadValidators, value);
 }
 
 function assertGraphEditorNodeShape(value: unknown, path: string) {

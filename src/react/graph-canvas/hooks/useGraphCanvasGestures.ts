@@ -29,6 +29,7 @@ import {
   isGraphCanvasSurfaceChromePress,
 } from "../input-targets";
 import {
+  getGraphCanvasNodePositions,
   getGraphCanvasSelectionDragNodeIds,
   getGraphCanvasSnappedNodePosition,
   getGraphCanvasSnapQueryBounds,
@@ -50,7 +51,6 @@ import {
 import type {
   GraphCanvasGroup,
   GraphCanvasNodeData,
-  GraphCanvasPoint,
   GraphCanvasProps,
   MarqueeState,
 } from "../types";
@@ -320,12 +320,6 @@ export function useGraphCanvasGestures({
         nodes,
         getGraphCanvasSelectionDragNodeIds(selection, node.id, groups, getNodeDragGroupIds),
       );
-      const originalPositions = Object.fromEntries(
-        dragNodeIds.flatMap((nodeId) => {
-          const dragNode = nodeById.get(nodeId);
-          return dragNode ? [[nodeId, { x: dragNode.x, y: dragNode.y }]] : [];
-        }),
-      ) as Record<string, GraphCanvasPoint>;
       interaction.beginNodeDrag({
         nodeId: node.id,
         nodeIds: dragNodeIds,
@@ -333,7 +327,7 @@ export function useGraphCanvasGestures({
         startY: pointer.y,
         originalX: node.x,
         originalY: node.y,
-        originalPositions,
+        originalPositions: getGraphCanvasNodePositions(nodeById, dragNodeIds),
         ...(keepsSelection && item
           ? { clickSelection: replaceGraphEditorSelection(selectionDocument, item) }
           : {}),
@@ -377,12 +371,6 @@ export function useGraphCanvasGestures({
       return;
     }
     const pointer = getWorkflowPointer(event);
-    const originalPositions = Object.fromEntries(
-      nodeIds.flatMap((nodeId) => {
-        const dragNode = nodeById.get(nodeId);
-        return dragNode ? [[nodeId, { x: dragNode.x, y: dragNode.y }]] : [];
-      }),
-    ) as Record<string, GraphCanvasPoint>;
     interaction.beginNodeDrag({
       nodeId: firstNode.id,
       nodeIds: orderedGraphCanvasNodeIds(nodes, nodeIds),
@@ -390,7 +378,7 @@ export function useGraphCanvasGestures({
       startY: pointer.y,
       originalX: firstNode.x,
       originalY: firstNode.y,
-      originalPositions,
+      originalPositions: getGraphCanvasNodePositions(nodeById, nodeIds),
     });
     captureGraphCanvasGesturePointer(gestureCaptureRef, event, event.currentTarget, true);
   };

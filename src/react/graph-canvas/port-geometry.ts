@@ -12,6 +12,7 @@ import type {
   GraphCanvasConnectionDrag,
   GraphCanvasPortDirection,
 } from "./types";
+import { getGraphCanvasEdgeCurvePath } from "./edge-curve";
 import type { GraphCanvasWorkCounters } from "./work-counters";
 
 /** Where ports sit in graph coordinates, computed or measured, and the lines drawn between them. */
@@ -30,10 +31,8 @@ export function getWorkflowEdgeLine(
   const target = targetNode
     ? getGraphNodePortPoint(targetNode, "input", edge.targetPortId, portPoints, layoutOptions)
     : { x: 0, y: 0 };
-  const handle = Math.max(48, Math.abs(target.x - source.x) / 2);
-
   return {
-    path: `M ${source.x} ${source.y} C ${source.x + handle} ${source.y}, ${target.x - handle} ${target.y}, ${target.x} ${target.y}`,
+    path: getGraphCanvasEdgeCurvePath(source, target),
   };
 }
 
@@ -41,10 +40,8 @@ export function getGraphCanvasConnectionPreviewLine(
   source: GraphCanvasPoint,
   target: GraphCanvasPoint,
 ) {
-  const handle = Math.max(48, Math.abs(target.x - source.x) / 2);
-
   return {
-    path: `M ${source.x} ${source.y} C ${source.x + handle} ${source.y}, ${target.x - handle} ${target.y}, ${target.x} ${target.y}`,
+    path: getGraphCanvasEdgeCurvePath(source, target),
   };
 }
 

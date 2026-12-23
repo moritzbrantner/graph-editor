@@ -7,7 +7,7 @@ import type { GraphNodeConnectionTargets } from "../../nodes";
 import {
   describeGraphCanvasConnectionRejection,
   getGraphCanvasConnectionTargets,
-  getGraphCanvasDragConnection,
+  getGraphCanvasGestureConnection,
   type GraphCanvasConnectionGesture,
 } from "../connections";
 import type { GraphCanvasConnectionDragStructure } from "../interaction-controller";
@@ -133,7 +133,7 @@ export function useGraphCanvasConnections({
       return formatConnectionRejection({
         operation: drag.type === "new" ? "create" : "rewire",
         input: "pointer",
-        connection: getGraphCanvasDragConnection(drag, drag.targetNodeId, drag.targetPortId),
+        connection: getGraphCanvasGestureConnection(drag, drag.targetNodeId, drag.targetPortId),
         ...(drag.type === "new" ? {} : { edgeId: drag.edge.id }),
         validity,
       });

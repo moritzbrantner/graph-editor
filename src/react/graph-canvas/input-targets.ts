@@ -121,6 +121,18 @@ export function getGraphCanvasPortElementFromPoint(
   return portElement ?? null;
 }
 
+/** Whether a client point is on the surface's own scrollbars, outside its content box. */
+function isOverSurfaceScrollbar(surface: HTMLElement, clientPoint: GraphCanvasPoint) {
+  if (surface.clientWidth === 0 || surface.clientHeight === 0) {
+    return false;
+  }
+  const rect = surface.getBoundingClientRect();
+  return (
+    clientPoint.x - rect.left - surface.clientLeft >= surface.clientWidth ||
+    clientPoint.y - rect.top - surface.clientTop >= surface.clientHeight
+  );
+}
+
 /**
  * Where a connection drag was released, for `onConnectionDrop`: a node body, or the empty canvas
  * (edges and group frames included). Null outside `surface`, over the minimap, or over the
@@ -137,14 +149,8 @@ export function getGraphCanvasConnectionDropTarget(
   if (element.closest("[data-slot='workflow-builder-minimap']")) {
     return null;
   }
-  if (element === surface && surface.clientWidth > 0 && surface.clientHeight > 0) {
-    const rect = surface.getBoundingClientRect();
-    if (
-      clientPoint.x - rect.left - surface.clientLeft >= surface.clientWidth ||
-      clientPoint.y - rect.top - surface.clientTop >= surface.clientHeight
-    ) {
-      return null;
-    }
+  if (element === surface && isOverSurfaceScrollbar(surface, clientPoint)) {
+    return null;
   }
   const nodeId = element.closest<HTMLElement>("[data-slot='workflow-builder-node']")?.dataset
     .nodeId;
@@ -172,13 +178,9 @@ export function isGraphCanvasSurfaceChromePress(
     return true;
   }
   const surface = event.currentTarget;
-  if (event.target !== surface || surface.clientWidth === 0 || surface.clientHeight === 0) {
-    return false;
-  }
-  const rect = surface.getBoundingClientRect();
   return (
-    event.clientX - rect.left - surface.clientLeft >= surface.clientWidth ||
-    event.clientY - rect.top - surface.clientTop >= surface.clientHeight
+    event.target === surface &&
+    isOverSurfaceScrollbar(surface, { x: event.clientX, y: event.clientY })
   );
 }
 

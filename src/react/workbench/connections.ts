@@ -11,8 +11,8 @@ import {
   type GraphEditorConnectionValidity,
   type GraphEditorDocument,
   type GraphEditorEdge,
-  type GraphEditorPort,
 } from "../../core";
+import { haveCompatibleGraphCanvasPortTypes } from "../graph-canvas/connections";
 import { type GraphWorkbenchProps } from "./types";
 
 export function useGraphWorkbenchConnections<TNodeData, TEdgeData, TPortType>({
@@ -89,31 +89,8 @@ export function createGraphWorkbenchConnectionValidationOptions<
     arePortsCompatible:
       overrides.arePortsCompatible ??
       options?.arePortsCompatible ??
-      ((sourcePort, targetPort) => {
-        const sourceType = getGraphWorkbenchPortTypeSource(sourcePort);
-        const targetType = getGraphWorkbenchPortTypeSource(targetPort);
-
-        return !sourceType || !targetType || sourceType === targetType;
-      }),
+      haveCompatibleGraphCanvasPortTypes,
   };
-}
-
-function getGraphWorkbenchPortTypeSource(port: GraphEditorPort) {
-  if (!port.type) {
-    return undefined;
-  }
-
-  if (typeof port.type === "string") {
-    return port.type.trim();
-  }
-
-  if (typeof port.type === "object" && port.type !== null) {
-    const candidate = port.type as { source?: unknown; kind?: unknown };
-    const source = candidate.source ?? candidate.kind;
-    return typeof source === "string" ? source.trim() : undefined;
-  }
-
-  return undefined;
 }
 
 export function getFirstValidGraphWorkbenchConnection<

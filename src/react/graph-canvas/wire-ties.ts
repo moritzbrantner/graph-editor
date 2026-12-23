@@ -1,5 +1,6 @@
 import type { GraphEditorBounds, GraphEditorWireTie } from "../../core";
 import { getGraphCanvasEdgeCurveBounds } from "./render-plan";
+import { getGraphCanvasEdgeCurveHandle } from "./edge-curve";
 import type { GraphCanvasPoint } from "./types";
 
 /**
@@ -115,7 +116,7 @@ export function getGraphCanvasEdgeCubics(
 }
 
 function getGraphCanvasHorizontalCubic(source: Point, target: Point): GraphCanvasCubic {
-  const handle = Math.max(48, Math.abs(target.x - source.x) / 2);
+  const handle = getGraphCanvasEdgeCurveHandle(source, target);
   return [
     source,
     { x: source.x + handle, y: source.y },

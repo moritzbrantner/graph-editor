@@ -157,3 +157,16 @@ export function getGraphCanvasSelectionDragNodeIds(
   }
   return covered.has(nodeId) ? [...covered] : [...(getNodeDragGroupIds?.(nodeId) ?? [nodeId])];
 }
+
+/** Where the dragged nodes are when the drag starts, by id; ids without a node are left out. */
+export function getGraphCanvasNodePositions(
+  nodeById: ReadonlyMap<string, GraphCanvasNodeData>,
+  nodeIds: readonly string[],
+): Record<string, GraphCanvasPoint> {
+  return Object.fromEntries(
+    nodeIds.flatMap((nodeId) => {
+      const node = nodeById.get(nodeId);
+      return node ? [[nodeId, { x: node.x, y: node.y }]] : [];
+    }),
+  );
+}
