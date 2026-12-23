@@ -1,3 +1,5 @@
+/** Which nodes a drag moves, and the port snapping of the dragged node. */
+
 import type { GraphEditorSelectionState } from "../../core";
 import {
   getGraphNodePortCenterOffset,
@@ -11,8 +13,6 @@ import type {
   GraphCanvasPoint,
   GraphCanvasPort,
 } from "./types";
-
-/** Which nodes a drag moves, and the port snapping of the dragged node. */
 
 export const graphCanvasSnapDistance = 28;
 

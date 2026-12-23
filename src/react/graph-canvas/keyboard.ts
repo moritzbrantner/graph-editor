@@ -1,3 +1,5 @@
+/** Arrow keys on the canvas: directional node selection and nudging. */
+
 import {
   findGraphEditorNodeInDirection,
   foldGraphEditorSelectionIntoCollapsedGroups,
@@ -12,8 +14,6 @@ import type {
   GraphCanvasPoint,
 } from "./types";
 import type { GraphCanvasWorkCounters } from "./work-counters";
-
-/** Arrow keys on the canvas: directional node selection and nudging. */
 
 export function getGraphCanvasKeyboardDirection(key: string): GraphCanvasKeyboardDirection | null {
   if (key === "ArrowUp") {

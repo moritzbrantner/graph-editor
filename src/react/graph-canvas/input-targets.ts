@@ -1,3 +1,5 @@
+/** What a DOM input event on the canvas is about: its target, and its point in graph space. */
+
 import * as React from "react";
 
 import { isGraphCanvasChromeTarget } from "./node-finder";
@@ -6,8 +8,6 @@ import type {
   GraphCanvasPoint,
   GraphCanvasPortDirection,
 } from "./types";
-
-/** What a DOM input event on the canvas is about: its target, and its point in graph space. */
 
 export function isGraphCanvasEditableTarget(target: EventTarget | null) {
   if (!(target instanceof HTMLElement)) {

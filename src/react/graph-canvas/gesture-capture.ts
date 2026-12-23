@@ -1,3 +1,7 @@
+/**
+ * Pointer capture of the active gesture: who holds it, and when it passes to the surface.
+ */
+
 import * as React from "react";
 
 import {
@@ -7,10 +11,6 @@ import {
 } from "./input-targets";
 import { isBeyondClickTolerance } from "./interaction-controller";
 import type { GraphCanvasPoint } from "./types";
-
-/**
- * Pointer capture of the active gesture: who holds it, and when it passes to the surface.
- */
 
 export type GraphCanvasGestureCapture = {
   element: Element;

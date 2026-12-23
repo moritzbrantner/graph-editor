@@ -1,3 +1,5 @@
+/** Where ports sit in graph coordinates, computed or measured, and the lines drawn between them. */
+
 import type { GraphEditorBounds } from "../../core";
 import {
   type GraphNodeLayoutOptions,
@@ -14,8 +16,6 @@ import type {
 } from "./types";
 import { getGraphCanvasEdgeCurvePath } from "./edge-curve";
 import type { GraphCanvasWorkCounters } from "./work-counters";
-
-/** Where ports sit in graph coordinates, computed or measured, and the lines drawn between them. */
 
 export function getWorkflowEdgeLine(
   nodeById: ReadonlyMap<string, GraphCanvasNodeData>,

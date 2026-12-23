@@ -1,3 +1,5 @@
+/** The canvas's public props and data types, and the gesture state its controller keeps. */
+
 import type * as React from "react";
 
 import type {
@@ -27,8 +29,6 @@ import type { GraphCanvasSemanticZoom, GraphCanvasDetailLevel } from "./semantic
 import type { GraphCanvasSurfaceGestures } from "./surface-gestures";
 import type { GraphCanvasViewportControl } from "./viewport";
 import type { GraphCanvasWorkCounters } from "./work-counters";
-
-/** The canvas's public props and data types, and the gesture state its controller keeps. */
 
 export type GraphCanvasPort<TypeScriptType = unknown> = WorkflowCanvasNodePort<TypeScriptType>;
 

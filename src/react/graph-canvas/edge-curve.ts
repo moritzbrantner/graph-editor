@@ -1,6 +1,6 @@
-import type { GraphCanvasPoint } from "./types";
-
 /** The curve GraphCanvas draws between two points, leaving and arriving horizontally. */
+
+import type { GraphCanvasPoint } from "./types";
 
 /** Short edges still leave their ports visibly horizontal. */
 const minimumHandleLength = 48;

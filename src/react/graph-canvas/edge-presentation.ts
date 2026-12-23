@@ -1,7 +1,7 @@
+/** How an Edge is coloured and described. */
+
 import type { GraphEditorGroupCollapseProjection } from "../../core";
 import type { GraphCanvasEdge, GraphCanvasNodeData } from "./types";
-
-/** How an Edge is coloured and described. */
 
 export function getGraphCanvasEdgeStatusColor(status: GraphCanvasEdge["status"]) {
   if (status === "error") {

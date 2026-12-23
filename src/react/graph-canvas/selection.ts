@@ -1,3 +1,5 @@
+/** Selection as the canvas's props, callbacks and presses express it. */
+
 import * as React from "react";
 
 import {
@@ -14,8 +16,6 @@ import type {
   GraphCanvasProps,
   GraphCanvasSelection,
 } from "./types";
-
-/** Selection as the canvas's props, callbacks and presses express it. */
 
 /** The document parts a selection refers to. */
 export type GraphCanvasSelectionDocument = {

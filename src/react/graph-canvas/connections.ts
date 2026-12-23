@@ -1,3 +1,5 @@
+/** Connection rules on the canvas: the default checker, its wording, and what a gesture may hit. */
+
 import {
   describeGraphEditorConnectionRejection,
   graphEditorConnectionRejectionFallbackText,
@@ -15,8 +17,6 @@ import type {
   GraphCanvasNodeData,
   GraphCanvasPortDirection,
 } from "./types";
-
-/** Connection rules on the canvas: the default checker, its wording, and what a gesture may hit. */
 
 export function getGraphCanvasConnectionValidity({
   nodes,
