@@ -56,11 +56,8 @@ import {
   undoGraphEditorRuntime,
   type GraphEditorRuntimeState,
 } from "../../../runtime";
-import {
-  getWorkflowEdgeEndpointPoint,
-  type GraphCanvasDependencyTrace,
-  type GraphCanvasNodeData,
-} from "../../graph-canvas/index-core";
+import { getWorkflowEdgeEndpointPoint } from "../../graph-canvas/port-geometry";
+import type { GraphCanvasDependencyTrace, GraphCanvasNodeData } from "../../graph-canvas/types";
 import { type GraphCanvasViewportControl } from "../../graph-canvas/viewport";
 import { planGraphCanvasWireTieFromEndpoints } from "../../graph-canvas/wire-ties";
 import {

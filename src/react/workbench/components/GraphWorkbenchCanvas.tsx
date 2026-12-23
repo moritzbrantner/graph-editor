@@ -38,8 +38,8 @@ import { isGraphCanvasAnnotationKeyboardEvent } from "../../graph-canvas/annotat
 import {
   getGraphCanvasKeyboardNudgeDelta,
   nudgeGraphCanvasNodes,
-  type GraphCanvasKeyboardDirection,
-} from "../../graph-canvas/index-core";
+} from "../../graph-canvas/keyboard";
+import type { GraphCanvasKeyboardDirection } from "../../graph-canvas/types";
 import { isGraphCanvasChromeTarget } from "../../graph-canvas/node-finder";
 import { isGraphCanvasWireTieKeyboardEvent } from "../../graph-canvas/wire-ties";
 import type {

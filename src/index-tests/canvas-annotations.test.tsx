@@ -11,7 +11,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 
-import { isGraphCanvasOverlayTarget } from "../react/graph-canvas/index-core";
+import { isGraphCanvasOverlayTarget } from "../react/graph-canvas/input-targets";
 
 /**
  * Canvas notes in `GraphCanvas` (#218): one change per completed gesture or key, gestures owned

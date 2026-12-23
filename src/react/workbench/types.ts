@@ -20,19 +20,19 @@ import { type GraphEditorLayoutOptions } from "../../layout";
 import { type GraphEditorOperation } from "../../operations";
 import { type GraphEditorRuntimeState } from "../../runtime";
 import { type GraphEditorAlignMode } from "../../spatial";
-import {
-  type GraphCanvasConnectionDrop,
-  type GraphCanvasDependencyTrace,
-  type GraphCanvasNodeFinderOptions,
-  type GraphCanvasConnectionRejection,
-  type GraphCanvasEdge,
-  type GraphCanvasEdgeDrop,
-  type GraphCanvasEdgeDropInput,
-  type GraphCanvasEdgeDropVerdict,
-  type GraphCanvasEdgeMenuItem,
-  type GraphCanvasGroupMenuItem,
-  type GraphCanvasGroupTitleContext,
-} from "../graph-canvas/index-core";
+import type {
+  GraphCanvasConnectionDrop,
+  GraphCanvasDependencyTrace,
+  GraphCanvasNodeFinderOptions,
+  GraphCanvasConnectionRejection,
+  GraphCanvasEdge,
+  GraphCanvasEdgeDrop,
+  GraphCanvasEdgeDropInput,
+  GraphCanvasEdgeDropVerdict,
+  GraphCanvasEdgeMenuItem,
+  GraphCanvasGroupMenuItem,
+  GraphCanvasGroupTitleContext,
+} from "../graph-canvas/types";
 import { type GraphCanvasSemanticZoom } from "../graph-canvas/semantic-zoom";
 import { type GraphCanvasSurfaceGestures } from "../graph-canvas/surface-gestures";
 import { type GraphCanvasViewportControl } from "../graph-canvas/viewport";

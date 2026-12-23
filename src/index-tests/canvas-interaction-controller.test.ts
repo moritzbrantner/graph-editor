@@ -1,7 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
 
 import { normalizeGraphEditorSelection, type GraphEditorSelectionState } from "../core";
-import type { GraphCanvasNodeData } from "../react/graph-canvas/index-core";
+import type { GraphCanvasNodeData } from "../react/graph-canvas/types";
 import {
   createGraphCanvasInteractionController,
   getGraphCanvasConnectionDragStructure,

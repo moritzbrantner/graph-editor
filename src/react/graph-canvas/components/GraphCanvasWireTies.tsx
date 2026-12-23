@@ -4,13 +4,8 @@ import { cn } from "@moritzbrantner/ui";
 import { XIcon } from "lucide-react";
 import * as React from "react";
 
-import {
-  getGraphCanvasKeyboardDirection,
-  getGraphCanvasKeyboardNudgeDelta,
-  type GraphCanvasEdge,
-  type GraphCanvasNodeData,
-  type GraphCanvasPoint,
-} from "../index-core";
+import { getGraphCanvasKeyboardDirection, getGraphCanvasKeyboardNudgeDelta } from "../keyboard";
+import type { GraphCanvasEdge, GraphCanvasNodeData, GraphCanvasPoint } from "../types";
 import type {
   GraphCanvasInteractionController,
   GraphCanvasWireTieStroke,

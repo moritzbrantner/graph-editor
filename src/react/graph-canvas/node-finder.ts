@@ -1,5 +1,5 @@
 import { graphEditorNodeSearchDefaultLimit, type GraphEditorNodeSearchText } from "../../core";
-import type { GraphCanvasNodeData, GraphCanvasNodeFinderOptions } from "./index-core";
+import type { GraphCanvasNodeData, GraphCanvasNodeFinderOptions } from "./types";
 
 /**
  * Marks canvas chrome inside the surface (the node finder and the dependency trace bar, #161):

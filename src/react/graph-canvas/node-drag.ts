@@ -1,0 +1,132 @@
+import {
+  type GraphNodeLayoutOptions,
+  getGraphNodeSize,
+  getGraphNodePortCenterOffset,
+} from "../nodes";
+import { getGraphCanvasPortTypeSource } from "./connections";
+import type { GraphCanvasNodeData, GraphCanvasPoint, GraphCanvasPort } from "./types";
+
+/** Which nodes a drag moves, and the port snapping of the dragged node. */
+
+export const graphCanvasSnapDistance = 28;
+
+/**
+ * Graph-space bounds the dragged node would occupy at `position`. Every node that can produce a
+ * port snap within `graphCanvasSnapDistance` intersects these bounds expanded by that distance,
+ * because port centers lie within node bounds.
+ */
+export function getGraphCanvasSnapQueryBounds(
+  node: GraphCanvasNodeData,
+  position: GraphCanvasPoint,
+  layoutOptions: GraphNodeLayoutOptions = {},
+) {
+  const size = getGraphNodeSize(node, layoutOptions);
+  return { x: position.x, y: position.y, width: size.width, height: size.height };
+}
+
+/**
+ * Snaps a dragged node to matching ports of `nodes`. GraphCanvas passes only spatial-index
+ * candidates near the drag position (see `getGraphCanvasSnapQueryBounds`); passing every other
+ * node is the reference scan with the same result.
+ */
+export function getGraphCanvasSnappedNodePosition(
+  node: GraphCanvasNodeData,
+  nodes: GraphCanvasNodeData[],
+  position: GraphCanvasPoint,
+  layoutOptions: GraphNodeLayoutOptions = {},
+): GraphCanvasPoint {
+  let closestSnap: (GraphCanvasPoint & { distance: number }) | null = null;
+  const nodeSize = getGraphNodeSize(node, layoutOptions);
+
+  for (const otherNode of nodes) {
+    if (otherNode.id === node.id) {
+      continue;
+    }
+
+    const otherSize = getGraphNodeSize(otherNode, layoutOptions);
+
+    for (const inputMatch of getGraphCanvasPortMatches(node.inputs, otherNode.outputs)) {
+      const snap = {
+        x: otherNode.x + otherSize.width,
+        y:
+          otherNode.y +
+          getGraphNodePortCenterOffset(otherNode, inputMatch.otherIndex, layoutOptions, "output") -
+          getGraphNodePortCenterOffset(node, inputMatch.nodeIndex, layoutOptions, "input"),
+      };
+      const distance = getWorkflowPointDistance(position, snap);
+
+      if (
+        distance <= graphCanvasSnapDistance &&
+        (!closestSnap || distance < closestSnap.distance)
+      ) {
+        closestSnap = { ...snap, distance };
+      }
+    }
+
+    for (const outputMatch of getGraphCanvasPortMatches(node.outputs, otherNode.inputs)) {
+      const snap = {
+        x: otherNode.x - nodeSize.width,
+        y:
+          otherNode.y +
+          getGraphNodePortCenterOffset(otherNode, outputMatch.otherIndex, layoutOptions, "input") -
+          getGraphNodePortCenterOffset(node, outputMatch.nodeIndex, layoutOptions, "output"),
+      };
+      const distance = getWorkflowPointDistance(position, snap);
+
+      if (
+        distance <= graphCanvasSnapDistance &&
+        (!closestSnap || distance < closestSnap.distance)
+      ) {
+        closestSnap = { ...snap, distance };
+      }
+    }
+  }
+
+  return closestSnap ? { x: closestSnap.x, y: closestSnap.y } : position;
+}
+
+export function orderedGraphCanvasNodeIds(
+  nodes: readonly GraphCanvasNodeData[],
+  nodeIds: readonly string[],
+) {
+  const requestedIds = new Set(nodeIds);
+  return nodes.flatMap((node) => (requestedIds.has(node.id) ? [node.id] : []));
+}
+
+function getGraphCanvasPortMatches(
+  nodePorts: readonly GraphCanvasPort[] | undefined,
+  otherPorts: readonly GraphCanvasPort[] | undefined,
+) {
+  const matches: { nodeIndex: number; otherIndex: number }[] = [];
+
+  nodePorts?.forEach((nodePort, nodeIndex) => {
+    otherPorts?.forEach((otherPort, otherIndex) => {
+      if (graphCanvasPortsMatch(nodePort, otherPort)) {
+        matches.push({ nodeIndex, otherIndex });
+      }
+    });
+  });
+
+  return matches;
+}
+
+function graphCanvasPortsMatch(firstPort: GraphCanvasPort, secondPort: GraphCanvasPort) {
+  return getGraphCanvasPortMatchKey(firstPort) === getGraphCanvasPortMatchKey(secondPort);
+}
+
+function getGraphCanvasPortMatchKey(port: GraphCanvasPort) {
+  const typeSource = getGraphCanvasPortTypeSource(port);
+
+  if (typeSource) {
+    return `type:${typeSource}`;
+  }
+
+  return (port.kind ?? port.id ?? port.label).trim().toLowerCase();
+}
+
+export function getWorkflowPointDistance(
+  firstPoint: GraphCanvasPoint,
+  secondPoint: GraphCanvasPoint,
+) {
+  return Math.hypot(firstPoint.x - secondPoint.x, firstPoint.y - secondPoint.y);
+}

@@ -9,7 +9,7 @@ import * as React from "react";
 import { createPortal } from "react-dom";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
-import { isGraphCanvasOverlayTarget } from "../react/graph-canvas/index-core";
+import { isGraphCanvasOverlayTarget } from "../react/graph-canvas/input-targets";
 
 /**
  * A press inside an overlay the canvas opened is the overlay's (#214). React events from portaled

@@ -4,7 +4,7 @@ import {
   type GraphEditorDocument,
   type GraphEditorSpatialIndex,
 } from "../../core";
-import type { GraphCanvasEdge, GraphCanvasNodeData } from "./index-core";
+import type { GraphCanvasEdge, GraphCanvasNodeData } from "./types";
 import type { GraphCanvasWorkCounters } from "./work-counters";
 
 /** Node count above which automatic virtualization starts culling off-screen nodes. */

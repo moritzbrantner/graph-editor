@@ -2,7 +2,7 @@
 
 import * as React from "react";
 
-import { type GraphCanvasPoint } from "../index-core";
+import type { GraphCanvasPoint } from "../types";
 
 export function GraphCanvasEdgeHandle({
   label,

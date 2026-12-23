@@ -24,11 +24,8 @@ import {
   graphCanvasAnnotationKeyboardStep,
   type GraphCanvasAnnotationAttachCandidate,
 } from "../annotations";
-import {
-  getGraphCanvasKeyboardDirection,
-  getGraphCanvasKeyboardNudgeDelta,
-  graphCanvasOverlayAttribute,
-} from "../index-core";
+import { graphCanvasOverlayAttribute } from "../input-targets";
+import { getGraphCanvasKeyboardDirection, getGraphCanvasKeyboardNudgeDelta } from "../keyboard";
 import type {
   GraphCanvasAnnotationDrag,
   GraphCanvasInteractionController,

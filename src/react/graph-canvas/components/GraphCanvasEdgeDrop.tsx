@@ -4,14 +4,13 @@ import { cn } from "@moritzbrantner/ui";
 import * as React from "react";
 
 import type { GraphNodeLayoutOptions } from "../../nodes";
-import {
-  getGraphCanvasConnectionPreviewLine,
-  getGraphNodePortPoint,
-  type GraphCanvasEdgeDropVerdict,
-  type GraphCanvasNodeData,
-  type GraphCanvasPoint,
-  type GraphCanvasPortPointMap,
-} from "../index-core";
+import { getGraphCanvasConnectionPreviewLine, getGraphNodePortPoint } from "../port-geometry";
+import type {
+  GraphCanvasEdgeDropVerdict,
+  GraphCanvasNodeData,
+  GraphCanvasPoint,
+  GraphCanvasPortPointMap,
+} from "../types";
 import type {
   GraphCanvasEdgeDropCandidate,
   GraphCanvasInteractionController,

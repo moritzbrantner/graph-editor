@@ -12,7 +12,7 @@ import type {
   MarqueeState,
   PanState,
   PendingConnection,
-} from "./index-core";
+} from "./types";
 
 /**
  * Headless owner of `GraphCanvas`'s fast interaction state.

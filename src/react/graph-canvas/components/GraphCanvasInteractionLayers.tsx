@@ -5,12 +5,12 @@ import * as React from "react";
 import { cn } from "@moritzbrantner/ui";
 
 import { normalizeGraphEditorBounds } from "../../../core";
-import {
-  getWorkflowConnectionDragLine,
-  type GraphCanvasConnectionDrag,
-  type GraphCanvasNodeData,
-  type GraphCanvasPortPointMap,
-} from "../index-core";
+import { getWorkflowConnectionDragLine } from "../port-geometry";
+import type {
+  GraphCanvasConnectionDrag,
+  GraphCanvasNodeData,
+  GraphCanvasPortPointMap,
+} from "../types";
 import type {
   GraphCanvasInteractionController,
   GraphCanvasInteractionDomain,
