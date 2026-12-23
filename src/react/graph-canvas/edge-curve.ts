@@ -1,4 +1,4 @@
-/** The curve GraphCanvas draws between two points, leaving and arriving horizontally. */
+// The curve GraphCanvas draws between two points, leaving and arriving horizontally.
 
 import type { GraphCanvasPoint } from "./types";
 

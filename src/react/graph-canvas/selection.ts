@@ -1,4 +1,4 @@
-/** Selection as the canvas's props, callbacks and presses express it. */
+// Selection as the canvas's props, callbacks and presses express it.
 
 import type * as React from "react";
 

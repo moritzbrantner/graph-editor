@@ -1,4 +1,4 @@
-/** What a DOM input event on the canvas is about: its target, and its point in graph space. */
+// What a DOM input event on the canvas is about: its target, and its point in graph space.
 
 import * as React from "react";
 

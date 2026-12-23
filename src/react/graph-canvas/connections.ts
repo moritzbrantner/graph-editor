@@ -1,4 +1,4 @@
-/** Connection rules on the canvas: the default checker, its wording, and what a gesture may hit. */
+// Connection rules on the canvas: the default checker, its wording, and what a gesture may hit.
 
 import {
   describeGraphEditorConnectionRejection,

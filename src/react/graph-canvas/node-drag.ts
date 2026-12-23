@@ -1,4 +1,4 @@
-/** Which nodes a drag moves, and the port snapping of the dragged node. */
+// Which nodes a drag moves, and the port snapping of the dragged node.
 
 import type { GraphEditorSelectionState } from "../../core";
 import {

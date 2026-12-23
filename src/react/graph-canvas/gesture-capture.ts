@@ -1,6 +1,4 @@
-/**
- * Pointer capture of the active gesture: who holds it, and when it passes to the surface.
- */
+// Pointer capture of the active gesture: who holds it, and when it passes to the surface.
 
 import * as React from "react";
 

@@ -1,4 +1,4 @@
-/** Arrow keys on the canvas: directional node selection and nudging. */
+// Arrow keys on the canvas: directional node selection and nudging.
 
 import {
   findGraphEditorNodeInDirection,

@@ -1,4 +1,4 @@
-/** Where ports sit in graph coordinates, computed or measured, and the lines drawn between them. */
+// Where ports sit in graph coordinates, computed or measured, and the lines drawn between them.
 
 import type { GraphEditorBounds } from "../../core";
 import {

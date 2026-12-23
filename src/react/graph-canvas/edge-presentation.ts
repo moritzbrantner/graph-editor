@@ -1,4 +1,4 @@
-/** How an Edge is coloured and described. */
+// How an Edge is coloured and described.
 
 import type { GraphEditorGroupCollapseProjection } from "../../core";
 import type { GraphCanvasEdge, GraphCanvasNodeData } from "./types";

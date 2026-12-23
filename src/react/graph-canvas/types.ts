@@ -1,4 +1,4 @@
-/** The canvas's public props and data types, and the gesture state its controller keeps. */
+// The canvas's public props and data types, and the gesture state its controller keeps.
 
 import type * as React from "react";
 
