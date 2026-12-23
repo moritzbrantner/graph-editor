@@ -1,9 +1,13 @@
 "use client";
 
 import { cn } from "@moritzbrantner/ui";
-import * as React from "react";
 
 import type { GraphNodeLayoutOptions } from "../../nodes";
+import { useGraphCanvasInteractionSelector } from "../hooks/useGraphCanvasInteractionSelector";
+import type {
+  GraphCanvasEdgeDropCandidate,
+  GraphCanvasInteractionController,
+} from "../interaction-controller";
 import { getGraphCanvasConnectionPreviewLine, getGraphNodePortPoint } from "../port-geometry";
 import type {
   GraphCanvasEdgeDropVerdict,
@@ -11,11 +15,6 @@ import type {
   GraphCanvasPoint,
   GraphCanvasPortPointMap,
 } from "../types";
-import type {
-  GraphCanvasEdgeDropCandidate,
-  GraphCanvasInteractionController,
-} from "../interaction-controller";
-import { useGraphCanvasInteractionSelector } from "./GraphCanvasInteractionLayers";
 
 const selectEdgeDropCandidate = (controller: GraphCanvasInteractionController) =>
   controller.getState().edgeDrop.candidate;

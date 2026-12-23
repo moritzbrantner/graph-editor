@@ -1,10 +1,16 @@
+import type { GraphEditorSelectionState } from "../../core";
 import {
-  type GraphNodeLayoutOptions,
-  getGraphNodeSize,
   getGraphNodePortCenterOffset,
+  getGraphNodeSize,
+  type GraphNodeLayoutOptions,
 } from "../nodes";
 import { getGraphCanvasPortTypeSource } from "./connections";
-import type { GraphCanvasNodeData, GraphCanvasPoint, GraphCanvasPort } from "./types";
+import type {
+  GraphCanvasGroup,
+  GraphCanvasNodeData,
+  GraphCanvasPoint,
+  GraphCanvasPort,
+} from "./types";
 
 /** Which nodes a drag moves, and the port snapping of the dragged node. */
 
@@ -129,4 +135,25 @@ export function getWorkflowPointDistance(
   secondPoint: GraphCanvasPoint,
 ) {
   return Math.hypot(firstPoint.x - secondPoint.x, firstPoint.y - secondPoint.y);
+}
+
+/**
+ * The nodes a press on `nodeId` drags. When the selection covers the pressed node, the drag moves
+ * everything the selection covers: each selected node with its drag group, and the members of each
+ * selected group. Otherwise it moves the pressed node with its drag group.
+ */
+export function getGraphCanvasSelectionDragNodeIds(
+  selection: GraphEditorSelectionState,
+  nodeId: string,
+  groups: readonly GraphCanvasGroup[],
+  getNodeDragGroupIds: ((nodeId: string) => readonly string[]) | undefined,
+): string[] {
+  const covered = new Set<string>();
+  for (const selectedNodeId of selection.nodeIds) {
+    for (const id of getNodeDragGroupIds?.(selectedNodeId) ?? [selectedNodeId]) covered.add(id);
+  }
+  for (const groupId of selection.groupIds ?? []) {
+    for (const id of groups.find((group) => group.id === groupId)?.nodeIds ?? []) covered.add(id);
+  }
+  return covered.has(nodeId) ? [...covered] : [...(getNodeDragGroupIds?.(nodeId) ?? [nodeId])];
 }

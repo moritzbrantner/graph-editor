@@ -1,6 +1,16 @@
-import { type GraphEditorSpatialIndex, findGraphEditorNodeInDirection } from "../../core";
-import { type GraphNodeLayoutOptions, getGraphNodeSize } from "../nodes";
-import type { GraphCanvasKeyboardDirection, GraphCanvasPoint, GraphCanvasNodeData } from "./types";
+import {
+  findGraphEditorNodeInDirection,
+  foldGraphEditorSelectionIntoCollapsedGroups,
+  type GraphEditorSelectionState,
+  type GraphEditorSpatialIndex,
+} from "../../core";
+import { getGraphNodeSize, type GraphNodeLayoutOptions } from "../nodes";
+import type {
+  GraphCanvasGroup,
+  GraphCanvasKeyboardDirection,
+  GraphCanvasNodeData,
+  GraphCanvasPoint,
+} from "./types";
 import type { GraphCanvasWorkCounters } from "./work-counters";
 
 /** Arrow keys on the canvas: directional node selection and nudging. */
@@ -202,4 +212,30 @@ export function nudgeGraphCanvasNodes(
   });
 
   return moved ? nextNodes : nodes;
+}
+
+/**
+ * The nodes a keyboard nudge moves: selected nodes and the members of selected groups, so a
+ * selected group, expanded or collapsed (#162), moves as a whole. A selected hidden member moves
+ * its collapsed group.
+ */
+export function getGraphCanvasNudgeNodeIds(
+  selection: GraphEditorSelectionState,
+  groups: readonly GraphCanvasGroup[],
+  membership: Parameters<typeof foldGraphEditorSelectionIntoCollapsedGroups>[1] | null,
+): readonly string[] {
+  const actionable = membership
+    ? foldGraphEditorSelectionIntoCollapsedGroups(selection, membership)
+    : selection;
+  const groupIds = new Set(actionable.groupIds ?? []);
+  if (groupIds.size === 0) {
+    return actionable.nodeIds;
+  }
+  const nodeIds = new Set(actionable.nodeIds);
+  for (const group of groups) {
+    if (groupIds.has(group.id)) {
+      group.nodeIds.forEach((nodeId) => nodeIds.add(nodeId));
+    }
+  }
+  return [...nodeIds];
 }

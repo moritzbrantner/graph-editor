@@ -1,9 +1,10 @@
-import type * as React from "react";
+import * as React from "react";
 
+import { isGraphCanvasChromeTarget } from "./node-finder";
 import type {
-  GraphCanvasPortDirection,
-  GraphCanvasPoint,
   GraphCanvasConnectionDrop,
+  GraphCanvasPoint,
+  GraphCanvasPortDirection,
 } from "./types";
 
 /** What a DOM input event on the canvas is about: its target, and its point in graph space. */
@@ -154,3 +155,40 @@ export function getGraphCanvasConnectionDropTarget(
     .groupId;
   return groupId ? { target: "canvas", groupId } : { target: "canvas" };
 }
+
+/**
+ * A press on surface chrome rather than on the empty canvas: the surface's own scrollbars and the
+ * minimap overview, the node finder and the dependency trace bar (#161). Such a press starts no
+ * pan or marquee and is never an empty-canvas click.
+ */
+export function isGraphCanvasSurfaceChromePress(
+  event: React.PointerEvent<HTMLDivElement> | React.MouseEvent<HTMLDivElement>,
+) {
+  if (
+    (event.target instanceof Element &&
+      event.target.closest("[data-slot='workflow-builder-minimap']")) ||
+    isGraphCanvasChromeTarget(event.target)
+  ) {
+    return true;
+  }
+  const surface = event.currentTarget;
+  if (event.target !== surface || surface.clientWidth === 0 || surface.clientHeight === 0) {
+    return false;
+  }
+  const rect = surface.getBoundingClientRect();
+  return (
+    event.clientX - rect.left - surface.clientLeft >= surface.clientWidth ||
+    event.clientY - rect.top - surface.clientTop >= surface.clientHeight
+  );
+}
+
+export type GraphCanvasInputEvent = React.PointerEvent<Element> | React.MouseEvent<Element>;
+
+export const isGraphCanvasPointerEvent = (
+  event: GraphCanvasInputEvent,
+): event is React.PointerEvent<Element> =>
+  "pointerId" in event && typeof event.pointerId === "number";
+
+/** `mouse`, `pen` or `touch`; mouse events without pointer events count as `mouse`. */
+export const getGraphCanvasPointerType = (event: GraphCanvasInputEvent) =>
+  (isGraphCanvasPointerEvent(event) && event.pointerType) || "mouse";

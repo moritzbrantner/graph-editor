@@ -1,17 +1,19 @@
 import {
-  validateGraphEditorConnection,
-  type GraphEditorDocument,
   describeGraphEditorConnectionRejection,
   graphEditorConnectionRejectionFallbackText,
+  type GraphEditorDocument,
+  validateGraphEditorConnection,
 } from "../../core";
 import type { GraphNodeConnectionTargets, GraphNodePortConnectionTarget } from "../nodes";
 import type {
-  GraphCanvasConnectionValidityInput,
-  GraphCanvasConnectionValidity,
-  GraphCanvasNodeData,
   GraphCanvasConnection,
-  GraphCanvasPortDirection,
+  GraphCanvasConnectionDrag,
+  GraphCanvasConnectionDrop,
+  GraphCanvasConnectionValidity,
+  GraphCanvasConnectionValidityInput,
   GraphCanvasEdge,
+  GraphCanvasNodeData,
+  GraphCanvasPortDirection,
 } from "./types";
 
 /** Connection rules on the canvas: the default checker, its wording, and what a gesture may hit. */
@@ -197,4 +199,59 @@ export function getGraphCanvasPortTypeSource(port: { type?: unknown }) {
   const candidate = port.type as { source?: unknown; kind?: unknown };
   const source = candidate.source ?? candidate.kind;
   return typeof source === "string" ? source.trim() : undefined;
+}
+
+/**
+ * The attached end of a dropped drag: a new connection's source output, or the end of a rewired
+ * Edge that is not being dragged (its source for a dragged target, its target for a dragged
+ * source).
+ */
+export function getGraphCanvasConnectionDropOrigin(
+  drag: GraphCanvasConnectionDrag,
+): Pick<GraphCanvasConnectionDrop, "operation" | "endpoint" | "edge"> {
+  if (drag.type === "new") {
+    return {
+      operation: "create",
+      endpoint: { nodeId: drag.sourceNodeId, portId: drag.sourcePortId, direction: "output" },
+    };
+  }
+  const { edge } = drag;
+  return {
+    operation: "rewire",
+    endpoint:
+      drag.type === "rewire-target"
+        ? { nodeId: edge.sourceNodeId, portId: edge.sourcePortId, direction: "output" }
+        : { nodeId: edge.targetNodeId, portId: edge.targetPortId, direction: "input" },
+    edge,
+  };
+}
+
+/** The connection a drag would make if dropped on `nodeId`/`portId`. */
+export function getGraphCanvasDragConnection(
+  drag: GraphCanvasConnectionDrag,
+  nodeId: string,
+  portId: string,
+): GraphCanvasConnection {
+  if (drag.type === "new") {
+    return {
+      sourceNodeId: drag.sourceNodeId,
+      sourcePortId: drag.sourcePortId,
+      targetNodeId: nodeId,
+      targetPortId: portId,
+    };
+  }
+  if (drag.type === "rewire-target") {
+    return {
+      sourceNodeId: drag.edge.sourceNodeId,
+      sourcePortId: drag.edge.sourcePortId,
+      targetNodeId: nodeId,
+      targetPortId: portId,
+    };
+  }
+  return {
+    sourceNodeId: nodeId,
+    sourcePortId: portId,
+    targetNodeId: drag.edge.targetNodeId,
+    targetPortId: drag.edge.targetPortId,
+  };
 }

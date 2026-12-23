@@ -1,5 +1,6 @@
 import type { GraphEditorBounds, GraphEditorWireTie } from "../../core";
 import { getGraphCanvasEdgeCurveBounds } from "./render-plan";
+import type { GraphCanvasPoint } from "./types";
 
 /**
  * Wire-tie geometry for `GraphCanvas` (#83). A tie is a movable point in graph coordinates;
@@ -300,4 +301,28 @@ export function isGraphCanvasWireTieKeyboardEvent(event: {
     event.target instanceof Element &&
     event.target.closest("[data-slot='workflow-builder-wire-tie-frame']") !== null
   );
+}
+
+/** One rendered Edge: its path, its ends, and the tie slot it is routed through. */
+export type GraphCanvasEdgeGeometry = {
+  line: { path: string };
+  sourcePoint: GraphCanvasPoint;
+  targetPoint: GraphCanvasPoint;
+  cubics: GraphCanvasCubic[];
+  route?: GraphCanvasWireTieRoute;
+};
+
+export function getGraphCanvasEdgeGeometry(
+  sourcePoint: GraphCanvasPoint,
+  targetPoint: GraphCanvasPoint,
+  route: GraphCanvasWireTieRoute | undefined,
+): GraphCanvasEdgeGeometry {
+  const cubics = getGraphCanvasEdgeCubics(sourcePoint, targetPoint, route?.point);
+  return {
+    line: { path: getGraphCanvasCubicsPath(cubics) },
+    sourcePoint,
+    targetPoint,
+    cubics,
+    ...(route ? { route } : {}),
+  };
 }

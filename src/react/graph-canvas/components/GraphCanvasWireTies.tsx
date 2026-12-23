@@ -1,17 +1,19 @@
 "use client";
 
 import { cn } from "@moritzbrantner/ui";
+
 import { XIcon } from "lucide-react";
+
 import * as React from "react";
 
-import { getGraphCanvasKeyboardDirection, getGraphCanvasKeyboardNudgeDelta } from "../keyboard";
-import type { GraphCanvasEdge, GraphCanvasNodeData, GraphCanvasPoint } from "../types";
+import { useGraphCanvasInteractionSelector } from "../hooks/useGraphCanvasInteractionSelector";
 import type {
   GraphCanvasInteractionController,
   GraphCanvasWireTieStroke,
 } from "../interaction-controller";
+import { getGraphCanvasKeyboardDirection, getGraphCanvasKeyboardNudgeDelta } from "../keyboard";
+import type { GraphCanvasEdge, GraphCanvasNodeData, GraphCanvasPoint } from "../types";
 import { getGraphCanvasWireTieHandleSize, getGraphCanvasWireTieSlotOffset } from "../wire-ties";
-import { useGraphCanvasInteractionSelector } from "./GraphCanvasInteractionLayers";
 
 /**
  * A wire tie on the canvas (#83): a grabbable band where its members converge. Its member count

@@ -1,36 +1,38 @@
 "use client";
 
 import {
+  cn,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-  cn,
 } from "@moritzbrantner/ui";
+
 import { LinkIcon, PencilIcon, StickyNoteIcon, UnlinkIcon, XIcon } from "lucide-react";
+
 import * as React from "react";
 
 import {
   getGraphEditorAnnotationTitle,
-  graphEditorAnnotationMinSize,
   type GraphEditorAnnotation,
   type GraphEditorAnnotationChange,
+  graphEditorAnnotationMinSize,
   type GraphEditorAnnotationTarget,
 } from "../../../core";
 import {
+  type GraphCanvasAnnotationAttachCandidate,
   graphCanvasAnnotationIconSize,
   graphCanvasAnnotationKeyboardStep,
-  type GraphCanvasAnnotationAttachCandidate,
 } from "../annotations";
+import { useGraphCanvasInteractionSelector } from "../hooks/useGraphCanvasInteractionSelector";
 import { graphCanvasOverlayAttribute } from "../input-targets";
-import { getGraphCanvasKeyboardDirection, getGraphCanvasKeyboardNudgeDelta } from "../keyboard";
 import type {
   GraphCanvasAnnotationDrag,
   GraphCanvasInteractionController,
 } from "../interaction-controller";
-import { useGraphCanvasInteractionSelector } from "./GraphCanvasInteractionLayers";
+import { getGraphCanvasKeyboardDirection, getGraphCanvasKeyboardNudgeDelta } from "../keyboard";
 
 const selectAnnotationDrag = (controller: GraphCanvasInteractionController) =>
   controller.getState().annotation.drag;
