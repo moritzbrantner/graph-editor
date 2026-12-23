@@ -43,27 +43,6 @@ import {
 } from "@moenarch/editor-core/serialization";
 var graphEditorOperationLogFormat = "@moritzbrantner/graph-editor/operations";
 var graphEditorOperationLogSchemaVersion = 1;
-var graphEditorOperationTypes = {
-  "graph.add-node": true,
-  "graph.update-node": true,
-  "graph.move-nodes": true,
-  "graph.remove-selection": true,
-  "graph.add-edge": true,
-  "graph.update-edge": true,
-  "graph.remove-edge": true,
-  "graph.create-group": true,
-  "graph.ungroup": true,
-  "graph.collapse-groups": true,
-  "graph.layout": true,
-  "graph.align": true,
-  "graph.update-viewport": true,
-  "graph.replace-document": true,
-  "graph.patch": true,
-  "graph.wire-tie": true,
-  "graph.annotation": true,
-  "graph.duplicate-selection": true,
-  "graph.paste": true
-};
 var graphEditorOperationPayloadValidators = {
   "graph.add-node": (payload, path) => {
     assertGraphEditorNodeShape(payload.node, joinEditorParsePath(path, "node"));
@@ -338,7 +317,7 @@ function graphEditorOperationFromSerializedOperation(operation) {
   }
 }
 function isGraphEditorOperationType(value) {
-  return typeof value === "string" && Object.hasOwn(graphEditorOperationTypes, value);
+  return typeof value === "string" && Object.hasOwn(graphEditorOperationPayloadValidators, value);
 }
 function assertGraphEditorNodeShape(value, path) {
   const node = requireEditorRecord(value, path, { message: "Node must be an object." });

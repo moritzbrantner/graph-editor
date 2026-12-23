@@ -109,7 +109,7 @@ import {
   resolveGraphCanvasVirtualization,
   resolveGraphCanvasWheelAction,
   useGraphWorkbenchController
-} from "./chunk-E3AU3STE.js";
+} from "./chunk-SGKY5Q74.js";
 import {
   parseGraphEditorDocumentJson,
   readSerializedGraphEditorDocument,
@@ -160,7 +160,7 @@ import {
   readGraphEditorOperationLog,
   serializeGraphEditorOperation,
   serializeGraphEditorOperationLog
-} from "./chunk-OTNOHK4G.js";
+} from "./chunk-B3W36XLV.js";
 import {
   createGraphEditorAddEdgeOperation,
   createGraphEditorAddNodeOperation,

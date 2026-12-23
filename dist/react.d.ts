@@ -1,9 +1,9 @@
 import * as React from 'react';
 import { CSSProperties } from 'react';
+import { b as GraphEditorNodeLayoutOptions, f as GraphEditorNodeSize } from './node-metrics-CKAC_WBK.js';
 import { b as GraphEditorBounds, A as GraphEditorWireTie, G as GraphEditorAnnotation, y as GraphEditorSelectionState, c as GraphEditorConnectionInput, f as GraphEditorConnectionValidity, a as GraphEditorAnnotationTarget, t as GraphEditorNodeTemplate, h as GraphEditorDocument, s as GraphEditorNode, p as GraphEditorEdge, q as GraphEditorGroup, z as GraphEditorViewport, e as GraphEditorConnectionValidationOptions, j as GraphEditorDocumentDiagnostic } from './types-BUH3ynID.js';
 import { b as GraphEditorWireTieChange, G as GraphEditorAnnotationChange } from './wire-ties-CpKugI5J.js';
 import { o as GraphEditorSpatialIndex, k as GraphEditorNodeSearchText, a as GraphEditorDependencyDirection, e as GraphEditorDependencyTraceRole, j as GraphEditorNodeSearchResults, i as GraphEditorNodeSearchResult } from './spatial-index-FleGHOZ2.js';
-import { b as GraphEditorNodeLayoutOptions, f as GraphEditorNodeSize } from './node-metrics-CKAC_WBK.js';
 import { GraphEditorCommandId } from './commands.js';
 export { getGraphEditorCommandFromKeyboardEvent as getGraphWorkbenchCommandFromKeyboardEvent, getGraphEditorShortcutLabel as getGraphWorkbenchShortcutLabel, graphEditorCommandShortcuts as graphWorkbenchCommandShortcuts, isGraphEditorEditableTarget as isGraphWorkbenchEditableTarget } from './commands.js';
 import { G as GraphEditorClipboardPayload } from './clipboard-types-DIc0zIvi.js';
@@ -1403,6 +1403,7 @@ type GraphCanvasPoint = {
     y: number;
 };
 type GraphCanvasKeyboardDirection = "up" | "right" | "down" | "left";
+
 declare function getGraphCanvasConnectionValidity({ nodes, edges, sourceNodeId, sourcePortId, targetNodeId, targetPortId, ignoreEdgeId, }: GraphCanvasConnectionValidityInput): GraphCanvasConnectionValidity;
 /**
  * The default rejection sentence: "Cannot connect <source node> <output> to <target node> <input>:
@@ -1445,6 +1446,7 @@ declare function getGraphCanvasConnectionTargets({ nodes, edges, gesture, candid
     isConnectionValid?: (input: GraphCanvasConnectionValidityInput) => GraphCanvasConnectionValidity;
     describeRejection?: (connection: GraphCanvasConnection, validity: GraphCanvasConnectionValidity) => string;
 }): ReadonlyMap<string, GraphNodeConnectionTargets>;
+
 /**
  * Marks an in-place overlay inside the canvas (#218), such as a note's text editor: input there
  * follows the overlay rule of `isGraphCanvasOverlayTarget`.
@@ -1650,7 +1652,7 @@ declare const graphCanvasNodeFinderDefaults: {
 /** Resolves the `nodeFinder` prop: `true` or omitted is on, `false` off; invalid numbers fall back. */
 declare function resolveGraphCanvasNodeFinder(nodeFinder: boolean | GraphCanvasNodeFinderOptions | undefined): GraphCanvasResolvedNodeFinder;
 
-type GraphCanvasKeyboardCancelProps = {
+type GraphCanvasKeyboardProps = {
     isCancelKeyboardEvent?: (event: React.KeyboardEvent<HTMLDivElement>) => boolean;
     /**
      * Internal: replaces the built-in bare-arrow key matching for directional node navigation, so a
@@ -1658,7 +1660,8 @@ type GraphCanvasKeyboardCancelProps = {
      */
     getKeyboardNavigationDirection?: (event: React.KeyboardEvent<HTMLDivElement>) => GraphCanvasKeyboardDirection | null;
 };
-declare function GraphCanvas({ nodes, edges, groups, onGroupCollapsedChange, wireTies, onWireTiesChange, wireTieMode, onWireTieModeChange, annotations, onAnnotationsChange, enableAnnotations, editingAnnotationId, onEditingAnnotationIdChange, onNodesChange, onNodesChangeEnd, onEdgesChange, selectedNodeId, selectedEdgeId, selectedGroupId, selectedNodeIds, selectedEdgeIds, selectedGroupIds, hiddenNodeIds, hiddenEdgeIds, getNodeDragGroupIds, onNodePointerSelect, onSelectionChange, onSelectionStateChange, selectionMode, readOnly, defaultZoom, zoom, onZoomChange, viewport, defaultViewport, onViewportChange, viewportControlRef, isConnectionValid, onConnectionStart, onConnectionCancel, onConnectionDrop, getNodeDropOnEdge, onNodeDropOnEdge, getEdgeMenuItems, edgeMenuLabel, getGroupMenuItems, groupMenuLabel, renderGroupTitle, onConnectionComplete, onConnectionDisconnect, onConnectionCreate, onConnectionRewire, onConnectionDelete, onConnectionReject, getConnectionRejectionMessage, showConnectionRejectionStatus, isCancelKeyboardEvent, getKeyboardNavigationDirection, minZoom, maxZoom, surfaceHeight, canvasSize, showMiniMap, showGrid, showToolbar, showPortColumnHeaders, showNodeCategory, getNodeWidth, minimizedNodeLayout: _minimizedNodeLayout, enableMarqueeSelection, enablePan, enableWheelZoom, surfaceGestures, toolbarLabel, measurePorts, virtualization, semanticZoom, getNodeDetailLevel, onDetailLevelChange, nodeFinder, nodeFinderOpen, onNodeFinderOpenChange, dependencyTrace, defaultDependencyTrace, onDependencyTraceChange, workCounters, renderNodeBody, getNodeBodyHeight, renderMinimizedNodeContent, renderPortContent, getNodeMenuItems, nodeMenuLabel, renderNodeTitle, renderNodeActions, className, ...props }: GraphCanvasProps & GraphCanvasKeyboardCancelProps): React.JSX.Element;
+
+declare function GraphCanvas({ nodes, edges, groups, onGroupCollapsedChange, wireTies, onWireTiesChange, wireTieMode, onWireTieModeChange, annotations, onAnnotationsChange, enableAnnotations, editingAnnotationId, onEditingAnnotationIdChange, onNodesChange, onNodesChangeEnd, onEdgesChange, selectedNodeId, selectedEdgeId, selectedGroupId, selectedNodeIds, selectedEdgeIds, selectedGroupIds, hiddenNodeIds, hiddenEdgeIds, getNodeDragGroupIds, onNodePointerSelect, onSelectionChange, onSelectionStateChange, selectionMode, readOnly, defaultZoom, zoom, onZoomChange, viewport, defaultViewport, onViewportChange, viewportControlRef, isConnectionValid, onConnectionStart, onConnectionCancel, onConnectionDrop, getNodeDropOnEdge, onNodeDropOnEdge, getEdgeMenuItems, edgeMenuLabel, getGroupMenuItems, groupMenuLabel, renderGroupTitle, onConnectionComplete, onConnectionDisconnect, onConnectionCreate, onConnectionRewire, onConnectionDelete, onConnectionReject, getConnectionRejectionMessage, showConnectionRejectionStatus, isCancelKeyboardEvent, getKeyboardNavigationDirection, minZoom, maxZoom, surfaceHeight, canvasSize, showMiniMap, showGrid, showToolbar, showPortColumnHeaders, showNodeCategory, getNodeWidth, minimizedNodeLayout: _minimizedNodeLayout, enableMarqueeSelection, enablePan, enableWheelZoom, surfaceGestures, toolbarLabel, measurePorts, virtualization, semanticZoom, getNodeDetailLevel, onDetailLevelChange, nodeFinder, nodeFinderOpen, onNodeFinderOpenChange, dependencyTrace, defaultDependencyTrace, onDependencyTraceChange, workCounters, renderNodeBody, getNodeBodyHeight, renderMinimizedNodeContent, renderPortContent, getNodeMenuItems, nodeMenuLabel, renderNodeTitle, renderNodeActions, className, ...props }: GraphCanvasProps & GraphCanvasKeyboardProps): React.JSX.Element;
 
 /**
  * The node finder (#161): a search field over the existing nodes with a results list. Arrow keys
