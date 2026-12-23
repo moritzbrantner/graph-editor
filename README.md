@@ -161,9 +161,7 @@ bun run dev:examples
 Use `bun run verify:full` before larger releases. It runs the fast checks, coverage, the checked
 Pages build, and the Playwright e2e suite.
 
-`bun run verify` also runs two governance checks. `check:conventions` checks that the installed
-coding-agent-conventions snapshot (`conventions.json`, `conventions.lock.json`, `.conventions/`)
-is intact. `check:package` checks that package and release metadata, the export map, the build
+`bun run verify` also runs a governance check. `check:package` checks that package and release metadata, the export map, the build
 entries and the export smoke test agree. Repository-local convention exceptions live in
 [AGENTS.md](AGENTS.md).
 
