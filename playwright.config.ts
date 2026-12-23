@@ -3,15 +3,18 @@ import { fileURLToPath } from "node:url";
 
 import { defineConfig, devices } from "@playwright/test";
 
+import { readPlaywrightServer, readWorkerCount } from "./scripts/test-environment";
+
 delete process.env.FORCE_COLOR;
 delete process.env.NO_COLOR;
 
 const rootDir = fileURLToPath(new URL("./", import.meta.url));
-const workerCount = parseWorkerCount(
-  process.env.WORKFLOW_EDITOR_PLAYWRIGHT_WORKERS ??
-    process.env.WORKFLOW_EDITOR_TEST_WORKERS ??
-    process.env.WORKFLOW_EDITOR_WORKERS,
-  1,
+const server = readPlaywrightServer(process.env);
+const workerCount = readWorkerCount(
+  process.env,
+  "GRAPH_EDITOR_PLAYWRIGHT_WORKERS",
+  "GRAPH_EDITOR_TEST_WORKERS",
+  "GRAPH_EDITOR_WORKERS",
 );
 const isCi = Boolean(process.env.CI);
 
@@ -23,14 +26,15 @@ export default defineConfig({
   workers: workerCount,
   reporter: [["list"]],
   use: {
-    baseURL: "http://127.0.0.1:4174",
+    baseURL: server.url,
     trace: "on-first-retry",
   },
   webServer: {
-    command: "node scripts/playwright-web-server.mjs",
+    command: `bunx vite --host ${server.host} --port ${server.port} --strictPort --config examples/workbench/vite.config.ts`,
     cwd: rootDir,
-    url: "http://127.0.0.1:4174",
-    reuseExistingServer: !isCi,
+    url: server.url,
+    // A server that already runs on the port may serve another checkout, so never test against it.
+    reuseExistingServer: false,
     timeout: 120_000,
   },
   projects: [
@@ -46,12 +50,3 @@ export default defineConfig({
   resolveSnapshotPath: (testInfo, snapshotPath) =>
     path.join(testInfo.snapshotDir, path.basename(snapshotPath)),
 });
-
-function parseWorkerCount(value: string | undefined, fallback: number) {
-  if (!value) {
-    return fallback;
-  }
-
-  const parsed = Number.parseInt(value, 10);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
-}

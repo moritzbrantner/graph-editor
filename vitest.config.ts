@@ -3,10 +3,13 @@ import { fileURLToPath } from "node:url";
 
 import { defineConfig } from "vitest/config";
 
+import { readWorkerCount } from "./scripts/test-environment";
+
 const rootDir = fileURLToPath(new URL("./", import.meta.url));
-const workerCount = parseWorkerCount(
-  process.env.GRAPH_EDITOR_TEST_WORKERS ?? process.env.GRAPH_EDITOR_WORKERS,
-  1,
+const workerCount = readWorkerCount(
+  process.env,
+  "GRAPH_EDITOR_TEST_WORKERS",
+  "GRAPH_EDITOR_WORKERS",
 );
 
 export default defineConfig({
@@ -93,19 +96,9 @@ export default defineConfig({
       ],
     },
     environment: "jsdom",
-    fileParallelism: false,
     globals: true,
     include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
     maxConcurrency: 1,
     maxWorkers: workerCount,
   },
 });
-
-function parseWorkerCount(value: string | undefined, fallback: number) {
-  if (!value) {
-    return fallback;
-  }
-
-  const parsed = Number.parseInt(value, 10);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
-}
