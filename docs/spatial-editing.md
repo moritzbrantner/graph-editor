@@ -8,7 +8,7 @@ Graph Editor keeps spatial editing deterministic and document-oriented. The publ
 - `snapGraphEditorNodesToGrid` snaps selected node origins to a configurable grid and origin.
 - `alignGraphEditorNodes` aligns measured node bounds on left, center, right, top, middle, or bottom axes.
 - `distributeGraphEditorNodes` evenly distributes three or more measured nodes while preserving the outer span.
-- `alignGraphEditorItems` (#217) is the shared align and distribute operation behind both helpers, the `graph.align` operation and the workbench commands. It also moves whole groups as one item (a collapsed group by its card), keeps pinned nodes in place and breaks ties by document order. See "Align and distribute" in the README.
+- `alignGraphEditorItems` (#217) is the shared align and distribute operation behind both helpers, the `graph.align` operation and the workbench commands. It also moves whole groups as one item (a collapsed group by its card), keeps pinned nodes in place and breaks ties by document order. See [Align and distribute](canvas.md#align-and-distribute).
 
 These functions do not own UI, selection gestures, or rendering. Hosts can compose them with Graph Editor operations/history so the same deterministic mechanics work in React, headless tools, or other renderers.
 
