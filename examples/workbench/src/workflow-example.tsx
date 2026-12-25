@@ -112,7 +112,12 @@ export function WorkflowExample({
           </select>
         </div>
         <p className="min-w-0 flex-1 text-xs leading-5 text-muted-foreground max-sm:order-last max-sm:basis-full">
-          {example.description}
+          {example.description} {/* The workbench toolbar counts the nodes. */}
+          <span className="font-medium whitespace-nowrap">
+            {runtime.document.edges.length === 1
+              ? "1 edge"
+              : `${runtime.document.edges.length} edges`}
+          </span>
         </p>
         <div className="flex items-center gap-2">
           <IconTextButton
