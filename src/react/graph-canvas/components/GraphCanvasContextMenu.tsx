@@ -120,6 +120,8 @@ export function GraphCanvasContextMenu({
         {...{ [`data-${menu.kind}-id`]: menu.target.id }}
         align="start"
         sideOffset={4}
+        // Flush with the screen edge, rounding to device pixels can put the menu past it.
+        collisionPadding={8}
         className="min-w-48"
         aria-label={menuLabel}
         // The menu is portaled but still inside the canvas's React tree. The canvas never takes its

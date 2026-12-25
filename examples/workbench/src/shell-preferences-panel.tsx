@@ -238,11 +238,24 @@ export function ShellPreferencesPanel({
     playgroundSettingsPresentation[0]!;
   const readOnlyValue = values[readOnlySettingId] ?? readOnlyDefinition.default;
 
+  // Focus moves in on opening; the opener takes it back on closing.
+  const panelRef = React.useRef<HTMLElement>(null);
+  React.useEffect(() => panelRef.current?.focus(), []);
+
   return (
     <section
+      ref={panelRef}
+      tabIndex={-1}
+      onKeyDown={(event) => {
+        // The shortcut recorder consumes the Escape it records.
+        if (event.key === "Escape" && !event.defaultPrevented) {
+          event.preventDefault();
+          onClose();
+        }
+      }}
       aria-label="Playground preferences"
       data-playground-preferences=""
-      className="fixed top-3 right-3 z-[1000] grid max-h-[calc(100dvh-1.5rem)] w-[min(54rem,calc(100vw-1.5rem))] grid-cols-[minmax(0,1fr)] content-start gap-3 overflow-auto rounded-md border bg-background p-3 text-sm text-foreground shadow-lg"
+      className="fixed top-3 right-3 z-[1000] grid max-h-[calc(100dvh-1.5rem)] w-[min(54rem,calc(100vw-1.5rem))] grid-cols-[minmax(0,1fr)] content-start gap-3 overflow-auto rounded-md border bg-background p-3 text-sm text-foreground shadow-lg outline-none"
     >
       <div className="flex items-start justify-between gap-2">
         <h2 className="text-base font-semibold tracking-normal">Preferences</h2>
@@ -315,9 +328,9 @@ export function ShellPreferencesPanel({
       >
         <h3 className="text-sm font-semibold tracking-normal">Playground shortcuts</h3>
         <p className="text-xs leading-5 text-muted-foreground">
-          Shortcuts pause while this panel is open. Canvas selection, dragging, panning, wiring and
-          canvas shortcuts stay with the graph editor; a key the canvas handles never runs a
-          playground shortcut.
+          Keys that work anywhere on this page, saved for you on this device. They pause while this
+          panel is open, and the canvas keeps the keys it uses itself: see Keyboard shortcuts above
+          the canvas.
         </p>
         <KeybindingEditor
           registry={playgroundShellRegistry}

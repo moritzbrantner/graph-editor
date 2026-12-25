@@ -1,37 +1,57 @@
 import * as React from "react";
 
-export function SegmentButton({
-  active,
-  children,
-  onClick,
+/** A row of links to sibling views, the current one marked. A plain click stays on the page. */
+export function SegmentedLinks<TId extends string>({
+  label,
+  items,
+  current,
+  onSelect,
 }: {
-  active: boolean;
-  children: React.ReactNode;
-  onClick: () => void;
+  label: string;
+  items: ReadonlyArray<{
+    id: TId;
+    href: string;
+    icon: React.ComponentType<React.SVGProps<SVGSVGElement>>;
+    label: React.ReactNode;
+  }>;
+  current: TId;
+  onSelect: (id: TId) => void;
 }) {
   return (
-    <button
-      type="button"
-      className={cx(
-        "inline-flex h-8 items-center gap-1.5 rounded px-2.5 text-sm transition-colors",
-        active
-          ? "bg-background text-foreground shadow-sm"
-          : "text-muted-foreground hover:text-foreground",
-      )}
-      aria-selected={active}
-      onClick={onClick}
-    >
-      {children}
-    </button>
+    <nav aria-label={label} className="inline-flex max-w-full rounded-md border bg-card p-1">
+      {items.map(({ id, href, icon: Icon, label: itemLabel }) => (
+        <a
+          key={id}
+          href={href}
+          aria-current={id === current ? "page" : undefined}
+          className={cx(
+            "inline-flex h-8 items-center gap-1.5 rounded px-2.5 text-sm whitespace-nowrap transition-colors max-sm:h-10",
+            id === current
+              ? "bg-primary/10 font-medium text-foreground ring-1 ring-primary/40 ring-inset"
+              : "text-muted-foreground hover:text-foreground",
+          )}
+          onClick={(event) => {
+            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+              return;
+            }
+            event.preventDefault();
+            onSelect(id);
+          }}
+        >
+          <Icon className="size-4 shrink-0" aria-hidden="true" />
+          <span>{itemLabel}</span>
+        </a>
+      ))}
+    </nav>
   );
 }
 
-export function IconTextButton(props: React.ButtonHTMLAttributes<HTMLButtonElement>) {
+export function IconTextButton(props: React.ComponentProps<"button">) {
   return (
     <button
       {...props}
       className={cx(
-        "inline-flex h-9 items-center justify-center gap-1.5 rounded-md border bg-background px-3 text-sm font-medium transition-colors hover:bg-muted disabled:pointer-events-none disabled:opacity-50",
+        "inline-flex h-9 items-center justify-center gap-1.5 rounded-md border bg-background px-3 text-sm font-medium whitespace-nowrap transition-colors hover:bg-muted disabled:pointer-events-none disabled:opacity-50 aria-pressed:border-primary/50 aria-pressed:bg-primary/10",
         props.className,
       )}
     />
@@ -62,27 +82,6 @@ export function PanelTitle({ title, detail }: { title: string; detail: string })
       <h2 className="text-sm font-semibold tracking-normal">{title}</h2>
       <p className="text-xs text-muted-foreground">{detail}</p>
     </div>
-  );
-}
-
-export function MetricBadge({
-  label,
-  tone = "default",
-}: {
-  label: string;
-  tone?: "default" | "success" | "error";
-}) {
-  return (
-    <span
-      className={cx(
-        "inline-flex h-8 items-center rounded-md border px-2.5 text-xs font-medium",
-        tone === "success" && "border-success/40 bg-success/10 text-foreground",
-        tone === "error" && "border-destructive/40 bg-destructive/10 text-foreground",
-        tone === "default" && "bg-card text-muted-foreground",
-      )}
-    >
-      {label}
-    </span>
   );
 }
 

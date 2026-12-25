@@ -28,7 +28,6 @@ export function template(
     label,
     categoryPath: [category, subcategory],
     kind,
-    packageLabel: "workflow-editor",
     ...values,
   };
 }
@@ -47,7 +46,6 @@ export function node(
     label,
     description,
     kind,
-    packageLabel: "workflow-editor",
     x,
     y,
     ...values,

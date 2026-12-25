@@ -1,4 +1,11 @@
-import { GitBranchIcon, ListChecksIcon, NetworkIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import {
+  GitBranchIcon,
+  ListChecksIcon,
+  NetworkIcon,
+  PlusIcon,
+  RefreshCwIcon,
+  Trash2Icon,
+} from "lucide-react";
 import * as React from "react";
 
 import {
@@ -6,7 +13,7 @@ import {
   IconOnlyButton,
   IconTextButton,
   PanelTitle,
-  SegmentButton,
+  SegmentedLinks,
   SelectField,
 } from "./controls";
 import {
@@ -23,8 +30,7 @@ import {
   type RelationshipMapTone,
   removeOrgChartNode,
 } from "./diagram-examples";
-
-type DiagramKind = "relationship" | "process" | "org";
+import { diagramTitles, type DiagramKind } from "./diagram-kinds";
 
 const relationshipTones: RelationshipMapTone[] = [
   "default",
@@ -46,53 +52,114 @@ const processTones: ProcessMapTone[] = [
 
 const processStatuses: ProcessMapStatus[] = ["pending", "active", "done", "blocked", "warning"];
 
-export function DiagramEditor() {
-  const [diagramKind, setDiagramKind] = React.useState<DiagramKind>("relationship");
-  const [relationshipNodes, setRelationshipNodes] = React.useState<RelationshipMapNode[]>([
-    { id: "product", label: "Product", description: "Roadmap", x: 0, y: 90, tone: "accent" },
-    { id: "design", label: "Design", description: "System", x: 280, y: 0, tone: "success" },
-    { id: "platform", label: "Platform", description: "Package", x: 280, y: 180 },
-  ]);
-  const [relationshipEdges, setRelationshipEdges] = React.useState<RelationshipMapEdge[]>([
-    { id: "product-design", source: "product", target: "design", label: "briefs" },
-    { id: "product-platform", source: "product", target: "platform", label: "prioritizes" },
-  ]);
-  const [processSteps, setProcessSteps] = React.useState<ProcessMapStepData[]>([
-    {
-      id: "scope",
-      label: "Scope",
-      description: "Choose the diagram goal.",
-      meta: "Done",
-      status: "done",
-      tone: "success",
-    },
-    {
-      id: "model",
-      label: "Model",
-      description: "Add the important entities.",
-      meta: "Active",
-      status: "active",
-      tone: "accent",
-    },
-    {
-      id: "share",
-      label: "Share",
-      description: "Publish the final view.",
-      meta: "Next",
-      status: "pending",
-    },
-  ]);
-  const [orgNodes, setOrgNodes] = React.useState<OrgChartNodeData[]>([
-    {
-      id: "lead",
-      label: "Program lead",
-      description: "Owns delivery",
-      children: [
-        { id: "design-systems", label: "Design systems", description: "Component model" },
-        { id: "frontend", label: "Frontend platform", description: "Package quality" },
-      ],
-    },
-  ]);
+const initialRelationshipNodes: RelationshipMapNode[] = [
+  { id: "product", label: "Product", description: "Roadmap", x: 0, y: 90, tone: "accent" },
+  { id: "design", label: "Design", description: "System", x: 280, y: 0, tone: "success" },
+  { id: "platform", label: "Platform", description: "Package", x: 280, y: 180 },
+];
+
+const initialRelationshipEdges: RelationshipMapEdge[] = [
+  { id: "product-design", source: "product", target: "design", label: "briefs" },
+  { id: "product-platform", source: "product", target: "platform", label: "prioritizes" },
+];
+
+const initialProcessSteps: ProcessMapStepData[] = [
+  {
+    id: "scope",
+    label: "Scope",
+    description: "Choose the diagram goal.",
+    status: "done",
+    tone: "success",
+  },
+  {
+    id: "model",
+    label: "Model",
+    description: "Add the important entities.",
+    status: "active",
+    tone: "accent",
+  },
+  {
+    id: "share",
+    label: "Share",
+    description: "Publish the final view.",
+    status: "pending",
+  },
+];
+
+const initialOrgNodes: OrgChartNodeData[] = [
+  {
+    id: "lead",
+    label: "Program lead",
+    description: "Owns delivery",
+    children: [
+      { id: "design-systems", label: "Design systems", description: "Component model" },
+      { id: "frontend", label: "Frontend platform", description: "Package quality" },
+    ],
+  },
+];
+
+/** The three diagrams and their edits, held by the page so that they outlive a look at another view. */
+export function useDiagrams() {
+  const [relationshipNodes, setRelationshipNodes] = React.useState(initialRelationshipNodes);
+  const [relationshipEdges, setRelationshipEdges] = React.useState(initialRelationshipEdges);
+  const [processSteps, setProcessSteps] = React.useState(initialProcessSteps);
+  const [orgNodes, setOrgNodes] = React.useState(initialOrgNodes);
+  return {
+    relationshipNodes,
+    setRelationshipNodes,
+    relationshipEdges,
+    setRelationshipEdges,
+    processSteps,
+    setProcessSteps,
+    orgNodes,
+    setOrgNodes,
+  };
+}
+
+const diagramIntros: Readonly<Record<DiagramKind, string>> = {
+  relationship: "Boxes joined by labelled arrows. Add boxes and arrows here; the map is redrawn.",
+  process: "Steps in order. Change a step's status or color here; the map is redrawn.",
+  org: "Who reports to whom. Add a person under a parent here; the chart is redrawn.",
+};
+
+export function DiagramEditor({
+  diagrams,
+  diagramKind,
+  onDiagramKindChange,
+  getDiagramHref,
+}: {
+  diagrams: ReturnType<typeof useDiagrams>;
+  diagramKind: DiagramKind;
+  onDiagramKindChange: (kind: DiagramKind) => void;
+  getDiagramHref: (kind: DiagramKind) => string;
+}) {
+  const {
+    relationshipNodes,
+    setRelationshipNodes,
+    relationshipEdges,
+    setRelationshipEdges,
+    processSteps,
+    setProcessSteps,
+    orgNodes,
+    setOrgNodes,
+  } = diagrams;
+  const changed =
+    diagramKind === "relationship"
+      ? relationshipNodes !== initialRelationshipNodes ||
+        relationshipEdges !== initialRelationshipEdges
+      : diagramKind === "process"
+        ? processSteps !== initialProcessSteps
+        : orgNodes !== initialOrgNodes;
+  const reset = () => {
+    if (diagramKind === "relationship") {
+      setRelationshipNodes(initialRelationshipNodes);
+      setRelationshipEdges(initialRelationshipEdges);
+    } else if (diagramKind === "process") {
+      setProcessSteps(initialProcessSteps);
+    } else {
+      setOrgNodes(initialOrgNodes);
+    }
+  };
 
   const diagramJson = React.useMemo(() => {
     if (diagramKind === "relationship") {
@@ -109,32 +176,58 @@ export function DiagramEditor() {
   }, [diagramKind, orgNodes, processSteps, relationshipEdges, relationshipNodes]);
 
   return (
-    <section className="grid min-h-[calc(100vh-4.5rem)] grid-cols-[22rem_minmax(0,1fr)] gap-4 p-4 max-lg:grid-cols-1">
-      <aside className="min-h-0 overflow-auto border-r pr-4 max-lg:border-r-0 max-lg:border-b max-lg:pb-4">
-        <div
-          className="mb-3 inline-flex rounded-md border bg-card p-1"
-          role="tablist"
-          aria-label="Diagram types"
-        >
-          <SegmentButton
-            active={diagramKind === "relationship"}
-            onClick={() => setDiagramKind("relationship")}
-          >
-            <NetworkIcon className="size-4" aria-hidden="true" />
-            Map
-          </SegmentButton>
-          <SegmentButton
-            active={diagramKind === "process"}
-            onClick={() => setDiagramKind("process")}
-          >
-            <ListChecksIcon className="size-4" aria-hidden="true" />
-            Process
-          </SegmentButton>
-          <SegmentButton active={diagramKind === "org"} onClick={() => setDiagramKind("org")}>
-            <GitBranchIcon className="size-4" aria-hidden="true" />
-            Org
-          </SegmentButton>
+    <section className="grid flex-1 content-start gap-4 p-4 lg:grid-cols-[22rem_minmax(0,1fr)] lg:grid-rows-[auto_minmax(0,1fr)]">
+      <div className="grid content-start justify-items-start gap-3">
+        <SegmentedLinks
+          label="Diagram types"
+          current={diagramKind}
+          onSelect={onDiagramKindChange}
+          items={[
+            {
+              id: "relationship",
+              href: getDiagramHref("relationship"),
+              icon: NetworkIcon,
+              label: "Map",
+            },
+            {
+              id: "process",
+              href: getDiagramHref("process"),
+              icon: ListChecksIcon,
+              label: "Process",
+            },
+            { id: "org", href: getDiagramHref("org"), icon: GitBranchIcon, label: "Org" },
+          ]}
+        />
+        <div className="flex w-full items-start justify-between gap-3">
+          <PanelTitle title={diagramTitles[diagramKind]} detail={diagramIntros[diagramKind]} />
+          <IconTextButton type="button" disabled={!changed} onClick={reset}>
+            <RefreshCwIcon className="size-4" aria-hidden="true" />
+            Reset
+          </IconTextButton>
         </div>
+      </div>
+      <div className="grid min-w-0 content-start gap-4 max-lg:contents lg:row-span-2">
+        {diagramKind === "relationship" ? (
+          <RelationshipMap
+            ariaLabel="Relationship map preview"
+            nodes={relationshipNodes}
+            edges={relationshipEdges}
+          />
+        ) : diagramKind === "process" ? (
+          <ProcessMap steps={processSteps} />
+        ) : (
+          <OrgChart nodes={orgNodes} />
+        )}
+        <label className="grid gap-1 text-xs font-medium text-muted-foreground max-lg:order-last">
+          Diagram data (JSON), updated with every change
+          <textarea
+            className="h-56 resize-y rounded-md border bg-muted/30 p-3 font-mono text-xs leading-5 font-normal text-muted-foreground"
+            value={diagramJson}
+            readOnly
+          />
+        </label>
+      </div>
+      <div className="lg:border-r lg:pr-4">
         {diagramKind === "relationship" ? (
           <RelationshipEditor
             nodes={relationshipNodes}
@@ -147,28 +240,6 @@ export function DiagramEditor() {
         ) : (
           <OrgEditor nodes={orgNodes} onNodesChange={setOrgNodes} />
         )}
-      </aside>
-      <div className="grid min-h-0 grid-rows-[minmax(0,1fr)_14rem] gap-4">
-        <div className="min-h-0 overflow-auto rounded-md border bg-card p-4">
-          {diagramKind === "relationship" ? (
-            <RelationshipMap
-              ariaLabel="Editable relationship map preview"
-              nodes={relationshipNodes}
-              edges={relationshipEdges}
-              caption="Relationship map preview."
-            />
-          ) : diagramKind === "process" ? (
-            <ProcessMap steps={processSteps} />
-          ) : (
-            <OrgChart nodes={orgNodes} />
-          )}
-        </div>
-        <textarea
-          className="min-h-0 resize-none rounded-md border bg-muted/30 p-3 font-mono text-xs leading-5 text-muted-foreground"
-          value={diagramJson}
-          readOnly
-          aria-label="Diagram JSON"
-        />
       </div>
     </section>
   );
@@ -225,6 +296,7 @@ function RelationshipEditor({
     setLabel("");
     setDescription("");
   };
+  const nodeLabels = Object.fromEntries(nodes.map((node) => [node.id, String(node.label)]));
   const addEdge = () => {
     if (!edgeSource || !edgeTarget || edgeSource === edgeTarget) {
       return;
@@ -246,41 +318,39 @@ function RelationshipEditor({
 
   return (
     <div className="grid gap-5">
-      <PanelTitle
-        title="Relationship map"
-        detail={`${nodes.length} nodes, ${edges.length} edges`}
-      />
       <div className="grid gap-2">
-        <FieldLabel label="Node label" value={label} onChange={setLabel} />
+        <FieldLabel label="Box label" value={label} onChange={setLabel} />
         <FieldLabel label="Description" value={description} onChange={setDescription} />
         <SelectField
-          label="Tone"
+          label="Color"
           value={tone}
           values={relationshipTones}
           onChange={(value) => setTone(value as RelationshipMapTone)}
         />
-        <IconTextButton type="button" onClick={addNode}>
+        <IconTextButton type="button" disabled={!label.trim()} onClick={addNode}>
           <PlusIcon className="size-4" aria-hidden="true" />
-          Add node
+          Add box
         </IconTextButton>
       </div>
       <div className="grid gap-2">
         <SelectField
-          label="Source"
+          label="From"
           value={edgeSource}
           values={nodes.map((node) => node.id)}
+          labels={nodeLabels}
           onChange={setEdgeSource}
         />
         <SelectField
-          label="Target"
+          label="To"
           value={edgeTarget}
           values={nodes.map((node) => node.id)}
+          labels={nodeLabels}
           onChange={setEdgeTarget}
         />
-        <FieldLabel label="Edge label" value={edgeLabel} onChange={setEdgeLabel} />
-        <IconTextButton type="button" onClick={addEdge}>
+        <FieldLabel label="Arrow label" value={edgeLabel} onChange={setEdgeLabel} />
+        <IconTextButton type="button" disabled={edgeSource === edgeTarget} onClick={addEdge}>
           <PlusIcon className="size-4" aria-hidden="true" />
-          Add edge
+          Add arrow
         </IconTextButton>
       </div>
       <ItemList
@@ -327,11 +397,10 @@ function ProcessEditor({
 
   return (
     <div className="grid gap-5">
-      <PanelTitle title="Process map" detail={`${steps.length} steps`} />
       <div className="grid gap-2">
         <FieldLabel label="Step label" value={label} onChange={setLabel} />
         <FieldLabel label="Description" value={description} onChange={setDescription} />
-        <IconTextButton type="button" onClick={addStep}>
+        <IconTextButton type="button" disabled={!label.trim()} onClick={addStep}>
           <PlusIcon className="size-4" aria-hidden="true" />
           Add step
         </IconTextButton>
@@ -342,7 +411,7 @@ function ProcessEditor({
             <div className="flex min-w-0 items-center justify-between gap-2">
               <div className="truncate text-sm font-medium">{step.label}</div>
               <IconOnlyButton
-                label="Remove step"
+                label={`Remove ${String(step.label)}`}
                 onClick={() =>
                   onStepsChange(steps.filter((currentStep) => currentStep.id !== step.id))
                 }
@@ -365,7 +434,7 @@ function ProcessEditor({
               }
             />
             <SelectField
-              label="Tone"
+              label="Color"
               value={step.tone ?? "default"}
               values={processTones}
               onChange={(tone) =>
@@ -418,7 +487,6 @@ function OrgEditor({
 
   return (
     <div className="grid gap-5">
-      <PanelTitle title="Org chart" detail={`${flatNodes.length} people`} />
       <div className="grid gap-2">
         <FieldLabel label="Name" value={label} onChange={setLabel} />
         <FieldLabel label="Description" value={description} onChange={setDescription} />
@@ -437,7 +505,7 @@ function OrgEditor({
             ))}
           </select>
         </label>
-        <IconTextButton type="button" onClick={addNode}>
+        <IconTextButton type="button" disabled={!label.trim()} onClick={addNode}>
           <PlusIcon className="size-4" aria-hidden="true" />
           Add person
         </IconTextButton>
@@ -464,10 +532,7 @@ function ItemList({
           key={item.id}
           className="flex min-w-0 items-center justify-between gap-2 rounded-md border bg-card px-3 py-2"
         >
-          <div className="min-w-0">
-            <div className="truncate text-sm font-medium">{item.label}</div>
-            <div className="truncate text-xs text-muted-foreground">{item.id}</div>
-          </div>
+          <div className="min-w-0 truncate text-sm font-medium">{item.label}</div>
           <IconOnlyButton label={`Remove ${item.label}`} onClick={() => onRemove(item.id)}>
             <Trash2Icon className="size-4" aria-hidden="true" />
           </IconOnlyButton>

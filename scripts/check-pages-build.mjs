@@ -20,7 +20,7 @@ if (html) {
   if (!/<title>[^<]+<\/title>/.test(html)) {
     failures.push("dist-examples/index.html: missing a document title");
   }
-  if (!html.includes('<div id="root"></div>')) {
+  if (!html.includes('<div id="root">')) {
     failures.push("dist-examples/index.html: missing the playground mount point");
   }
   const references = [...html.matchAll(/\b(?:src|href)="([^"]+)"/g)].map((match) => match[1]);

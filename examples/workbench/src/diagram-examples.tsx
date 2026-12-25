@@ -62,12 +62,20 @@ const processToneClasses: Record<ProcessMapTone, string> = {
   muted: "border-border bg-muted/50",
 };
 
+const processStatusLabels: Record<ProcessMapStatus, string> = {
+  pending: "Pending",
+  active: "Active",
+  done: "Done",
+  blocked: "Blocked",
+  warning: "Needs attention",
+};
+
 export function RelationshipMap({
   nodes,
   edges = [],
   ariaLabel = "Relationship map",
   caption,
-  emptyMessage = "No relationships to display.",
+  emptyMessage = "No boxes yet. Add one with the form.",
   padding = 32,
   className,
   ...props
@@ -100,7 +108,7 @@ export function RelationshipMap({
           aria-label={ariaLabel}
           role="img"
           viewBox={`${bounds.x} ${bounds.y} ${bounds.width} ${bounds.height}`}
-          className="min-h-72 w-full min-w-[40rem]"
+          className="max-h-[34rem] min-h-72 w-full min-w-[26rem]"
         >
           <defs>
             <marker
@@ -137,7 +145,7 @@ export function RelationshipMap({
                     x={midX}
                     y={(start.y + end.y) / 2 - 8}
                     textAnchor="middle"
-                    className="fill-muted-foreground text-xs"
+                    className="fill-muted-foreground stroke-card stroke-[6px] text-xs [paint-order:stroke]"
                   >
                     {edge.label}
                   </text>
@@ -202,6 +210,11 @@ export function ProcessMap({
           orientation === "vertical" ? "flex-col" : "min-w-max flex-col md:flex-row",
         )}
       >
+        {steps.length === 0 ? (
+          <p className="grid min-h-28 w-full place-items-center text-sm text-muted-foreground">
+            No steps yet. Add one with the form.
+          </p>
+        ) : null}
         {steps.map((step, index) => {
           const Icon = step.icon;
           return (
@@ -223,8 +236,12 @@ export function ProcessMap({
                 {step.description ? (
                   <div className="text-sm leading-5 text-muted-foreground">{step.description}</div>
                 ) : null}
-                {step.meta ? (
-                  <div className="text-xs text-muted-foreground">{step.meta}</div>
+                {step.status || step.meta ? (
+                  <div className="self-end text-xs text-muted-foreground">
+                    {step.status ? processStatusLabels[step.status] : null}
+                    {step.status && step.meta ? " · " : null}
+                    {step.meta}
+                  </div>
                 ) : null}
               </div>
               {index < steps.length - 1 ? (
@@ -265,7 +282,7 @@ export function OrgChart({
         </div>
       ) : (
         <div className="grid min-h-48 place-items-center text-sm text-muted-foreground">
-          No organization data.
+          No one here yet. Add a person with the form.
         </div>
       )}
     </div>
@@ -334,7 +351,7 @@ function getBounds(
   nodes: Array<RelationshipMapNode & { x: number; y: number; width: number; height: number }>,
   padding: number,
 ) {
-  const maxX = Math.max(...nodes.map((node) => node.x + node.width), 640);
+  const maxX = Math.max(...nodes.map((node) => node.x + node.width), 464);
   const maxY = Math.max(...nodes.map((node) => node.y + node.height), 320);
 
   return {

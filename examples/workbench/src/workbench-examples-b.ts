@@ -6,7 +6,7 @@ export const workbenchExamplesB: WorkbenchExampleDefinition[] = [
   {
     id: "service-topology",
     label: "Service topology",
-    category: "Architecture",
+    category: "Systems and decisions",
     description:
       "Shows request flow through a commerce service stack and downstream observability.",
     tags: ["services", "architecture", "topology"],
@@ -18,27 +18,27 @@ export const workbenchExamplesB: WorkbenchExampleDefinition[] = [
           outputs: [port("response", "Request", "service")],
           data: { owner: "Platform" },
         }),
-        node("auth-service", "Auth service", "Session validation", "service", 340, 40, {
+        node("auth-service", "Auth service", "Session validation", "service", 430, 40, {
           inputs: [port("request", "Request", "service")],
           outputs: [port("response", "Authorized request", "service")],
           data: { owner: "Identity" },
         }),
-        node("billing-service", "Billing service", "Payment orchestration", "service", 660, 40, {
+        node("billing-service", "Billing service", "Payment orchestration", "service", 820, 40, {
           inputs: [port("request", "Authorized request", "service")],
           outputs: [port("response", "Payment event", "event")],
           data: { owner: "Commerce" },
         }),
-        node("orders-db", "Orders database", "Persist order records", "artifact", 660, 220, {
+        node("orders-db", "Orders database", "Persist order records", "artifact", 820, 220, {
           inputs: [port("input", "Authorized request", "service")],
           outputs: [port("artifact", "Order record", "artifact")],
           data: { owner: "Commerce" },
         }),
-        node("event-bus", "Event bus", "Publish domain events", "queue", 980, 72, {
+        node("event-bus", "Event bus", "Publish domain events", "queue", 1210, 72, {
           inputs: [port("message", "Payment event", "event")],
           outputs: [port("queued", "Queued event", "event")],
           data: { owner: "Platform" },
         }),
-        node("observability", "Observability sink", "Metrics and traces", "output", 1300, 72, {
+        node("observability", "Observability sink", "Metrics and traces", "output", 1600, 72, {
           tone: "success",
           inputs: [port("input", "Queued event", "event")],
           data: { owner: "SRE" },
@@ -56,7 +56,7 @@ export const workbenchExamplesB: WorkbenchExampleDefinition[] = [
   {
     id: "checkout-state-machine",
     label: "Checkout state machine",
-    category: "Product flows",
+    category: "Systems and decisions",
     description:
       "Tracks checkout transitions from cart through payment, review, fulfillment, and failure states.",
     tags: ["state machine", "checkout", "product"],
@@ -68,7 +68,7 @@ export const workbenchExamplesB: WorkbenchExampleDefinition[] = [
           outputs: [port("next", "Submit order", "state")],
           data: { owner: "Commerce" },
         }),
-        node("payment-pending", "Payment pending", "Awaiting authorization", "state", 340, 128, {
+        node("payment-pending", "Payment pending", "Awaiting authorization", "state", 430, 128, {
           inputs: [port("previous", "Submit order", "state")],
           outputs: [port("next", "Authorized", "state")],
           data: { owner: "Payments" },
@@ -78,7 +78,7 @@ export const workbenchExamplesB: WorkbenchExampleDefinition[] = [
           "Fraud review",
           "Manual review for high-risk orders",
           "state",
-          660,
+          820,
           40,
           {
             tone: "warning",
@@ -87,24 +87,24 @@ export const workbenchExamplesB: WorkbenchExampleDefinition[] = [
             data: { owner: "Risk" },
           },
         ),
-        node("paid", "Paid", "Order payment captured", "state", 980, 40, {
+        node("paid", "Paid", "Order payment captured", "state", 1210, 40, {
           tone: "success",
           inputs: [port("previous", "Approved", "state")],
           outputs: [port("next", "Fulfill", "state")],
           data: { owner: "Commerce" },
         }),
-        node("fulfilled", "Fulfilled", "Shipment created", "state", 1300, 40, {
+        node("fulfilled", "Fulfilled", "Shipment created", "state", 1600, 40, {
           tone: "success",
           inputs: [port("previous", "Fulfill", "state")],
           data: { owner: "Logistics" },
         }),
-        node("cancelled", "Cancelled", "Payment rejected or abandoned", "state", 660, 224, {
+        node("cancelled", "Cancelled", "Payment rejected or abandoned", "state", 820, 224, {
           tone: "error",
           inputs: [port("previous", "Rejected", "state")],
           outputs: [port("next", "Refund review", "state")],
           data: { owner: "Commerce" },
         }),
-        node("refunded", "Refunded", "Refund processed", "state", 980, 224, {
+        node("refunded", "Refunded", "Refund processed", "state", 1210, 224, {
           inputs: [port("previous", "Refund review", "state")],
           data: { owner: "Payments" },
         }),
@@ -122,7 +122,7 @@ export const workbenchExamplesB: WorkbenchExampleDefinition[] = [
   {
     id: "risk-decision-tree",
     label: "Risk decision tree",
-    category: "Governance",
+    category: "Systems and decisions",
     description:
       "Evaluates risk signals and routes requests to approval, manual review, or rejection.",
     tags: ["decision tree", "risk", "governance"],
@@ -134,18 +134,18 @@ export const workbenchExamplesB: WorkbenchExampleDefinition[] = [
           outputs: [port("event", "Request", "event")],
           data: { owner: "Security" },
         }),
-        node("score-risk", "Score risk", "Evaluate context and history", "action", 340, 96, {
+        node("score-risk", "Score risk", "Evaluate context and history", "action", 430, 96, {
           inputs: [port("input", "Request", "event")],
           outputs: [port("output", "Risk profile", "payload")],
           data: { owner: "Security", setting: "device + role + region" },
         }),
-        node("policy-check", "Policy check", "Requires extra approval?", "decision", 660, 88, {
+        node("policy-check", "Policy check", "Requires extra approval?", "decision", 820, 88, {
           tone: "warning",
           inputs: [port("input", "Risk profile", "payload")],
           outputs: [port("yes", "Needs review", "decision"), port("no", "Low risk", "decision")],
           data: { owner: "GRC", setting: "privileged role" },
         }),
-        node("manual-review", "Manual review", "Security reviewer decision", "review", 980, 48, {
+        node("manual-review", "Manual review", "Security reviewer decision", "review", 1210, 48, {
           inputs: [port("case", "Needs review", "decision")],
           outputs: [
             port("approved", "Approved", "decision"),
@@ -153,12 +153,12 @@ export const workbenchExamplesB: WorkbenchExampleDefinition[] = [
           ],
           data: { owner: "Security" },
         }),
-        node("approve", "Approve", "Grant access", "output", 1300, 88, {
+        node("approve", "Approve", "Grant access", "output", 1600, 88, {
           tone: "success",
           inputs: [port("input", "Approved", "decision")],
           data: { owner: "IT" },
         }),
-        node("reject", "Reject", "Deny and notify requester", "output", 1300, 224, {
+        node("reject", "Reject", "Deny and notify requester", "output", 1600, 224, {
           tone: "error",
           inputs: [port("input", "Rejected", "decision")],
           data: { owner: "Security" },

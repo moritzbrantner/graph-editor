@@ -121,6 +121,9 @@ export function GraphWorkbench<
   const [paletteDrawerOpen, setPaletteDrawerOpen] = React.useState(false);
   const [inspectorDrawerOpen, setInspectorDrawerOpen] = React.useState(false);
   const overlay = presentation === "overlay";
+  // A drawer's rail takes width from a narrow canvas, and the default toolbar opens both panes. A
+  // host's own toolbar may not, so it keeps the rails.
+  const showRails = !overlay || Boolean(renderToolbar);
   const paneIdPrefix = React.useId().replaceAll(":", "");
   const paneIds = React.useMemo(
     () => ({
@@ -238,6 +241,7 @@ export function GraphWorkbench<
           <EditorPane
             id={paneIds.palette}
             side="start"
+            rail={showRails}
             label="Palette"
             defaultSize={256}
             minSize={192}
@@ -308,6 +312,7 @@ export function GraphWorkbench<
           <EditorPane
             id={paneIds.inspector}
             side="end"
+            rail={showRails}
             label="Inspector"
             defaultSize={320}
             minSize={240}

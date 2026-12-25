@@ -14,7 +14,7 @@ export const workbenchWireTieExamples: WorkbenchExampleDefinition[] = [
   {
     id: "wire-tie-bundle",
     label: "Wire tie bundle",
-    category: "Layout",
+    category: "Canvas features",
     description:
       "Four crossing connections: tie some into a movable bundle with the Tie tool or Alt+drag; every connection stays individually selectable and rewirable.",
     tags: ["wire ties", "bundling", "layout"],

@@ -15,7 +15,7 @@ export const workbenchAnnotationExamples: WorkbenchExampleDefinition[] = [
   {
     id: "canvas-notes",
     label: "Canvas notes",
-    category: "Layout",
+    category: "Canvas features",
     description:
       "Plain-text notes on the canvas: free-standing or attached to a node or group, which they follow.",
     tags: ["notes", "annotations", "documentation"],

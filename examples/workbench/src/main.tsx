@@ -7,6 +7,7 @@ import { CanvasToolbarFixture } from "./canvas-toolbar-fixture";
 import { CompactPortsFixture } from "./compact-ports-fixture";
 import { ComposedNodeBodyFixture } from "./composed-node-body-fixture";
 import { ConnectionDropFixture } from "./connection-drop-fixture";
+import { CrashScreen } from "./crash-screen";
 import { EdgeInsertFixture } from "./edge-insert-fixture";
 import { FindAndTraceFixture } from "./find-and-trace-fixture";
 import { LargeGraphFixture } from "./large-graph-fixture";
@@ -55,6 +56,8 @@ function App() {
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <App />
+    <CrashScreen>
+      <App />
+    </CrashScreen>
   </StrictMode>,
 );
