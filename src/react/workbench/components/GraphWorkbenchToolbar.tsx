@@ -60,6 +60,9 @@ export function GraphWorkbenchToolbar<
 >({ controller }: { controller: GraphWorkbenchController<TNodeData, TEdgeData, TPortType> }) {
   const importInputRef = React.useRef<HTMLInputElement>(null);
   const paneIds = React.useContext(GraphWorkbenchPaneIdsContext);
+  // The one scrollable row of a narrow container starts with what shows without scrolling: the
+  // panes, which have no rail there, and Fit view and zoom, which touch has no gesture for.
+  const narrow = paneIds?.presentation === "overlay";
   const zoom = controller.document.viewport?.zoom ?? 1;
   const actionError = controller.status.actionError;
   const commandButton = (commandId: GraphWorkbenchCommandId, icon: React.ReactNode) => {
@@ -90,6 +93,55 @@ export function GraphWorkbenchToolbar<
       />
     );
   };
+
+  const miniMapButton = (
+    <EditorToolbarButton
+      label={controller.view.showMiniMap ? "Hide minimap" : "Show minimap"}
+      icon={<MapIcon />}
+      onClick={() => controller.view.setShowMiniMap(!controller.view.showMiniMap)}
+    />
+  );
+  const viewGroup = (
+    <EditorToolbarGroup aria-label="View">
+      {commandButton("auto-layout", <NetworkIcon />)}
+      {commandButton("fit-view", <Maximize2Icon />)}
+      <EditorToolbarButton
+        label="Zoom out"
+        icon={<MinusIcon />}
+        disabled={zoom <= controller.view.minZoom}
+        onClick={() => controller.view.setZoom(zoom - 0.1)}
+      />
+      <span className="min-w-10 text-center text-xs text-muted-foreground [font-variant-numeric:tabular-nums]">
+        {Math.round(zoom * 100)}%
+      </span>
+      <EditorToolbarButton
+        label="Zoom in"
+        icon={<PlusIcon />}
+        disabled={zoom >= controller.view.maxZoom}
+        onClick={() => controller.view.setZoom(zoom + 0.1)}
+      />
+      {narrow ? miniMapButton : null}
+    </EditorToolbarGroup>
+  );
+  const panelsGroup = (
+    <EditorToolbarGroup aria-label="Panels">
+      <EditorToolbarButton
+        label={controller.view.showPalette ? "Hide palette" : "Show palette"}
+        icon={<PanelLeftIcon />}
+        aria-controls={paneIds?.palette}
+        aria-expanded={paneIds ? controller.view.showPalette : undefined}
+        onClick={() => controller.view.setShowPalette(!controller.view.showPalette)}
+      />
+      <EditorToolbarButton
+        label={controller.view.showInspector ? "Hide inspector" : "Show inspector"}
+        icon={<PanelRightIcon />}
+        aria-controls={paneIds?.inspector}
+        aria-expanded={paneIds ? controller.view.showInspector : undefined}
+        onClick={() => controller.view.setShowInspector(!controller.view.showInspector)}
+      />
+      {narrow ? null : miniMapButton}
+    </EditorToolbarGroup>
+  );
 
   return (
     <div data-slot="graph-workbench-toolbar" className="flex flex-wrap items-center gap-2">
@@ -133,12 +185,20 @@ export function GraphWorkbenchToolbar<
         aria-label="Workbench commands"
         density="compact"
         // Narrow containers keep one scrollable command row so the canvas keeps its height.
-        overflow={paneIds?.presentation === "overlay" ? "scroll" : "wrap"}
+        overflow={narrow ? "scroll" : "wrap"}
         className={cn(
           "min-w-0 border-0 bg-transparent p-0 shadow-none",
-          paneIds?.presentation === "overlay" ? "w-full" : "w-auto",
+          narrow ? "w-full" : "w-auto",
         )}
       >
+        {narrow ? (
+          <>
+            {panelsGroup}
+            <Separator orientation="vertical" className="h-6" />
+            {viewGroup}
+            <Separator orientation="vertical" className="h-6" />
+          </>
+        ) : null}
         <EditorToolbarGroup aria-label="File">
           <EditorToolbarButton
             label="Import JSON"
@@ -199,47 +259,13 @@ export function GraphWorkbenchToolbar<
           {traceButton("downstream", <ArrowRightFromLineIcon />)}
         </EditorToolbarGroup>
         <Separator orientation="vertical" className="h-6" />
-        <EditorToolbarGroup aria-label="View">
-          {commandButton("auto-layout", <NetworkIcon />)}
-          {commandButton("fit-view", <Maximize2Icon />)}
-          <EditorToolbarButton
-            label="Zoom out"
-            icon={<MinusIcon />}
-            disabled={zoom <= controller.view.minZoom}
-            onClick={() => controller.view.setZoom(zoom - 0.1)}
-          />
-          <span className="min-w-10 text-center text-xs text-muted-foreground [font-variant-numeric:tabular-nums]">
-            {Math.round(zoom * 100)}%
-          </span>
-          <EditorToolbarButton
-            label="Zoom in"
-            icon={<PlusIcon />}
-            disabled={zoom >= controller.view.maxZoom}
-            onClick={() => controller.view.setZoom(zoom + 0.1)}
-          />
-        </EditorToolbarGroup>
-        <Separator orientation="vertical" className="h-6" />
-        <EditorToolbarGroup aria-label="Panels">
-          <EditorToolbarButton
-            label={controller.view.showPalette ? "Hide palette" : "Show palette"}
-            icon={<PanelLeftIcon />}
-            aria-controls={paneIds?.palette}
-            aria-expanded={paneIds ? controller.view.showPalette : undefined}
-            onClick={() => controller.view.setShowPalette(!controller.view.showPalette)}
-          />
-          <EditorToolbarButton
-            label={controller.view.showInspector ? "Hide inspector" : "Show inspector"}
-            icon={<PanelRightIcon />}
-            aria-controls={paneIds?.inspector}
-            aria-expanded={paneIds ? controller.view.showInspector : undefined}
-            onClick={() => controller.view.setShowInspector(!controller.view.showInspector)}
-          />
-          <EditorToolbarButton
-            label={controller.view.showMiniMap ? "Hide minimap" : "Show minimap"}
-            icon={<MapIcon />}
-            onClick={() => controller.view.setShowMiniMap(!controller.view.showMiniMap)}
-          />
-        </EditorToolbarGroup>
+        {narrow ? null : (
+          <>
+            {viewGroup}
+            <Separator orientation="vertical" className="h-6" />
+            {panelsGroup}
+          </>
+        )}
       </EditorToolbar>
     </div>
   );

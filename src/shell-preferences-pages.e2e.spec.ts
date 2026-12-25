@@ -26,7 +26,7 @@ const dispatches = async (page: Page) =>
   Number(await shell(page).getAttribute("data-shell-dispatches"));
 const nodes = (page: Page) => page.locator("[data-slot='workflow-builder-node']");
 const tab = (page: Page, name: "Workflow" | "Diagrams") =>
-  page.getByRole("tablist", { name: "Examples" }).getByRole("button", { name });
+  page.getByRole("navigation", { name: "Examples" }).getByRole("link", { name });
 
 async function waitForPlayground(page: Page) {
   await expect(nodes(page).first()).toBeVisible();
@@ -180,9 +180,10 @@ test("S1 the shared read-only setting locks node dragging across examples and re
   );
   expect(await dragNode(page, node, 60, 40)).toBeLessThan(2);
 
+  // The address holds the open graph, so a reload shows it again.
   await page.reload();
   await waitForPlayground(page);
-  await expect(graph).toHaveValue("lead-routing");
+  await expect(graph).toHaveValue("data-pipeline");
   await expect(shell(page)).toHaveAttribute("data-canvas-read-only", "true");
   await expect(readOnlyButton).toHaveAttribute("aria-pressed", "true");
   node = page.locator(
@@ -220,9 +221,9 @@ test("S2 a remapped shell shortcut dispatches only after the panel closes and su
 
   // Defaults: F9 shows the diagrams, F8 the workflow example. Expected 2 dispatches.
   await page.keyboard.press("F9");
-  await expect(tab(page, "Diagrams")).toHaveAttribute("aria-selected", "true");
+  await expect(tab(page, "Diagrams")).toHaveAttribute("aria-current", "page");
   await page.keyboard.press("F8");
-  await expect(tab(page, "Workflow")).toHaveAttribute("aria-selected", "true");
+  await expect(tab(page, "Workflow")).toHaveAttribute("aria-current", "page");
   expect(await dispatches(page)).toBe(2);
   events.push("F9 -> diagrams", "F8 -> workflow");
 
@@ -231,14 +232,14 @@ test("S2 a remapped shell shortcut dispatches only after the panel closes and su
   for (const key of ["F9", "F10", "F8"]) {
     await page.keyboard.press(key);
   }
-  await expect(tab(page, "Workflow")).toHaveAttribute("aria-selected", "true");
+  await expect(tab(page, "Workflow")).toHaveAttribute("aria-current", "page");
   await expect(shell(page)).toHaveAttribute("data-canvas-read-only", "false");
   expect(await dispatches(page)).toBe(2);
   events.push("panel open: F9, F10, F8 -> none");
 
   // The recorder captures F9 and F4 for "Show diagram examples" without dispatching.
   await remap(page, panel, "Show diagram examples", ["F9", "F4"]);
-  await expect(tab(page, "Workflow")).toHaveAttribute("aria-selected", "true");
+  await expect(tab(page, "Workflow")).toHaveAttribute("aria-current", "page");
   expect(await dispatches(page)).toBe(2);
   events.push("recorder: F9, F4 -> none");
   if (!isMobile) {
@@ -249,10 +250,10 @@ test("S2 a remapped shell shortcut dispatches only after the panel closes and su
 
   // The old key no longer dispatches; the new one does. Expected 1 new dispatch.
   await page.keyboard.press("F9");
-  await expect(tab(page, "Workflow")).toHaveAttribute("aria-selected", "true");
+  await expect(tab(page, "Workflow")).toHaveAttribute("aria-current", "page");
   expect(await dispatches(page)).toBe(2);
   await page.keyboard.press("F4");
-  await expect(tab(page, "Diagrams")).toHaveAttribute("aria-selected", "true");
+  await expect(tab(page, "Diagrams")).toHaveAttribute("aria-current", "page");
   expect(await dispatches(page)).toBe(3);
   events.push("after remap: F9 -> none", "F4 -> diagrams");
 
@@ -261,15 +262,16 @@ test("S2 a remapped shell shortcut dispatches only after the panel closes and su
   );
   expect(stored).toMatchObject({ schemaVersion: 1, registryVersion: 1 });
 
-  await page.reload();
+  // Loads the page afresh at the workflow; a plain reload keeps the open diagrams.
+  await page.goto("/");
   await waitForPlayground(page);
   expect(await dispatches(page)).toBe(0);
   await page.keyboard.press("F4");
-  await expect(tab(page, "Diagrams")).toHaveAttribute("aria-selected", "true");
+  await expect(tab(page, "Diagrams")).toHaveAttribute("aria-current", "page");
   await page.keyboard.press("F8");
-  await expect(tab(page, "Workflow")).toHaveAttribute("aria-selected", "true");
+  await expect(tab(page, "Workflow")).toHaveAttribute("aria-current", "page");
   await page.keyboard.press("F9");
-  await expect(tab(page, "Workflow")).toHaveAttribute("aria-selected", "true");
+  await expect(tab(page, "Workflow")).toHaveAttribute("aria-current", "page");
   expect(await dispatches(page)).toBe(2);
   events.push("reload: F4 -> diagrams", "F8 -> workflow", "F9 -> none");
   record(testInfo, "2 defaults, 0 while open, 3 total after remap, 2 after reload", events);
@@ -292,7 +294,7 @@ test("S3 shell shortcuts leave text entry and canvas Delete alone", async ({
 
   // Text entry keeps its keys: no dispatch while typing in the palette search.
   if (isMobile) {
-    await page.getByRole("button", { name: "Show Palette", exact: true }).click();
+    await page.getByRole("button", { name: "Show palette", exact: true }).click();
   }
   const search = page.getByPlaceholder("Search nodes").first();
   await search.focus();
@@ -301,7 +303,7 @@ test("S3 shell shortcuts leave text entry and canvas Delete alone", async ({
   }
   expect(await dispatches(page)).toBe(2);
   await expect(shell(page)).toHaveAttribute("data-canvas-read-only", "false");
-  await expect(tab(page, "Workflow")).toHaveAttribute("aria-selected", "true");
+  await expect(tab(page, "Workflow")).toHaveAttribute("aria-current", "page");
   events.push("search focused: F10, F9, F8 -> none");
   await search.blur();
   if (isMobile) {
@@ -382,7 +384,7 @@ test("S5 malformed stored preferences fall back to defaults", async ({ page }, t
   await expect(page.locator("[data-shell-status]")).toContainText("could not be restored");
   await expect(shell(page)).toHaveAttribute("data-canvas-read-only", "false");
   await page.keyboard.press("F9");
-  await expect(tab(page, "Diagrams")).toHaveAttribute("aria-selected", "true");
+  await expect(tab(page, "Diagrams")).toHaveAttribute("aria-current", "page");
   expect(await dispatches(page)).toBe(1);
   record(testInfo, "1", ["F9 with default bindings -> diagrams"]);
 });

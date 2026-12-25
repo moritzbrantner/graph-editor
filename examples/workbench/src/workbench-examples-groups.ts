@@ -16,7 +16,7 @@ export const workbenchGroupExamples: WorkbenchExampleDefinition[] = [
   {
     id: "collapsible-groups",
     label: "Collapsible groups",
-    category: "Layout",
+    category: "Canvas features",
     description:
       "A dense pipeline with two groups: collapse a group into a card that summarizes its boundary connections, and expand it back in place.",
     tags: ["groups", "collapse", "layout"],

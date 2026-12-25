@@ -3,177 +3,161 @@ import {
   type GraphEditorRuntimeState,
   GraphWorkbench,
   normalizeGraphEditorDocument,
-  validateGraphEditorDocument,
 } from "@moritzbrantner/graph-editor";
-import { RefreshCwIcon } from "lucide-react";
+import { LockIcon, RefreshCwIcon } from "lucide-react";
 import * as React from "react";
 
-import { IconTextButton, MetricBadge, SelectField } from "./controls";
+import { CanvasHint } from "./canvas-hint";
+import { IconTextButton } from "./controls";
 import { useWorkbenchGroupActions } from "./group-actions";
 import {
   cloneWorkbenchExampleDocument,
   defaultWorkbenchExample,
   workbenchExamples,
+  type WorkbenchExampleDefinition,
   type WorkflowEdgeData,
   type WorkflowNodeData,
   type WorkflowPortType,
 } from "./workbench-examples";
 import { workflowInspectorSchema } from "./workflow-inspector";
 
+type WorkflowRuntime = GraphEditorRuntimeState<
+  WorkflowNodeData,
+  WorkflowEdgeData,
+  WorkflowPortType
+>;
+
+const getPristineDocument = (example: WorkbenchExampleDefinition) =>
+  normalizeGraphEditorDocument(cloneWorkbenchExampleDocument(example));
+
+const createExampleRuntime = (example: WorkbenchExampleDefinition): WorkflowRuntime =>
+  createGraphEditorRuntime<WorkflowNodeData, WorkflowEdgeData, WorkflowPortType>({
+    initialDocument: getPristineDocument(example),
+  });
+
+/** The example graphs by category, in the order they are declared. */
+const exampleGroups = Array.from(
+  workbenchExamples.reduce((groups, example) => {
+    groups.set(example.category, [...(groups.get(example.category) ?? []), example]);
+    return groups;
+  }, new Map<string, WorkbenchExampleDefinition[]>()),
+);
+
+/** The open example graph and its edits. The caller owns which example is open. */
+export function useWorkflowGraph(exampleId: string, onExampleChange: (exampleId: string) => void) {
+  const example =
+    workbenchExamples.find((candidate) => candidate.id === exampleId) ?? defaultWorkbenchExample;
+  const [runtime, setRuntime] = React.useState(() => createExampleRuntime(example));
+  const pristineDocument = React.useMemo(() => getPristineDocument(example), [example]);
+  const dirty = !areDocumentsEqual(runtime.document, pristineDocument);
+
+  const selectExample = (nextExampleId: string) => {
+    const nextExample = workbenchExamples.find((candidate) => candidate.id === nextExampleId);
+    if (!nextExample || nextExample.id === example.id) {
+      return;
+    }
+    if (dirty && !window.confirm("Replace the current graph? Your edits to it will be lost.")) {
+      return;
+    }
+    onExampleChange(nextExample.id);
+    setRuntime(createExampleRuntime(nextExample));
+  };
+  const resetExample = () => setRuntime(createExampleRuntime(example));
+  const commitRuntime = React.useCallback((nextRuntime: WorkflowRuntime) => {
+    window.queueMicrotask(() => setRuntime(nextRuntime));
+  }, []);
+
+  return { example, runtime, dirty, selectExample, resetExample, commitRuntime };
+}
+
 export function WorkflowExample({
+  graph,
   readOnly,
   readOnlyReady,
   onReadOnlyChange,
 }: {
+  graph: ReturnType<typeof useWorkflowGraph>;
   /** The shared read-only preference (#100): the canvas reads it, the toolbar toggles it. */
   readOnly: boolean;
   readOnlyReady: boolean;
   onReadOnlyChange: (readOnly: boolean) => void;
 }) {
-  // `?example=<id>` opens a specific graph, e.g. `?example=wire-tie-bundle`.
-  const [exampleId, setExampleId] = React.useState(() => {
-    const requested =
-      typeof window === "undefined"
-        ? null
-        : new URLSearchParams(window.location.search).get("example");
-    return (
-      workbenchExamples.find((example) => example.id === requested)?.id ??
-      defaultWorkbenchExample.id
-    );
-  });
-  const selectedExample =
-    workbenchExamples.find((example) => example.id === exampleId) ?? defaultWorkbenchExample;
+  const { example, runtime, dirty } = graph;
   const groupActions = useWorkbenchGroupActions<
     WorkflowNodeData,
     WorkflowEdgeData,
     WorkflowPortType
   >();
-  const [runtime, setRuntime] = React.useState(() =>
-    createGraphEditorRuntime<WorkflowNodeData, WorkflowEdgeData, WorkflowPortType>({
-      initialDocument: normalizeGraphEditorDocument(cloneWorkbenchExampleDocument(selectedExample)),
-    }),
-  );
-  const document = runtime.document;
-  const categories = React.useMemo(
-    () => Array.from(new Set(workbenchExamples.map((example) => example.category))),
-    [],
-  );
-  const pristineDocument = React.useMemo(
-    () => normalizeGraphEditorDocument(cloneWorkbenchExampleDocument(selectedExample)),
-    [selectedExample],
-  );
-  const diagnostics = React.useMemo(() => validateGraphEditorDocument(document), [document]);
-  const dirty = !areDocumentsEqual(document, pristineDocument);
-
-  const selectExample = (nextExampleId: string) => {
-    const nextExample = workbenchExamples.find((example) => example.id === nextExampleId);
-    if (!nextExample || nextExample.id === selectedExample.id) {
-      return;
-    }
-    if (
-      dirty &&
-      typeof window !== "undefined" &&
-      !window.confirm("Replace the current graph with the selected example?")
-    ) {
-      return;
-    }
-    setExampleId(nextExample.id);
-    setRuntime(
-      createGraphEditorRuntime<WorkflowNodeData, WorkflowEdgeData, WorkflowPortType>({
-        initialDocument: normalizeGraphEditorDocument(cloneWorkbenchExampleDocument(nextExample)),
-      }),
-    );
-  };
-
-  const selectCategory = (category: string) => {
-    const nextExample = workbenchExamples.find((example) => example.category === category);
-    if (nextExample) {
-      selectExample(nextExample.id);
-    }
-  };
-
-  const resetExample = () => {
-    setRuntime(
-      createGraphEditorRuntime<WorkflowNodeData, WorkflowEdgeData, WorkflowPortType>({
-        initialDocument: normalizeGraphEditorDocument(
-          cloneWorkbenchExampleDocument(selectedExample),
-        ),
-      }),
-    );
-  };
-  const commitWorkbenchRuntime = React.useCallback(
-    (
-      nextRuntime: GraphEditorRuntimeState<WorkflowNodeData, WorkflowEdgeData, WorkflowPortType>,
-    ) => {
-      if (typeof window === "undefined" || typeof window.queueMicrotask !== "function") {
-        setRuntime(nextRuntime);
-        return;
-      }
-      window.queueMicrotask(() => setRuntime(nextRuntime));
-    },
-    [],
-  );
 
   return (
-    <section className="grid gap-3 p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
-        <div className="grid min-w-64 gap-1">
-          <div className="text-sm font-semibold">{selectedExample.label}</div>
-          <div className="text-xs leading-5 text-muted-foreground">
-            {selectedExample.description}
-          </div>
+    <section className="flex flex-1 flex-col gap-2 px-4 pt-2.5 pb-4 max-sm:px-2 max-sm:pb-2">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="flex min-w-0 items-center gap-2 text-sm font-medium max-sm:flex-1">
+          <label htmlFor="example-graph">Graph</label>
+          <select
+            id="example-graph"
+            className="h-9 min-w-0 rounded-md border bg-background px-2 text-sm max-sm:h-10 max-sm:flex-1"
+            value={example.id}
+            onChange={(event) => graph.selectExample(event.target.value)}
+          >
+            {exampleGroups.map(([category, examples]) => (
+              <optgroup key={category} label={`${category} (${examples.length})`}>
+                {examples.map((candidate) => (
+                  <option key={candidate.id} value={candidate.id}>
+                    {candidate.label}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <SelectField
-            label="Category"
-            value={selectedExample.category}
-            values={categories}
-            onChange={selectCategory}
-          />
-          <SelectField
-            label="Graph"
-            value={selectedExample.id}
-            values={workbenchExamples.map((example) => example.id)}
-            labels={Object.fromEntries(
-              workbenchExamples.map((example) => [example.id, example.label]),
-            )}
-            onChange={selectExample}
-          />
-          <IconTextButton type="button" disabled={!dirty} onClick={resetExample}>
+        <p className="min-w-0 flex-1 text-xs leading-5 text-muted-foreground max-sm:order-last max-sm:basis-full">
+          {example.description}
+        </p>
+        <div className="flex items-center gap-2">
+          <IconTextButton
+            type="button"
+            className="max-sm:h-10 max-sm:w-10 max-sm:px-0"
+            title="Undo every edit to this graph"
+            disabled={!dirty}
+            onClick={graph.resetExample}
+          >
             <RefreshCwIcon className="size-4" aria-hidden="true" />
-            Reset
+            <span className="max-sm:sr-only">Reset</span>
           </IconTextButton>
           <IconTextButton
             type="button"
+            className="max-sm:h-10 max-sm:w-10 max-sm:px-0"
+            title="Look at the graph without changing it"
             aria-pressed={readOnly}
             disabled={!readOnlyReady}
             onClick={() => onReadOnlyChange(!readOnly)}
           >
-            Read only
+            <LockIcon className="size-4" aria-hidden="true" />
+            <span className="max-sm:sr-only">Read only</span>
           </IconTextButton>
-          <MetricBadge label={`${document.nodes.length} nodes`} />
-          <MetricBadge label={`${document.edges.length} edges`} />
-          {diagnostics.length > 0 ? (
-            <MetricBadge tone="error" label={`${diagnostics.length} issues`} />
-          ) : (
-            <MetricBadge tone="success" label="Valid" />
-          )}
         </div>
       </div>
+      <CanvasHint readOnly={readOnly} onAllowEditing={() => onReadOnlyChange(false)} />
       <GraphWorkbench
         runtime={runtime}
-        nodeTemplates={selectedExample.nodeTemplates}
-        layoutOptions={selectedExample.layoutOptions}
+        nodeTemplates={example.nodeTemplates}
+        layoutOptions={example.layoutOptions}
         inspectorSchema={workflowInspectorSchema}
         readOnly={readOnly}
-        className="h-[calc(100dvh-13rem)] min-h-[34rem]"
-        onRuntimeChange={commitWorkbenchRuntime}
+        // Low enough for Fit view to show the widest example on a phone.
+        minZoom={0.15}
+        className="min-h-[34rem] shrink-0 grow basis-px max-sm:min-h-[26rem]"
+        onRuntimeChange={graph.commitRuntime}
         {...groupActions}
       />
     </section>
   );
 }
 
-function areDocumentsEqual(left: unknown, right: unknown) {
-  return JSON.stringify(left) === JSON.stringify(right);
+/** Whether both hold the same graph; where the visitor looks at it (the viewport) is no edit. */
+function areDocumentsEqual(left: WorkflowRuntime["document"], right: WorkflowRuntime["document"]) {
+  const withoutViewport = (document: WorkflowRuntime["document"]) =>
+    JSON.stringify({ ...document, viewport: undefined });
+  return withoutViewport(left) === withoutViewport(right);
 }

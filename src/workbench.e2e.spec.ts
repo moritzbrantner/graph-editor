@@ -18,7 +18,7 @@ async function openPaneOnMobile(page: Page, projectName: string, pane: "Palette"
   if (!isMobileProject(projectName)) {
     return;
   }
-  await page.getByRole("button", { name: `Show ${pane}`, exact: true }).click();
+  await page.getByRole("button", { name: `Show ${pane.toLowerCase()}`, exact: true }).click();
   await expect(page.getByRole("region", { name: pane, exact: true })).toBeVisible();
 }
 

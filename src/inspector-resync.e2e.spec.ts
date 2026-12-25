@@ -10,7 +10,7 @@ async function showInspector(page: Page, projectName: string) {
   if (!isMobileProject(projectName)) {
     return;
   }
-  await page.getByRole("button", { name: "Show Inspector", exact: true }).click();
+  await page.getByRole("button", { name: "Show inspector", exact: true }).click();
   await expect(page.getByRole("region", { name: "Inspector", exact: true })).toBeVisible();
 }
 

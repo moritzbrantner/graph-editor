@@ -14,7 +14,7 @@ export const workbenchLayoutExamples: WorkbenchExampleDefinition[] = [
   {
     id: "pinned-group-layout",
     label: "Pinned group layout",
-    category: "Layout",
+    category: "Canvas features",
     description:
       "Auto layout keeps pinned nodes in place and grouped nodes together; select nodes to arrange only them.",
     tags: ["layout", "pinned", "groups"],
@@ -94,7 +94,7 @@ export const workbenchLayoutExamples: WorkbenchExampleDefinition[] = [
   {
     id: "align-distribute",
     label: "Align and distribute",
-    category: "Layout",
+    category: "Canvas features",
     description:
       "Align or evenly space nodes of different sizes and a collapsed group; the pinned node never moves.",
     tags: ["layout", "align", "distribute", "pinned", "groups"],

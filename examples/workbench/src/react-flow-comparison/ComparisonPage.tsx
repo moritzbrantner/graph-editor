@@ -60,7 +60,8 @@ type ComparisonGraph = {
  * pinned React Flow reference, each publishing the same implementation-neutral model. React Flow
  * is a dev dependency of the examples, never of the published package. `?nodes=` replaces the
  * fixture with the large-graph grid for informational scale timings; `?zoom=` sets the initial zoom
- * of both panes.
+ * of both panes. The browser journey opens it bare as a fixture; `ComparisonView` is what visitors
+ * see.
  */
 export default function ComparisonPage() {
   const params = new URLSearchParams(window.location.search);
@@ -75,9 +76,56 @@ export default function ComparisonPage() {
       : { nodes: comparisonNodes, edges: comparisonEdges, groups: comparisonGroups },
   );
   const zoom = Number(params.get("zoom") ?? 1);
+
+  return (
+    <main className="min-h-screen bg-background p-4 text-foreground">
+      <header className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+        <h1 className="text-base font-semibold">GraphCanvas and React Flow</h1>
+        <ComparisonVersions />
+      </header>
+      <ComparisonPanes
+        graph={graph}
+        initialZoom={Number.isFinite(zoom) && zoom > 0 ? zoom : comparisonInitialViewport.zoom}
+        canvasHeight="30rem"
+      />
+    </main>
+  );
+}
+
+/** Both canvases with the shared fixture, for embedding in another page. */
+export function Comparison(props: { initialZoom: number; canvasHeight: string }) {
+  return (
+    <div className="grid gap-2">
+      <ComparisonPanes
+        graph={{ nodes: comparisonNodes, edges: comparisonEdges, groups: comparisonGroups }}
+        {...props}
+      />
+      <ComparisonVersions />
+    </div>
+  );
+}
+
+function ComparisonVersions() {
+  return (
+    <p className="text-xs text-muted-foreground" data-testid="comparison-versions">
+      graph-editor {GRAPH_EDITOR_COMPARISON_VERSIONS.graphEditor} (source) · @xyflow/react{" "}
+      {GRAPH_EDITOR_COMPARISON_VERSIONS.reactFlow} (development reference)
+    </p>
+  );
+}
+
+function ComparisonPanes({
+  graph,
+  initialZoom,
+  canvasHeight,
+}: {
+  graph: ComparisonGraph;
+  initialZoom: number;
+  canvasHeight: string;
+}) {
   const [initialViewport] = React.useState<GraphCanvasViewport>(() => ({
     ...comparisonInitialViewport,
-    zoom: Number.isFinite(zoom) && zoom > 0 ? zoom : comparisonInitialViewport.zoom,
+    zoom: initialZoom,
   }));
   // Idempotent, because StrictMode runs state initializers twice.
   const [workCounters] = React.useState(
@@ -89,23 +137,15 @@ export default function ComparisonPage() {
   );
 
   return (
-    <main className="min-h-screen bg-background p-4 text-foreground">
-      <header className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="text-base font-semibold">GraphCanvas and React Flow</h1>
-        <p className="text-xs text-muted-foreground" data-testid="comparison-versions">
-          graph-editor {GRAPH_EDITOR_COMPARISON_VERSIONS.graphEditor} (source) · @xyflow/react{" "}
-          {GRAPH_EDITOR_COMPARISON_VERSIONS.reactFlow} (development reference)
-        </p>
-      </header>
-      <div className="grid gap-4 lg:grid-cols-2">
-        <GraphCanvasPane
-          graph={graph}
-          initialViewport={initialViewport}
-          workCounters={workCounters}
-        />
-        <ReactFlowPane graph={graph} initialViewport={initialViewport} />
-      </div>
-    </main>
+    <div className="grid gap-4 lg:grid-cols-2">
+      <GraphCanvasPane
+        graph={graph}
+        initialViewport={initialViewport}
+        workCounters={workCounters}
+        canvasHeight={canvasHeight}
+      />
+      <ReactFlowPane graph={graph} initialViewport={initialViewport} canvasHeight={canvasHeight} />
+    </div>
   );
 }
 
@@ -132,7 +172,6 @@ function ComparisonPane({
   );
 }
 
-const canvasHeight = "30rem";
 // Stable, because GraphCanvas rebuilds its geometry and spatial index when layout callbacks change.
 const getComparisonNodeWidth = () => comparisonNodeWidth;
 
@@ -140,10 +179,12 @@ function GraphCanvasPane({
   graph,
   initialViewport,
   workCounters,
+  canvasHeight,
 }: {
   graph: ComparisonGraph;
   initialViewport: GraphCanvasViewport;
   workCounters: GraphCanvasWorkCounters;
+  canvasHeight: string;
 }) {
   const [nodes, setNodes] = React.useState(graph.nodes);
   const [edges, setEdges] = React.useState(graph.edges);
@@ -309,9 +350,11 @@ function toReactFlowGraph(graph: ComparisonGraph) {
 function ReactFlowPane({
   graph,
   initialViewport,
+  canvasHeight,
 }: {
   graph: ComparisonGraph;
   initialViewport: GraphCanvasViewport;
+  canvasHeight: string;
 }) {
   const [initial] = React.useState(() => toReactFlowGraph(graph));
   const [nodes, setNodes] = React.useState(initial.nodes);
