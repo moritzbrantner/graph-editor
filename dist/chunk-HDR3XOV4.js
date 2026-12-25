@@ -7266,6 +7266,7 @@ function GraphCanvasContextMenu({
             ...{ [`data-${menu.kind}-id`]: menu.target.id },
             align: "start",
             sideOffset: 4,
+            collisionPadding: 8,
             className: "min-w-48",
             "aria-label": menuLabel,
             onKeyDown: (event) => event.stopPropagation(),
@@ -13613,6 +13614,7 @@ var GraphWorkbenchPaneIdsContext = React50.createContext(null);
 function GraphWorkbenchToolbar({ controller }) {
   const importInputRef = React50.useRef(null);
   const paneIds = React50.useContext(GraphWorkbenchPaneIdsContext);
+  const narrow = paneIds?.presentation === "overlay";
   const zoom = controller.document.viewport?.zoom ?? 1;
   const actionError = controller.status.actionError;
   const commandButton = (commandId, icon) => {
@@ -13644,6 +13646,64 @@ function GraphWorkbenchToolbar({ controller }) {
       }
     );
   };
+  const miniMapButton = /* @__PURE__ */ jsx41(
+    EditorToolbarButton2,
+    {
+      label: controller.view.showMiniMap ? "Hide minimap" : "Show minimap",
+      icon: /* @__PURE__ */ jsx41(MapIcon, {}),
+      onClick: () => controller.view.setShowMiniMap(!controller.view.showMiniMap)
+    }
+  );
+  const viewGroup = /* @__PURE__ */ jsxs28(EditorToolbarGroup, { "aria-label": "View", children: [
+    commandButton("auto-layout", /* @__PURE__ */ jsx41(NetworkIcon, {})),
+    commandButton("fit-view", /* @__PURE__ */ jsx41(Maximize2Icon2, {})),
+    /* @__PURE__ */ jsx41(
+      EditorToolbarButton2,
+      {
+        label: "Zoom out",
+        icon: /* @__PURE__ */ jsx41(MinusIcon2, {}),
+        disabled: zoom <= controller.view.minZoom,
+        onClick: () => controller.view.setZoom(zoom - 0.1)
+      }
+    ),
+    /* @__PURE__ */ jsxs28("span", { className: "min-w-10 text-center text-xs text-muted-foreground [font-variant-numeric:tabular-nums]", children: [
+      Math.round(zoom * 100),
+      "%"
+    ] }),
+    /* @__PURE__ */ jsx41(
+      EditorToolbarButton2,
+      {
+        label: "Zoom in",
+        icon: /* @__PURE__ */ jsx41(PlusIcon3, {}),
+        disabled: zoom >= controller.view.maxZoom,
+        onClick: () => controller.view.setZoom(zoom + 0.1)
+      }
+    ),
+    narrow ? miniMapButton : null
+  ] });
+  const panelsGroup = /* @__PURE__ */ jsxs28(EditorToolbarGroup, { "aria-label": "Panels", children: [
+    /* @__PURE__ */ jsx41(
+      EditorToolbarButton2,
+      {
+        label: controller.view.showPalette ? "Hide palette" : "Show palette",
+        icon: /* @__PURE__ */ jsx41(PanelLeftIcon, {}),
+        "aria-controls": paneIds?.palette,
+        "aria-expanded": paneIds ? controller.view.showPalette : void 0,
+        onClick: () => controller.view.setShowPalette(!controller.view.showPalette)
+      }
+    ),
+    /* @__PURE__ */ jsx41(
+      EditorToolbarButton2,
+      {
+        label: controller.view.showInspector ? "Hide inspector" : "Show inspector",
+        icon: /* @__PURE__ */ jsx41(PanelRightIcon, {}),
+        "aria-controls": paneIds?.inspector,
+        "aria-expanded": paneIds ? controller.view.showInspector : void 0,
+        onClick: () => controller.view.setShowInspector(!controller.view.showInspector)
+      }
+    ),
+    narrow ? null : miniMapButton
+  ] });
   return /* @__PURE__ */ jsxs28("div", { "data-slot": "graph-workbench-toolbar", className: "flex flex-wrap items-center gap-2", children: [
     /* @__PURE__ */ jsxs28("div", { className: "flex min-w-0 flex-1 items-center gap-2 text-sm font-medium", children: [
       /* @__PURE__ */ jsx41(WorkflowIcon2, { className: "size-4 shrink-0 text-muted-foreground", "aria-hidden": "true" }),
@@ -13695,12 +13755,18 @@ function GraphWorkbenchToolbar({ controller }) {
       {
         "aria-label": "Workbench commands",
         density: "compact",
-        overflow: paneIds?.presentation === "overlay" ? "scroll" : "wrap",
+        overflow: narrow ? "scroll" : "wrap",
         className: cn21(
           "min-w-0 border-0 bg-transparent p-0 shadow-none",
-          paneIds?.presentation === "overlay" ? "w-full" : "w-auto"
+          narrow ? "w-full" : "w-auto"
         ),
         children: [
+          narrow ? /* @__PURE__ */ jsxs28(Fragment10, { children: [
+            panelsGroup,
+            /* @__PURE__ */ jsx41(Separator3, { orientation: "vertical", className: "h-6" }),
+            viewGroup,
+            /* @__PURE__ */ jsx41(Separator3, { orientation: "vertical", className: "h-6" })
+          ] }) : null,
           /* @__PURE__ */ jsxs28(EditorToolbarGroup, { "aria-label": "File", children: [
             /* @__PURE__ */ jsx41(
               EditorToolbarButton2,
@@ -13762,62 +13828,10 @@ function GraphWorkbenchToolbar({ controller }) {
             traceButton("downstream", /* @__PURE__ */ jsx41(ArrowRightFromLineIcon4, {}))
           ] }),
           /* @__PURE__ */ jsx41(Separator3, { orientation: "vertical", className: "h-6" }),
-          /* @__PURE__ */ jsxs28(EditorToolbarGroup, { "aria-label": "View", children: [
-            commandButton("auto-layout", /* @__PURE__ */ jsx41(NetworkIcon, {})),
-            commandButton("fit-view", /* @__PURE__ */ jsx41(Maximize2Icon2, {})),
-            /* @__PURE__ */ jsx41(
-              EditorToolbarButton2,
-              {
-                label: "Zoom out",
-                icon: /* @__PURE__ */ jsx41(MinusIcon2, {}),
-                disabled: zoom <= controller.view.minZoom,
-                onClick: () => controller.view.setZoom(zoom - 0.1)
-              }
-            ),
-            /* @__PURE__ */ jsxs28("span", { className: "min-w-10 text-center text-xs text-muted-foreground [font-variant-numeric:tabular-nums]", children: [
-              Math.round(zoom * 100),
-              "%"
-            ] }),
-            /* @__PURE__ */ jsx41(
-              EditorToolbarButton2,
-              {
-                label: "Zoom in",
-                icon: /* @__PURE__ */ jsx41(PlusIcon3, {}),
-                disabled: zoom >= controller.view.maxZoom,
-                onClick: () => controller.view.setZoom(zoom + 0.1)
-              }
-            )
-          ] }),
-          /* @__PURE__ */ jsx41(Separator3, { orientation: "vertical", className: "h-6" }),
-          /* @__PURE__ */ jsxs28(EditorToolbarGroup, { "aria-label": "Panels", children: [
-            /* @__PURE__ */ jsx41(
-              EditorToolbarButton2,
-              {
-                label: controller.view.showPalette ? "Hide palette" : "Show palette",
-                icon: /* @__PURE__ */ jsx41(PanelLeftIcon, {}),
-                "aria-controls": paneIds?.palette,
-                "aria-expanded": paneIds ? controller.view.showPalette : void 0,
-                onClick: () => controller.view.setShowPalette(!controller.view.showPalette)
-              }
-            ),
-            /* @__PURE__ */ jsx41(
-              EditorToolbarButton2,
-              {
-                label: controller.view.showInspector ? "Hide inspector" : "Show inspector",
-                icon: /* @__PURE__ */ jsx41(PanelRightIcon, {}),
-                "aria-controls": paneIds?.inspector,
-                "aria-expanded": paneIds ? controller.view.showInspector : void 0,
-                onClick: () => controller.view.setShowInspector(!controller.view.showInspector)
-              }
-            ),
-            /* @__PURE__ */ jsx41(
-              EditorToolbarButton2,
-              {
-                label: controller.view.showMiniMap ? "Hide minimap" : "Show minimap",
-                icon: /* @__PURE__ */ jsx41(MapIcon, {}),
-                onClick: () => controller.view.setShowMiniMap(!controller.view.showMiniMap)
-              }
-            )
+          narrow ? null : /* @__PURE__ */ jsxs28(Fragment10, { children: [
+            viewGroup,
+            /* @__PURE__ */ jsx41(Separator3, { orientation: "vertical", className: "h-6" }),
+            panelsGroup
           ] })
         ]
       }
@@ -13897,6 +13911,7 @@ function GraphWorkbench(props) {
   const [paletteDrawerOpen, setPaletteDrawerOpen] = React51.useState(false);
   const [inspectorDrawerOpen, setInspectorDrawerOpen] = React51.useState(false);
   const overlay = presentation === "overlay";
+  const showRails = !overlay || Boolean(renderToolbar);
   const paneIdPrefix = React51.useId().replaceAll(":", "");
   const paneIds = React51.useMemo(
     () => ({
@@ -13995,6 +14010,7 @@ function GraphWorkbench(props) {
               {
                 id: paneIds.palette,
                 side: "start",
+                rail: showRails,
                 label: "Palette",
                 defaultSize: 256,
                 minSize: 192,
@@ -14070,6 +14086,7 @@ function GraphWorkbench(props) {
               {
                 id: paneIds.inspector,
                 side: "end",
+                rail: showRails,
                 label: "Inspector",
                 defaultSize: 320,
                 minSize: 240,

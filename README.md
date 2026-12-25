@@ -5,15 +5,17 @@ Generic graph document utilities and React primitives for node graph editors.
 ## Hosted playground
 
 The [Graph Editor playground](https://moritzbrantner.github.io/graph-editor/)
-offers an interactive workflow-graph workbench and diagram builders. Its existing
-test fixtures can also be explored directly: `?fixture=large-graph` exercises a
+offers an interactive workflow-graph workbench, diagram builders and a comparison with React Flow.
+Its address holds the open view: `?example=<id>`, `?view=diagrams&diagram=process` or
+`?view=comparison`. Its existing test fixtures can also be explored directly: `?fixture=large-graph` exercises a
 5,000-node graph (add `&virtualization=off` for comparison, or `&ties=200` for wire ties),
 `?example=wire-tie-bundle` opens four crossing edges to bundle with wire ties,
 `?example=canvas-notes` shows free-standing and attached canvas notes,
 `?fixture=canvas-connection-validation` exercises connection validation, and
 `?fixture=composed-node-body` exercises custom controls in graph nodes.
-`?fixture=react-flow-comparison` renders one small graph in `GraphCanvas` and in a pinned,
-development-only React Flow reference side by side; see
+`?view=comparison` renders one small graph in `GraphCanvas` and in a pinned,
+development-only React Flow reference side by side (`?fixture=react-flow-comparison` is the bare
+page its browser journey uses); see
 [docs/react-flow-comparison.md](docs/react-flow-comparison.md) for the gesture journey, the
 classified divergences and timings.
 

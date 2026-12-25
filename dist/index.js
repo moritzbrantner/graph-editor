@@ -109,7 +109,7 @@ import {
   resolveGraphCanvasVirtualization,
   resolveGraphCanvasWheelAction,
   useGraphWorkbenchController
-} from "./chunk-SGKY5Q74.js";
+} from "./chunk-HDR3XOV4.js";
 import {
   parseGraphEditorDocumentJson,
   readSerializedGraphEditorDocument,
