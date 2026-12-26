@@ -202,9 +202,9 @@ describe("configurable graph editor hotkeys", () => {
 
     expect(screen.getByText(label).tagName).toBe("KBD");
     expect(screen.getByRole("button", { name: `Remove ${spoken} from Duplicate` })).toBeTruthy();
-    expect(
-      screen.getByRole("button", { name: "Undo" }).getAttribute("aria-keyshortcuts"),
-    ).toBe("Control+Z Meta+Z");
+    expect(screen.getByRole("button", { name: "Undo" }).getAttribute("aria-keyshortcuts")).toBe(
+      "Control+Z Meta+Z",
+    );
     expect(screen.queryByText(/\bMod\b/u)).toBeNull();
   });
 
