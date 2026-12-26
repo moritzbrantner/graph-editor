@@ -72,6 +72,7 @@ export function GraphWorkbenchToolbar<
         label={String(command?.label ?? commandId)}
         icon={icon}
         shortcut={command?.shortcut}
+        aria-keyshortcuts={command?.keyShortcuts}
         disabled={command?.disabled}
         onClick={() => void command?.run()}
       />
@@ -87,6 +88,7 @@ export function GraphWorkbenchToolbar<
         label={String(command?.label ?? commandId)}
         icon={icon}
         shortcut={command?.shortcut}
+        aria-keyshortcuts={command?.keyShortcuts}
         pressed={pressed}
         disabled={!pressed && command?.disabled}
         onClick={() => (pressed ? controller.actions.clearDependencyTrace() : void command?.run())}

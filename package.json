@@ -120,7 +120,7 @@
   },
   "dependencies": {
     "@dagrejs/dagre": "^3.0.0",
-    "@moenarch/editor-core": "github:moritzbrantner/editor-core#5bfcb28a8532a4eb4084e9397b4faad9f9db9277",
+    "@moenarch/editor-core": "github:moritzbrantner/editor-core#b7cbd73a00a629aee7ace397f81f95cea7c35347",
     "@moritzbrantner/ui": "github:moritzbrantner/ui#5647bf64a4b113ab78090ba92ef6f0b0b7b0d5ec",
     "lucide-react": "^1.21.0"
   },

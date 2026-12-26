@@ -108,13 +108,14 @@ export function GraphWorkbenchAlignMenu<
             <MenuItemGroup key={mode} separated={mode === "distribute-horizontal"}>
               <DropdownMenuItem
                 data-align-mode={mode}
+                aria-keyshortcuts={command.keyShortcuts}
                 disabled={command.disabled}
                 onSelect={() => void command.run()}
               >
                 <Icon className="size-4" aria-hidden="true" />
                 {command.label}
                 {command.shortcut ? (
-                  <DropdownMenuShortcut>{command.shortcut}</DropdownMenuShortcut>
+                  <DropdownMenuShortcut aria-hidden="true">{command.shortcut}</DropdownMenuShortcut>
                 ) : null}
               </DropdownMenuItem>
             </MenuItemGroup>

@@ -1,3 +1,5 @@
+import { formatEditorShortcutLabel } from "@moenarch/editor-core/hotkeys";
+
 import { Comparison } from "./ComparisonPage";
 
 const docsUrl =
@@ -5,7 +7,7 @@ const docsUrl =
 
 /** The gestures that differ on purpose; `docs/react-flow-comparison.md` has the full record. */
 const differences = [
-  ["Mouse wheel", "Scrolls. Ctrl or ⌘ + wheel zooms", "Zooms"],
+  ["Mouse wheel", `Scrolls. ${formatEditorShortcutLabel("Mod")} + wheel zooms`, "Zooms"],
   ["Shift + click a node", "Adds it to the selection", "Does nothing"],
   ["Shift + drag a box", "Selects every node it touches", "Selects nodes it covers fully"],
   ["Drop a node near a matching port", "Snaps next to it", "Stays where you drop it"],
