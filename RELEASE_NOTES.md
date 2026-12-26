@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Shortcuts read as on the visitor's keyboard: "Ctrl+D", or "⌘D" on Apple devices, instead of "Mod+D" (editor-core `b7cbd73`). This covers toolbar tooltips, menus and the shortcut settings; matching and stored hotkeys keep `Mod+…`. Toolbar buttons and menu items carry `aria-keyshortcuts`, from the new optional `GraphWorkbenchAction.keyShortcuts`.
 - The connection and group context menus keep 8px from the edge of the screen. Pushed against it, they could end a fraction of a pixel outside.
 - `GraphWorkbench` in a container narrower than 768px gives the canvas the width of the two pane rails, and its toolbar row starts with the pane buttons, Fit view and zoom. **Visual change.** With `renderToolbar`, the rails stay.
 - `GraphCanvas`'s toolbar keeps one row at every width (#224). It used to wrap onto a second row on narrow canvases, or when a selection added its badge, which moved the canvas down. **Visual changes:** the detail level text sits before the zoom controls instead of between them; the selection badge truncates long labels (full label in its tooltip); a pressed trace button also shows a bar under its icon. When the row runs out of width, the detail level text hides from view (still announced) and the trailing actions collapse into a **More actions** menu (`data-slot="workflow-builder-toolbar-overflow"` trigger, `workflow-builder-toolbar-menu` content), where a trace toggle is a checked item. What fits never depends on the selection. Props are unchanged.

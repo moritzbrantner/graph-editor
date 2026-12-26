@@ -1,3 +1,4 @@
+import { formatEditorShortcutLabel } from "@moenarch/editor-core/hotkeys";
 import { XIcon } from "lucide-react";
 import * as React from "react";
 
@@ -46,7 +47,7 @@ export function CanvasHint({
       <p className="py-0.5">
         {touch
           ? "Drag the background to move around. Drag a node to move it, or from one port to another to connect them."
-          : "Drag a node to move it, or from one port to another to connect them. Drag the background to move around, Ctrl or ⌘ + wheel to zoom, Shift + drag to select several nodes. A reload discards your edits; Export JSON keeps them."}
+          : `Drag a node to move it, or from one port to another to connect them. Drag the background to move around, ${formatEditorShortcutLabel("Mod")} + wheel to zoom, Shift + drag to select several nodes. A reload discards your edits; Export JSON keeps them.`}
       </p>
       <IconOnlyButton
         label="Close hint"

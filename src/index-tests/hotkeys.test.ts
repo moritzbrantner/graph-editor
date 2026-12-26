@@ -188,6 +188,26 @@ describe("configurable graph editor hotkeys", () => {
     ).toBeNull();
   });
 
+  test.each([
+    { platform: "Linux x86_64", label: "Ctrl+D", spoken: "Control D" },
+    { platform: "MacIntel", label: "⌘D", spoken: "Command D" },
+  ])("names shortcuts after the keys of $platform", ({ platform, label, spoken }) => {
+    vi.spyOn(window.navigator, "platform", "get").mockReturnValue(platform);
+    render(
+      React.createElement(GraphWorkbench, {
+        document: { nodes: [], edges: [] },
+        showMiniMap: false,
+      }),
+    );
+
+    expect(screen.getByText(label).tagName).toBe("KBD");
+    expect(screen.getByRole("button", { name: `Remove ${spoken} from Duplicate` })).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Undo" }).getAttribute("aria-keyshortcuts"),
+    ).toBe("Control+Z Meta+Z");
+    expect(screen.queryByText(/\bMod\b/u)).toBeNull();
+  });
+
   test("lets users add bindings from the keyboard settings surface", async () => {
     const onHotkeysChange = vi.fn();
     render(

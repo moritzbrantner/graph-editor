@@ -22,6 +22,7 @@ import {
   type GraphEditorHotkeyId,
   type GraphEditorHotkeyOverrides,
 } from "../../../hotkeys";
+import { toAriaKeyShortcuts } from "../../aria-key-shortcuts";
 import type { GraphWorkbenchController, GraphWorkbenchProps } from "../index-core";
 import {
   createGraphWorkbenchHotkeyCommands,
@@ -159,6 +160,7 @@ export function GraphWorkbench<
           ? {
               ...command,
               shortcut: formatEditorShortcutLabel(bindings[0] ?? ""),
+              keyShortcuts: toAriaKeyShortcuts(bindings),
             }
           : command;
       }),

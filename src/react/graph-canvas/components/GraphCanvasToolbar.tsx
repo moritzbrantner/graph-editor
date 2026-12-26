@@ -1,5 +1,6 @@
 "use client";
 
+import { formatEditorShortcutLabel } from "@moenarch/editor-core/hotkeys";
 import {
   Badge,
   Button,
@@ -27,6 +28,7 @@ import {
 } from "lucide-react";
 import * as React from "react";
 
+import { toAriaKeyShortcuts } from "../../aria-key-shortcuts";
 import {
   toolbarOverflowTriggerId,
   useToolbarOverflow,
@@ -55,7 +57,7 @@ type GraphCanvasToolbarAction = {
   disabled?: boolean;
   /** A toggle's state: `aria-pressed` inline, a checked item in the menu. */
   pressed?: boolean;
-  /** `aria-keyshortcuts` of the inline button. */
+  /** `aria-keyshortcuts` of the inline button or menu item. */
   keyShortcuts?: string;
   /** The shortcut hint shown in the menu. */
   shortcutHint?: string;
@@ -63,6 +65,8 @@ type GraphCanvasToolbarAction = {
 };
 
 const detailLevelItemId = "detail-level";
+/** The key `useGraphCanvasKeyboard` opens the finder with. */
+const findNodeHotkey = "Mod+F";
 
 /**
  * The canvas's single-row toolbar (#224): the title and the zoom controls always show; the other
@@ -102,8 +106,8 @@ export function GraphCanvasToolbar({
       label: "Find node",
       icon: <SearchIcon />,
       onSelect: onFindNode,
-      keyShortcuts: "Control+F Meta+F",
-      shortcutHint: "Ctrl+F",
+      keyShortcuts: toAriaKeyShortcuts([findNodeHotkey]),
+      shortcutHint: formatEditorShortcutLabel(findNodeHotkey),
     });
   }
   if (onTraceDependencies) {
@@ -303,7 +307,9 @@ export function GraphCanvasToolbar({
                   {action.icon}
                   {action.label}
                   {action.shortcutHint ? (
-                    <DropdownMenuShortcut>{action.shortcutHint}</DropdownMenuShortcut>
+                    <DropdownMenuShortcut aria-hidden="true">
+                      {action.shortcutHint}
+                    </DropdownMenuShortcut>
                   ) : null}
                 </>
               );
@@ -313,6 +319,7 @@ export function GraphCanvasToolbar({
                   {action.pressed === undefined ? (
                     <DropdownMenuItem
                       data-item-id={action.id}
+                      aria-keyshortcuts={action.keyShortcuts}
                       disabled={action.disabled}
                       variant={action.destructive ? "destructive" : "default"}
                       onSelect={() => runFromMenu(action)}

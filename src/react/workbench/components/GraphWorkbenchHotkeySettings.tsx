@@ -3,6 +3,8 @@
 import * as React from "react";
 
 import {
+  formatEditorShortcutLabel,
+  formatEditorShortcutSpokenLabel,
   getEditorHotkeyFromKeyboardEvent,
   isEditorHotkeyValid,
 } from "@moenarch/editor-core/hotkeys";
@@ -124,11 +126,11 @@ function GraphWorkbenchHotkeyRow({
                 key={binding}
                 className="inline-flex items-center gap-1 rounded border px-1.5 py-0.5"
               >
-                <kbd className="text-xs">{binding}</kbd>
+                <kbd className="text-xs">{formatEditorShortcutLabel(binding)}</kbd>
                 <button
                   type="button"
                   className="rounded px-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
-                  aria-label={`Remove ${binding} from ${label}`}
+                  aria-label={`Remove ${formatEditorShortcutSpokenLabel(binding)} from ${label}`}
                   onClick={() =>
                     onHotkeysChange(
                       id,
