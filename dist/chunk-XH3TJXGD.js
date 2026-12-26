@@ -8535,6 +8535,7 @@ function GraphCanvasAnnouncementStatus({
 }
 
 // src/react/graph-canvas/components/GraphCanvasToolbar.tsx
+import { formatEditorShortcutLabel } from "@moenarch/editor-core/hotkeys";
 import {
   Badge,
   Button as Button2,
@@ -8561,6 +8562,15 @@ import {
   WorkflowIcon
 } from "lucide-react";
 import * as React31 from "react";
+
+// src/react/aria-key-shortcuts.ts
+function toAriaKeyShortcuts(bindings) {
+  const shortcuts = bindings.flatMap((binding) => {
+    const named = binding.replace(/\bCtrl\b/iu, "Control");
+    return /\bMod\b/iu.test(named) ? ["Control", "Meta"].map((modifier) => named.replace(/\bMod\b/iu, modifier)) : [named];
+  });
+  return shortcuts.join(" ") || void 0;
+}
 
 // src/react/toolbar-overflow.ts
 import * as React30 from "react";
@@ -8642,6 +8652,7 @@ var graphCanvasDetailLevelLabels = {
   full: "Full detail"
 };
 var detailLevelItemId = "detail-level";
+var findNodeHotkey = "Mod+F";
 function GraphCanvasToolbar({
   zoom,
   minZoom = 0.5,
@@ -8672,8 +8683,8 @@ function GraphCanvasToolbar({
       label: "Find node",
       icon: /* @__PURE__ */ jsx27(SearchIcon2, {}),
       onSelect: onFindNode,
-      keyShortcuts: "Control+F Meta+F",
-      shortcutHint: "Ctrl+F"
+      keyShortcuts: toAriaKeyShortcuts([findNodeHotkey]),
+      shortcutHint: formatEditorShortcutLabel(findNodeHotkey)
     });
   }
   if (onTraceDependencies) {
@@ -8876,7 +8887,7 @@ function GraphCanvasToolbar({
                 const content = /* @__PURE__ */ jsxs18(Fragment6, { children: [
                   action.icon,
                   action.label,
-                  action.shortcutHint ? /* @__PURE__ */ jsx27(DropdownMenuShortcut, { children: action.shortcutHint }) : null
+                  action.shortcutHint ? /* @__PURE__ */ jsx27(DropdownMenuShortcut, { "aria-hidden": "true", children: action.shortcutHint }) : null
                 ] });
                 return /* @__PURE__ */ jsxs18(React31.Fragment, { children: [
                   separated ? /* @__PURE__ */ jsx27(DropdownMenuSeparator2, {}) : null,
@@ -8884,6 +8895,7 @@ function GraphCanvasToolbar({
                     DropdownMenuItem4,
                     {
                       "data-item-id": action.id,
+                      "aria-keyshortcuts": action.keyShortcuts,
                       disabled: action.disabled,
                       variant: action.destructive ? "destructive" : "default",
                       onSelect: () => runFromMenu(action),
@@ -12713,7 +12725,7 @@ function useGraphWorkbenchController({
 // src/react/workbench/components/GraphWorkbench.tsx
 import * as React51 from "react";
 import {
-  formatEditorShortcutLabel,
+  formatEditorShortcutLabel as formatEditorShortcutLabel3,
   isEditorEditableTarget as isEditorEditableTarget3,
   matchesEditorHotkey as matchesEditorHotkey3
 } from "@moenarch/editor-core/hotkeys";
@@ -12867,12 +12879,13 @@ function GraphWorkbenchAlignMenu({ controller, variant }) {
             DropdownMenuItem5,
             {
               "data-align-mode": mode,
+              "aria-keyshortcuts": command.keyShortcuts,
               disabled: command.disabled,
               onSelect: () => void command.run(),
               children: [
                 /* @__PURE__ */ jsx34(Icon, { className: "size-4", "aria-hidden": "true" }),
                 command.label,
-                command.shortcut ? /* @__PURE__ */ jsx34(DropdownMenuShortcut2, { children: command.shortcut }) : null
+                command.shortcut ? /* @__PURE__ */ jsx34(DropdownMenuShortcut2, { "aria-hidden": "true", children: command.shortcut }) : null
               ]
             }
           ) }, mode);
@@ -13324,6 +13337,8 @@ function capitalize(value) {
 
 // src/react/workbench/components/GraphWorkbenchHotkeySettings.tsx
 import {
+  formatEditorShortcutLabel as formatEditorShortcutLabel2,
+  formatEditorShortcutSpokenLabel,
   getEditorHotkeyFromKeyboardEvent,
   isEditorHotkeyValid
 } from "@moenarch/editor-core/hotkeys";
@@ -13410,13 +13425,13 @@ function GraphWorkbenchHotkeyRow({
         {
           className: "inline-flex items-center gap-1 rounded border px-1.5 py-0.5",
           children: [
-            /* @__PURE__ */ jsx37("kbd", { className: "text-xs", children: binding }),
+            /* @__PURE__ */ jsx37("kbd", { className: "text-xs", children: formatEditorShortcutLabel2(binding) }),
             /* @__PURE__ */ jsx37(
               "button",
               {
                 type: "button",
                 className: "rounded px-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground",
-                "aria-label": `Remove ${binding} from ${label}`,
+                "aria-label": `Remove ${formatEditorShortcutSpokenLabel(binding)} from ${label}`,
                 onClick: () => onHotkeysChange(
                   id,
                   bindings.filter((candidate) => candidate !== binding)
@@ -13625,6 +13640,7 @@ function GraphWorkbenchToolbar({ controller }) {
         label: String(command?.label ?? commandId),
         icon,
         shortcut: command?.shortcut,
+        "aria-keyshortcuts": command?.keyShortcuts,
         disabled: command?.disabled,
         onClick: () => void command?.run()
       }
@@ -13640,6 +13656,7 @@ function GraphWorkbenchToolbar({ controller }) {
         label: String(command?.label ?? commandId),
         icon,
         shortcut: command?.shortcut,
+        "aria-keyshortcuts": command?.keyShortcuts,
         pressed,
         disabled: !pressed && command?.disabled,
         onClick: () => pressed ? controller.actions.clearDependencyTrace() : void command?.run()
@@ -13940,7 +13957,8 @@ function GraphWorkbench(props) {
         const bindings = resolvedHotkeys[command.id];
         return bindings ? {
           ...command,
-          shortcut: formatEditorShortcutLabel(bindings[0] ?? "")
+          shortcut: formatEditorShortcutLabel3(bindings[0] ?? ""),
+          keyShortcuts: toAriaKeyShortcuts(bindings)
         } : command;
       })
     }),
