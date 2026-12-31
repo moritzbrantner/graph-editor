@@ -287,11 +287,18 @@ export function createGraphEditorGroup<
     label: options.label ?? "Group",
     nodeIds,
   };
+  // A node belongs to one group, so grouping moves it (#233). A group that loses members and is
+  // left with fewer than two is dropped; a group that loses none stays as it is.
+  const movedNodeIds = new Set(nodeIds);
+  const groups = (document.groups ?? []).flatMap((current) => {
+    const remaining = current.nodeIds.filter((nodeId) => !movedNodeIds.has(nodeId));
+    if (remaining.length === current.nodeIds.length) {
+      return [current];
+    }
+    return remaining.length < 2 ? [] : [{ ...current, nodeIds: remaining }];
+  });
   return normalizeGraphEditorDocument(
-    {
-      ...document,
-      groups: [...(document.groups ?? []), group],
-    },
+    withDetachedAnnotations({ ...document, groups: [...groups, group] }),
     validationOptions,
   );
 }
