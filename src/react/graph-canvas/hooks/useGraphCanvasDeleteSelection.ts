@@ -3,9 +3,9 @@
 import {
   clearGraphEditorSelection,
   foldGraphEditorSelectionIntoCollapsedGroups,
+  partitionGraphEditorEdgesForRemoval,
 } from "../../../core";
-import type { GraphCanvasEdge, GraphCanvasNodeData, GraphCanvasProps } from "../types";
-import type { GraphCanvasConnections } from "./useGraphCanvasConnections";
+import type { GraphCanvasProps } from "../types";
 import type { GraphCanvasNodeScene } from "./useGraphCanvasNodeScene";
 import type { GraphCanvasSelectionModel } from "./useGraphCanvasSelection";
 
@@ -16,86 +16,60 @@ export function useGraphCanvasDeleteSelection({
   readOnly,
   onNodesChange,
   onEdgesChange,
+  onConnectionDelete,
   onConnectionDisconnect,
   collapseMembership,
-  selection: {
-    commitSelectionState,
-    currentSelectedEdgeIds,
-    currentSelectedNodeIds,
-    currentSelection,
-  },
-  selectedNode,
-  selectedEdge,
-  removeEdge,
+  selection: { commitSelectionState, currentSelection },
 }: Pick<
   GraphCanvasProps,
-  "nodes" | "edges" | "readOnly" | "onNodesChange" | "onEdgesChange" | "onConnectionDisconnect"
+  | "nodes"
+  | "edges"
+  | "readOnly"
+  | "onNodesChange"
+  | "onEdgesChange"
+  | "onConnectionDelete"
+  | "onConnectionDisconnect"
 > & {
   collapseMembership: GraphCanvasNodeScene["collapseMembership"];
   selection: GraphCanvasSelectionModel;
-  selectedNode: GraphCanvasNodeData | undefined;
-  selectedEdge: GraphCanvasEdge | undefined;
-  removeEdge: GraphCanvasConnections["removeEdge"];
 }) {
-  /** Removes nodes with their Edges, and Edges of their own, then clears the selection. */
-  const removeItems = (nodeIds: ReadonlySet<string>, edgeIds: ReadonlySet<string>) => {
-    onNodesChange?.(nodes.filter((node) => !nodeIds.has(node.id)));
-    onEdgesChange?.(
-      edges.filter(
-        (edge) =>
-          !edgeIds.has(edge.id) &&
-          !nodeIds.has(edge.sourceNodeId) &&
-          !nodeIds.has(edge.targetNodeId),
-      ),
-    );
-    commitSelectionState(clearGraphEditorSelection());
-  };
+  /**
+   * Removes every selected node and Edge once, with the Edges of the removed nodes (#238), and
+   * reports each removed Edge. The one path for one item and for many.
+   */
   const deleteSelection = () => {
     if (readOnly) {
       return;
     }
     // Hidden members of a collapsed group (#162) are never deleted from the keyboard.
-    if (
-      collapseMembership &&
-      (currentSelectedNodeIds.some((nodeId) => collapseMembership.hiddenNodeIds.has(nodeId)) ||
-        currentSelectedEdgeIds.some((edgeId) => collapseMembership.hiddenEdgeIds.has(edgeId)))
-    ) {
-      const actionable = foldGraphEditorSelectionIntoCollapsedGroups(
-        currentSelection,
-        collapseMembership,
-      );
-      const nodeIds = new Set(actionable.nodeIds);
-      const edgeIds = new Set(actionable.edgeIds);
-      if (nodeIds.size === 0 && edgeIds.size === 0) {
-        return;
-      }
-      removeItems(nodeIds, edgeIds);
+    const actionable = collapseMembership
+      ? foldGraphEditorSelectionIntoCollapsedGroups(currentSelection, collapseMembership)
+      : currentSelection;
+    const nodeIds = new Set(actionable.nodeIds);
+    const edgeIds = new Set(actionable.edgeIds);
+    const remainingNodes = nodes.filter((node) => !nodeIds.has(node.id));
+    const { kept, removed } = partitionGraphEditorEdgesForRemoval(edges, { nodeIds, edgeIds });
+    if (remainingNodes.length === nodes.length && removed.length === 0) {
       return;
     }
 
-    if (selectedNode) {
-      const incidentEdges = edges.filter(
-        (edge) => edge.sourceNodeId === selectedNode.id || edge.targetNodeId === selectedNode.id,
-      );
-      onNodesChange?.(nodes.filter((node) => node.id !== selectedNode.id));
-      onEdgesChange?.(
-        edges.filter(
-          (edge) => edge.sourceNodeId !== selectedNode.id && edge.targetNodeId !== selectedNode.id,
-        ),
-      );
-      incidentEdges.forEach((edge) => onConnectionDisconnect?.(edge, "node-delete"));
-      commitSelectionState(clearGraphEditorSelection());
-      return;
+    if (remainingNodes.length < nodes.length) {
+      onNodesChange?.(remainingNodes);
     }
-
-    if (selectedEdge) {
-      removeEdge(selectedEdge, "edge-delete");
-      return;
+    // A host with `onConnectionDelete` removes the selected Edges itself, one by one. The Edges
+    // that only go with their node are one change, and it names what stays, so it cannot bring a
+    // selected Edge back.
+    const selectedEdges = removed.filter((edge) => edgeIds.has(edge.id));
+    if (onConnectionDelete) {
+      selectedEdges.forEach((edge) => onConnectionDelete(edge, "edge-delete"));
     }
-
-    if (currentSelectedNodeIds.length > 0 || currentSelectedEdgeIds.length > 0) {
-      removeItems(new Set(currentSelectedNodeIds), new Set(currentSelectedEdgeIds));
+    if (onConnectionDelete ? removed.length > selectedEdges.length : removed.length > 0) {
+      onEdgesChange?.(kept);
     }
+    removed.forEach((edge) =>
+      onConnectionDisconnect?.(edge, edgeIds.has(edge.id) ? "edge-delete" : "node-delete"),
+    );
+    commitSelectionState(clearGraphEditorSelection());
   };
   return deleteSelection;
 }

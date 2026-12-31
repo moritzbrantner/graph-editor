@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Delete in `GraphCanvas` removes the whole selection (#238). It used to remove only the primary node or Edge of a selection of several and clear the rest. **Behavior changes:** every selected node goes with its Edges in one `onNodesChange`; each selected Edge goes to `onConnectionDelete` with `"edge-delete"`, or without that callback into the one `onEdgesChange`; `onConnectionDisconnect` is called once for every removed Edge, also when several items go at once, with `"edge-delete"` for a selected Edge and `"node-delete"` for one that only goes with its node. `onNodesChange` is no longer called when only Edges are deleted. The rule for which Edges go is the new `partitionGraphEditorEdgesForRemoval`, which `removeGraphEditorSelection` (and so `GraphWorkbench`) uses too.
 - Shortcuts read as on the visitor's keyboard: "Ctrl+D", or "⌘D" on Apple devices, instead of "Mod+D" (editor-core `b7cbd73`). This covers toolbar tooltips, menus and the shortcut settings; matching and stored hotkeys keep `Mod+…`. Toolbar buttons and menu items carry `aria-keyshortcuts`, from the new optional `GraphWorkbenchAction.keyShortcuts`.
 - The connection and group context menus keep 8px from the edge of the screen. Pushed against it, they could end a fraction of a pixel outside.
 - `GraphWorkbench` in a container narrower than 768px gives the canvas the width of the two pane rails, and its toolbar row starts with the pane buttons, Fit view and zoom. **Visual change.** With `renderToolbar`, the rails stay.

@@ -93,6 +93,13 @@ Connection lifecycle callbacks are split by intent:
 />
 ```
 
+Delete (or Backspace, or **Delete selected**) removes the whole selection once: every selected
+node with its Edges, and every selected Edge. Removed nodes arrive as one `onNodesChange`. Each
+selected Edge goes to `onConnectionDelete` with `"edge-delete"`; without that callback, and for
+the Edges that only go with their node, the canvas calls `onEdgesChange` once with the Edges that
+stay. `onConnectionDisconnect` then reports every removed Edge once, with `"edge-delete"` when the
+Edge was selected and `"node-delete"` otherwise.
+
 `isConnectionValid` is the only connection authority. When it refuses a pointer drop or a
 keyboard attempt, the canvas shows the reason in a polite status region
 (`data-slot="workflow-builder-connection-status"`), previews it next to the pointer while a drag

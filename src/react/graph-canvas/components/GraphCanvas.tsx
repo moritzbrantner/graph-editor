@@ -510,12 +510,10 @@ export function GraphCanvas({
     readOnly,
     onNodesChange,
     onEdgesChange,
+    onConnectionDelete,
     onConnectionDisconnect,
     collapseMembership,
     selection,
-    selectedNode,
-    selectedEdge,
-    removeEdge: connections.removeEdge,
   });
   const handleKeyDown = useGraphCanvasKeyboard({
     runtime,
