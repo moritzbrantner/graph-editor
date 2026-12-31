@@ -287,11 +287,18 @@ export function createGraphEditorGroup<
     label: options.label ?? "Group",
     nodeIds,
   };
+  // A node belongs to one group, so grouping moves it (#233). A group that loses members and is
+  // left with fewer than two is dropped; a group that loses none stays as it is.
+  const movedNodeIds = new Set(nodeIds);
+  const groups = (document.groups ?? []).flatMap((current) => {
+    const remaining = current.nodeIds.filter((nodeId) => !movedNodeIds.has(nodeId));
+    if (remaining.length === current.nodeIds.length) {
+      return [current];
+    }
+    return remaining.length < 2 ? [] : [{ ...current, nodeIds: remaining }];
+  });
   return normalizeGraphEditorDocument(
-    {
-      ...document,
-      groups: [...(document.groups ?? []), group],
-    },
+    withDetachedAnnotations({ ...document, groups: [...groups, group] }),
     validationOptions,
   );
 }
@@ -364,6 +371,29 @@ export function ungroupGraphEditorGroup<
   );
 }
 
+/**
+ * Splits Edges by what removing these nodes and Edges does to them: an Edge goes when it is named
+ * or when one of its ends goes. `removeGraphEditorSelection` and `GraphCanvas`, which has node
+ * and Edge lists instead of a document, both remove by this rule.
+ */
+export function partitionGraphEditorEdgesForRemoval<
+  TEdge extends Pick<GraphEditorEdge, "id" | "sourceNodeId" | "targetNodeId">,
+>(
+  edges: readonly TEdge[],
+  removal: { nodeIds: ReadonlySet<string>; edgeIds: ReadonlySet<string> },
+) {
+  const kept: TEdge[] = [];
+  const removed: TEdge[] = [];
+  for (const edge of edges) {
+    const goes =
+      removal.edgeIds.has(edge.id) ||
+      removal.nodeIds.has(edge.sourceNodeId) ||
+      removal.nodeIds.has(edge.targetNodeId);
+    (goes ? removed : kept).push(edge);
+  }
+  return { kept, removed };
+}
+
 export function removeGraphEditorSelection<
   TNodeData = Record<string, unknown>,
   TEdgeData = Record<string, unknown>,
@@ -377,10 +407,7 @@ export function removeGraphEditorSelection<
   const nodeIds = new Set(normalized.nodeIds);
   const edgeIds = new Set(normalized.edgeIds);
   const groupIds = new Set(normalized.groupIds ?? []);
-  const edges = document.edges.filter(
-    (edge) =>
-      !edgeIds.has(edge.id) && !nodeIds.has(edge.sourceNodeId) && !nodeIds.has(edge.targetNodeId),
-  );
+  const edges = partitionGraphEditorEdgesForRemoval(document.edges, { nodeIds, edgeIds }).kept;
   return normalizeGraphEditorDocument(
     withDetachedAnnotations({
       ...document,
