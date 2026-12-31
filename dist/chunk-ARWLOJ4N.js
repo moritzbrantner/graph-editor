@@ -1,6 +1,6 @@
 import {
   normalizeGraphEditorDocument
-} from "./chunk-6GQEM2D5.js";
+} from "./chunk-ZK4BEHOY.js";
 
 // src/patches.ts
 import {

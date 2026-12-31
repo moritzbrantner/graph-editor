@@ -76,6 +76,7 @@ import {
   normalizeGraphEditorSearchText,
   normalizeGraphEditorSelection,
   normalizeGraphEditorWireTies,
+  partitionGraphEditorEdgesForRemoval,
   pasteGraphEditorClipboardPayload,
   planGraphEditorWireTieForEdges,
   queryGraphEditorNodesNearBounds,
@@ -98,7 +99,7 @@ import {
   validateGraphEditorConnection,
   validateGraphEditorDocument,
   wouldCreateGraphEditorCycle
-} from "./chunk-6GQEM2D5.js";
+} from "./chunk-ZK4BEHOY.js";
 export {
   GraphEditorDocumentValidationError,
   addGraphEditorEdge,
@@ -177,6 +178,7 @@ export {
   normalizeGraphEditorSearchText,
   normalizeGraphEditorSelection,
   normalizeGraphEditorWireTies,
+  partitionGraphEditorEdgesForRemoval,
   pasteGraphEditorClipboardPayload,
   planGraphEditorWireTieForEdges,
   queryGraphEditorNodesNearBounds,

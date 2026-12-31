@@ -922,11 +922,16 @@ function createGraphEditorGroup(document, options, validationOptions = {}) {
     label: options.label ?? "Group",
     nodeIds
   };
+  const movedNodeIds = new Set(nodeIds);
+  const groups = (document.groups ?? []).flatMap((current) => {
+    const remaining = current.nodeIds.filter((nodeId) => !movedNodeIds.has(nodeId));
+    if (remaining.length === current.nodeIds.length) {
+      return [current];
+    }
+    return remaining.length < 2 ? [] : [{ ...current, nodeIds: remaining }];
+  });
   return normalizeGraphEditorDocument(
-    {
-      ...document,
-      groups: [...document.groups ?? [], group]
-    },
+    withDetachedAnnotations({ ...document, groups: [...groups, group] }),
     validationOptions
   );
 }
@@ -966,14 +971,21 @@ function ungroupGraphEditorGroup(document, groupId, validationOptions = {}) {
     validationOptions
   );
 }
+function partitionGraphEditorEdgesForRemoval(edges, removal) {
+  const kept = [];
+  const removed = [];
+  for (const edge of edges) {
+    const goes = removal.edgeIds.has(edge.id) || removal.nodeIds.has(edge.sourceNodeId) || removal.nodeIds.has(edge.targetNodeId);
+    (goes ? removed : kept).push(edge);
+  }
+  return { kept, removed };
+}
 function removeGraphEditorSelection(document, selection, validationOptions = {}) {
   const normalized = normalizeGraphEditorSelection(document, selection);
   const nodeIds = new Set(normalized.nodeIds);
   const edgeIds = new Set(normalized.edgeIds);
   const groupIds = new Set(normalized.groupIds ?? []);
-  const edges = document.edges.filter(
-    (edge) => !edgeIds.has(edge.id) && !nodeIds.has(edge.sourceNodeId) && !nodeIds.has(edge.targetNodeId)
-  );
+  const edges = partitionGraphEditorEdgesForRemoval(document.edges, { nodeIds, edgeIds }).kept;
   return normalizeGraphEditorDocument(
     withDetachedAnnotations({
       ...document,
@@ -3039,6 +3051,7 @@ export {
   updateGraphEditorGroup,
   moveGraphEditorGroup,
   ungroupGraphEditorGroup,
+  partitionGraphEditorEdgesForRemoval,
   removeGraphEditorSelection,
   createGraphEditorDocumentContext,
   validateGraphEditorConnection,

@@ -3,11 +3,11 @@ import {
   graphEditorDefaultHotkeys,
   graphEditorHotkeyDefinitions,
   resolveGraphEditorHotkeys
-} from "./chunk-UPZ2WWPF.js";
+} from "./chunk-XIF6FQIO.js";
 import {
   getGraphEditorShortcutLabel,
   graphEditorCommandShortcuts
-} from "./chunk-4322N7BK.js";
+} from "./chunk-NZD54E75.js";
 import {
   applyGraphEditorOperation,
   createGraphEditorRuntime,
@@ -15,7 +15,7 @@ import {
   resetGraphEditorRuntime,
   setGraphEditorRuntimeSelection,
   undoGraphEditorRuntime
-} from "./chunk-XKCWUWUA.js";
+} from "./chunk-A7DAMFJV.js";
 import {
   createGraphEditorAddEdgeOperation,
   createGraphEditorAddNodeOperation,
@@ -31,14 +31,14 @@ import {
   createGraphEditorUpdateEdgeOperation,
   createGraphEditorUpdateViewportOperation,
   createGraphEditorWireTieOperation
-} from "./chunk-G5LATSNV.js";
+} from "./chunk-PQRFDBRE.js";
 import {
   alignGraphEditorItems,
   getGraphEditorAlignItems,
   getGraphEditorAlignMinimumItems,
   graphEditorAlignModeLabels,
   graphEditorAlignModes
-} from "./chunk-KSTBUIJ4.js";
+} from "./chunk-HJLW7YIH.js";
 import {
   getGraphEditorNodeBodyHeight,
   getGraphEditorNodeGeometry,
@@ -87,6 +87,7 @@ import {
   normalizeGraphEditorBounds,
   normalizeGraphEditorDocument,
   normalizeGraphEditorSelection,
+  partitionGraphEditorEdgesForRemoval,
   planGraphEditorWireTieForEdges,
   queryGraphEditorNodesNearBounds,
   replaceGraphEditorSelection,
@@ -97,7 +98,7 @@ import {
   updateGraphEditorNode,
   updateGraphEditorSelection,
   validateGraphEditorConnection
-} from "./chunk-6GQEM2D5.js";
+} from "./chunk-ZK4BEHOY.js";
 
 // src/react/graph-canvas/connections.ts
 function getGraphCanvasConnectionValidity({
@@ -4510,65 +4511,37 @@ function useGraphCanvasDeleteSelection({
   readOnly,
   onNodesChange,
   onEdgesChange,
+  onConnectionDelete,
   onConnectionDisconnect,
   collapseMembership,
-  selection: {
-    commitSelectionState,
-    currentSelectedEdgeIds,
-    currentSelectedNodeIds,
-    currentSelection
-  },
-  selectedNode,
-  selectedEdge,
-  removeEdge
+  selection: { commitSelectionState, currentSelection }
 }) {
-  const removeItems = (nodeIds, edgeIds) => {
-    onNodesChange?.(nodes.filter((node) => !nodeIds.has(node.id)));
-    onEdgesChange?.(
-      edges.filter(
-        (edge) => !edgeIds.has(edge.id) && !nodeIds.has(edge.sourceNodeId) && !nodeIds.has(edge.targetNodeId)
-      )
-    );
-    commitSelectionState(clearGraphEditorSelection());
-  };
   const deleteSelection = () => {
     if (readOnly) {
       return;
     }
-    if (collapseMembership && (currentSelectedNodeIds.some((nodeId) => collapseMembership.hiddenNodeIds.has(nodeId)) || currentSelectedEdgeIds.some((edgeId) => collapseMembership.hiddenEdgeIds.has(edgeId)))) {
-      const actionable = foldGraphEditorSelectionIntoCollapsedGroups(
-        currentSelection,
-        collapseMembership
-      );
-      const nodeIds = new Set(actionable.nodeIds);
-      const edgeIds = new Set(actionable.edgeIds);
-      if (nodeIds.size === 0 && edgeIds.size === 0) {
-        return;
-      }
-      removeItems(nodeIds, edgeIds);
+    const actionable = collapseMembership ? foldGraphEditorSelectionIntoCollapsedGroups(currentSelection, collapseMembership) : currentSelection;
+    const nodeIds = new Set(actionable.nodeIds);
+    const edgeIds = new Set(actionable.edgeIds);
+    const remainingNodes = nodes.filter((node) => !nodeIds.has(node.id));
+    const { kept, removed } = partitionGraphEditorEdgesForRemoval(edges, { nodeIds, edgeIds });
+    if (remainingNodes.length === nodes.length && removed.length === 0) {
       return;
     }
-    if (selectedNode) {
-      const incidentEdges = edges.filter(
-        (edge) => edge.sourceNodeId === selectedNode.id || edge.targetNodeId === selectedNode.id
-      );
-      onNodesChange?.(nodes.filter((node) => node.id !== selectedNode.id));
-      onEdgesChange?.(
-        edges.filter(
-          (edge) => edge.sourceNodeId !== selectedNode.id && edge.targetNodeId !== selectedNode.id
-        )
-      );
-      incidentEdges.forEach((edge) => onConnectionDisconnect?.(edge, "node-delete"));
-      commitSelectionState(clearGraphEditorSelection());
-      return;
+    if (remainingNodes.length < nodes.length) {
+      onNodesChange?.(remainingNodes);
     }
-    if (selectedEdge) {
-      removeEdge(selectedEdge, "edge-delete");
-      return;
+    const selectedEdges = removed.filter((edge) => edgeIds.has(edge.id));
+    if (onConnectionDelete) {
+      selectedEdges.forEach((edge) => onConnectionDelete(edge, "edge-delete"));
     }
-    if (currentSelectedNodeIds.length > 0 || currentSelectedEdgeIds.length > 0) {
-      removeItems(new Set(currentSelectedNodeIds), new Set(currentSelectedEdgeIds));
+    if (onConnectionDelete ? removed.length > selectedEdges.length : removed.length > 0) {
+      onEdgesChange?.(kept);
     }
+    removed.forEach(
+      (edge) => onConnectionDisconnect?.(edge, edgeIds.has(edge.id) ? "edge-delete" : "node-delete")
+    );
+    commitSelectionState(clearGraphEditorSelection());
   };
   return deleteSelection;
 }
@@ -9681,12 +9654,10 @@ function GraphCanvas({
     readOnly,
     onNodesChange,
     onEdgesChange,
+    onConnectionDelete,
     onConnectionDisconnect,
     collapseMembership,
-    selection,
-    selectedNode,
-    selectedEdge,
-    removeEdge: connections.removeEdge
+    selection
   });
   const handleKeyDown = useGraphCanvasKeyboard({
     runtime,
