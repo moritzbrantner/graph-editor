@@ -242,3 +242,17 @@ test("find reveals a node hidden in a collapsed group", async ({ page }, testInf
   await page.keyboard.press("Control+z");
   await expect(frame(page, "enrichment")).toHaveAttribute("data-collapsed", "true");
 });
+
+test("a selected collapsed group shows its ring (#242)", async ({ page }) => {
+  await open(page);
+  await frame(page, "reporting").focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Control+ArrowUp");
+  await expect(frame(page, "reporting")).toHaveAttribute("data-collapsed", "true");
+  await expect(frame(page, "reporting")).toHaveAttribute("data-selected", "true");
+  // A ring whose color the stylesheet does not define computes to `none`.
+  const ring = await frame(page, "reporting").evaluate(
+    (element) => getComputedStyle(element).boxShadow,
+  );
+  expect(ring).not.toBe("none");
+});
