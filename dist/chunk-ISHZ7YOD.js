@@ -3679,7 +3679,7 @@ var graphNodeShellStateClassName = (
   "group/graph-node has-[:focus-visible]:outline-solid has-[:focus-visible]:[outline-width:max(2px,calc(2px/var(--graph-canvas-zoom,1)))] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-foreground"
 );
 var graphNodeSelectedClassName = "border-primary ring-2 ring-primary/25";
-var graphNodeOverviewSelectedClassName = "border-primary [box-shadow:0_0_0_max(2px,calc(3px/var(--graph-canvas-zoom,1)))_var(--color-primary)]";
+var graphNodeOverviewSelectedClassName = "border-primary [box-shadow:0_0_0_max(2px,calc(3px/var(--graph-canvas-zoom,1)))_var(--primary)]";
 function getGraphNodeStatusIcon(tone, status) {
   const resolved = resolveGraphNodeTone(tone);
   if (resolved === "success") {
@@ -7726,7 +7726,7 @@ function GraphCanvasGroupFrame({
           "focus-visible:outline-solid focus-visible:[outline-width:max(2px,calc(2px/var(--graph-canvas-zoom,1)))] focus-visible:outline-offset-2 focus-visible:outline-foreground",
           collapsed ? "border bg-card text-card-foreground shadow-sm" : "border border-dashed bg-background/30",
           dependencyTrace === "dimmed" && "opacity-40",
-          selected && (collapsed ? "border-primary [box-shadow:0_0_0_max(2px,calc(3px/var(--graph-canvas-zoom,1)))_var(--color-primary)]" : "border-primary bg-primary/5 text-primary")
+          selected && (collapsed ? "border-primary [box-shadow:0_0_0_max(2px,calc(3px/var(--graph-canvas-zoom,1)))_var(--primary)]" : "border-primary bg-primary/5 text-primary")
         ),
         style: { left: bounds.x, top: bounds.y, width: bounds.width, height: bounds.height },
         onPointerDown: onFramePointerDown,
@@ -13428,7 +13428,7 @@ function GraphWorkbenchHotkeyRow({
               return;
             }
             const hotkey = getEditorHotkeyFromKeyboardEvent(event.nativeEvent);
-            if (!isEditorHotkeyValid(hotkey) || bindings.includes(hotkey)) {
+            if (hotkey === null || !isEditorHotkeyValid(hotkey) || bindings.includes(hotkey)) {
               return;
             }
             onHotkeysChange(id, [...bindings, hotkey]);
