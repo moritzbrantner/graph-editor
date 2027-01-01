@@ -309,3 +309,22 @@ test("keyboard: focus stays visible at overview, and fit view returns to the sam
   expect(box.width).toBeGreaterThan(0);
   expect((await state(page)).documentEdits).toBe(0);
 });
+
+test("a selected node keeps a ring of at least 3 screen pixels at overview (#242)", async ({
+  page,
+}) => {
+  await open(page, "zoom=0.4");
+  await node(page, "load").getByRole("button", { name: "Load dataset" }).click();
+  await expect.poll(async () => (await state(page)).selected).toEqual(["load"]);
+  // Focus and hover reveal a node in full; without them the selected node is back at overview.
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.mouse.move(1, 1);
+  const shell = node(page, "load").locator("[data-slot='workflow-node']");
+  await expect(shell).toHaveAttribute("data-detail-level", "overview");
+  await expect(shell).toHaveAttribute("data-selected", "true");
+  // A ring whose color the stylesheet does not define computes to `none`.
+  const ring = await shell.evaluate((element) => getComputedStyle(element).boxShadow);
+  expect(ring).not.toBe("none");
+  const spread = Number.parseFloat(ring.split(" ").at(-1)!);
+  expect(spread * 0.4).toBeGreaterThanOrEqual(2.9);
+});

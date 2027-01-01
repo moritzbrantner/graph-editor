@@ -63,7 +63,7 @@ const graphNodeSelectedClassName = "border-primary ring-2 ring-primary/25";
  * selected node still reads at a small zoom where a 2px ring would vanish.
  */
 const graphNodeOverviewSelectedClassName =
-  "border-primary [box-shadow:0_0_0_max(2px,calc(3px/var(--graph-canvas-zoom,1)))_var(--color-primary)]";
+  "border-primary [box-shadow:0_0_0_max(2px,calc(3px/var(--graph-canvas-zoom,1)))_var(--primary)]";
 
 function getGraphNodeStatusIcon(tone: GraphNodeData["tone"], status: string | undefined) {
   const resolved = resolveGraphNodeTone(tone);

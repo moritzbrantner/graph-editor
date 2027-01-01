@@ -124,7 +124,7 @@ export function GraphCanvasGroupFrame({
           dependencyTrace === "dimmed" && "opacity-40",
           selected &&
             (collapsed
-              ? "border-primary [box-shadow:0_0_0_max(2px,calc(3px/var(--graph-canvas-zoom,1)))_var(--color-primary)]"
+              ? "border-primary [box-shadow:0_0_0_max(2px,calc(3px/var(--graph-canvas-zoom,1)))_var(--primary)]"
               : "border-primary bg-primary/5 text-primary"),
         )}
         style={{ left: bounds.x, top: bounds.y, width: bounds.width, height: bounds.height }}
