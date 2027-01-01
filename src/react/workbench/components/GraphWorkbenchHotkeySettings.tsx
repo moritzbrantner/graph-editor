@@ -157,7 +157,7 @@ function GraphWorkbenchHotkeyRow({
             }
 
             const hotkey = getEditorHotkeyFromKeyboardEvent(event.nativeEvent);
-            if (!isEditorHotkeyValid(hotkey) || bindings.includes(hotkey)) {
+            if (hotkey === null || !isEditorHotkeyValid(hotkey) || bindings.includes(hotkey)) {
               return;
             }
             onHotkeysChange(id, [...bindings, hotkey]);
